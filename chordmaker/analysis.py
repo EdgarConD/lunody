@@ -5,7 +5,7 @@ from threading import Lock
 import numpy as np
 
 from . import bass
-from .audio import SAMPLE_RATE, decode
+from .audio import SAMPLE_RATE, decode, tuning_of
 from .beats import BeatTracker
 from .chords import ChordRecognizer, decode as decode_chords, label, per_beat
 from .harmony import detect_keys
@@ -28,11 +28,12 @@ def models():
 
 def analyse(path: Path) -> dict:
     samples = decode(path)
+    tuning = tuning_of(samples)
     with _lock:  # one song at a time keeps memory and processor use low
         tracker, recognizer = models()
         beats, bars, per_bar = tracker.track(samples)
-        scores = per_beat(recognizer.log_probs(samples), beats)
-    chords = chart(scores, bass.log_probs(samples, beats))
+        scores = per_beat(recognizer.log_probs(samples, tuning), beats)
+    chords = chart(scores, bass.log_probs(samples, beats, tuning))
     return {
         "duration": round(len(samples) / SAMPLE_RATE, 3),
         "tempo": round(60 / float(np.median(np.diff(beats)))),

@@ -7,6 +7,8 @@ import imageio_ffmpeg
 import numpy as np
 
 SAMPLE_RATE = 22050
+C1 = 32.70319566257483
+WELL_TUNED = 0.15  # correcting less than this did not help on annotated recordings
 
 
 class UnreadableMedia(Exception):
@@ -21,6 +23,14 @@ def decode(path: Path) -> np.ndarray:
     if len(samples) < SAMPLE_RATE:
         raise UnreadableMedia(result.stderr.decode(errors="replace").strip()[-300:])
     return samples
+
+
+def tuning_of(samples: np.ndarray) -> float:
+    """How far the recording is from A = 440 Hz, in semitones from -0.5 to 0.5, or 0 when it is close enough."""
+    import librosa  # slow to import, so only when a song is analysed
+
+    found = float(librosa.estimate_tuning(y=samples, sr=SAMPLE_RATE))
+    return found if abs(found) > WELL_TUNED else 0.0
 
 
 def has_video(path: Path) -> bool:

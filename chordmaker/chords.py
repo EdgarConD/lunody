@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
-from .audio import SAMPLE_RATE
+from .audio import C1, SAMPLE_RATE
 from .harmony import QUALITIES as SPELLING
 
 QUALITIES = ["min", "maj", "dim", "aug", "min6", "maj6", "min7", "minmaj7", "maj7", "7", "dim7", "hdim7", "sus2", "sus4"]
@@ -23,8 +23,8 @@ class ChordRecognizer:
         model = Path(__file__).parent / "models" / "btc_large.onnx"
         self.net = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
 
-    def log_probs(self, samples: np.ndarray, hop: int = WINDOW // 2) -> np.ndarray:
-        features = log_cqt(samples)
+    def log_probs(self, samples: np.ndarray, tuning: float = 0.0, hop: int = WINDOW // 2) -> np.ndarray:
+        features = log_cqt(samples, tuning)
         size = len(features)
         total, weight = np.zeros((size, 170)), np.zeros((size, 1))
         fade = np.hanning(WINDOW + 2)[1:-1, None] + 1e-3 if hop < WINDOW else np.ones((WINDOW, 1))
@@ -38,14 +38,14 @@ class ChordRecognizer:
         return total / weight
 
 
-def log_cqt(samples: np.ndarray) -> np.ndarray:
+def log_cqt(samples: np.ndarray, tuning: float = 0.0) -> np.ndarray:
     import librosa  # slow to import, so only when a song is analysed
 
     block = SAMPLE_RATE * 10
     parts = [samples[i: i + block] for i in range(0, len(samples), block)]
     if len(parts) > 1 and len(parts[-1]) < SAMPLE_RATE // 2:
         parts.pop()
-    cqt = [librosa.cqt(p, sr=SAMPLE_RATE, n_bins=144, bins_per_octave=24, hop_length=2048) for p in parts]
+    cqt = [librosa.cqt(p, sr=SAMPLE_RATE, fmin=C1 * 2 ** (tuning / 12), n_bins=144, bins_per_octave=24, hop_length=2048) for p in parts]
     return np.log(np.abs(np.concatenate(cqt, axis=1)) + 1e-6).T
 
 

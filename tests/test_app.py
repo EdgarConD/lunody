@@ -222,3 +222,13 @@ def test_misread_bass_is_ignored():
     low = np.full((8, 12), np.log(0.02))
     low[:, 4] = np.log(0.78)
     assert [c["bass"] for c in analysis.chart(scores, low)] == [None]
+
+
+@pytest.mark.parametrize("cents", [0, 40, -40])
+def test_detuned_recordings_give_the_same_chords(cents, tmp_path):
+    samples = song_samples([C, AM, F, G] * 2)
+    path = tmp_path / "a.wav"
+    encode(samples, "-af", f"asetrate={round(RATE * 2 ** (cents / 1200))},aresample={RATE}", str(path))
+    result = analysis.analyse(path)
+    names = harmony.names_at(result["keys"], 0)
+    assert [harmony.chord_name(c, names) for c in result["chords"] if c["root"] is not None][:8] == ["C", "Am", "F", "G"] * 2

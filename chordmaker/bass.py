@@ -1,10 +1,9 @@
 """Which note the bass plays on each beat, to tell F# from F#/A#."""
 import numpy as np
 
-from .audio import SAMPLE_RATE
+from .audio import C1, SAMPLE_RATE
 
 HOP = 512
-LOWEST = 32.703  # C1
 BASS_NOTES = 28  # up to D#3
 FULL_RANGE = 84
 BASS_BELOW = 15  # notes under D#2, which a guitar cannot reach
@@ -13,11 +12,11 @@ SHARPNESS = 4
 FLOOR = 0.1
 
 
-def log_probs(samples: np.ndarray, beats: list[float]) -> np.ndarray | None:
+def log_probs(samples: np.ndarray, beats: list[float], tuning: float = 0.0) -> np.ndarray | None:
     """Log-probability of each bass note per beat, or None when no bass instrument is heard."""
     import librosa  # slow to import, so only when a song is analysed
 
-    thirds = np.abs(librosa.cqt(samples, sr=SAMPLE_RATE, hop_length=HOP, fmin=LOWEST,
+    thirds = np.abs(librosa.cqt(samples, sr=SAMPLE_RATE, hop_length=HOP, fmin=C1 * 2 ** (tuning / 12),
                                 n_bins=FULL_RANGE * 3, bins_per_octave=36)).T
     # Each note takes the strongest of its three bins, so slightly mistuned recordings still count.
     notes = np.sqrt(np.maximum.reduce([thirds[:, 1::3], 0.9 * thirds[:, 0::3], 0.9 * thirds[:, 2::3]]))
