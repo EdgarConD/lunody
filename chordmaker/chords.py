@@ -15,6 +15,7 @@ FRAME = 10 / WINDOW
 CHANGE_COST = 1.0
 FOREIGN_NOTE_COST = 0.5  # for each chord note outside the key; at 2 it starts to erase real borrowed chords
 COLOURFUL = ("dim", "dim7", "aug")  # these leave the key on purpose
+NOT_MINOR = 2.0
 BASS_CHANGE_COST = 0.3  # a bass that walks under a held chord, as in Bm Bm/A
 # Cost of a bass other than the root: once when it starts, and again on every beat it lasts.
 # A passing bass often lasts one beat, and the third is by far the most common one.
@@ -65,6 +66,15 @@ def favour_suspended(log_probs: np.ndarray, suspended: np.ndarray) -> np.ndarray
         out[:, root * 14 + QUALITIES.index("sus4")] += suspended[:, root]
         for quality in ("maj", "7"):
             out[:, root * 14 + QUALITIES.index(quality)] -= suspended[:, root]
+    return out - np.logaddexp.reduce(out, axis=1, keepdims=True)
+
+
+def favour_inversions(log_probs: np.ndarray, on_the_third: np.ndarray) -> np.ndarray:
+    """The network often hears Gb/Bb as Bbm7. A clear Gb over that bass settles it."""
+    out = log_probs.copy()
+    for root in range(12):
+        for quality in ("min", "min7"):
+            out[:, root * 14 + QUALITIES.index(quality)] -= NOT_MINOR * on_the_third[:, root]
     return out - np.logaddexp.reduce(out, axis=1, keepdims=True)
 
 

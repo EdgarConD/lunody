@@ -325,3 +325,28 @@ def test_altered_dominants_are_named_when_their_note_is_clear():
     assert [c["quality"] for c in notes.alter_dominants([b_flat, f], loud)] == ["7", "aug"]
     loud[0, 47] = 1
     assert notes.alter_dominants([b_flat, {**b_flat, "beat": 1}], loud[:2])[0]["quality"] == "7"
+
+
+def test_a_clear_root_over_its_third_is_an_inversion():
+    b_flat_minor, g_flat = 10 * 14 + chords.QUALITIES.index("min7"), 6 * 14 + chords.QUALITIES.index("maj")
+    scores = np.full((2, 170), -8.0)
+    scores[:, [b_flat_minor, g_flat]] = np.log([0.6, 0.3])
+    loud = np.zeros((2, 84))
+    loud[:, [10, 37, 41, 44]] = 1  # Bb in the bass, Db, F and Ab
+    loud[1, 42] = 1  # and Gb on the second beat
+    low = notes.bass_log_probs(loud)
+    assert list(chords.favour_inversions(scores, notes.on_the_third(loud, low)).argmax(1)) == [b_flat_minor, g_flat]
+    loud[1, [10, 13]] = 0, 1  # with Db in the bass it is not an inversion over its third
+    low = notes.bass_log_probs(loud)
+    assert chords.favour_inversions(scores, notes.on_the_third(loud, low)).argmax(1)[1] == b_flat_minor
+    assert not notes.on_the_third(loud, None).any()
+
+
+def test_a_suspended_chord_without_its_fifth_is_a_slash_chord():
+    d_sus = {"beat": 0, "root": 2, "quality": "sus4", "bass": None}
+    loud = np.zeros((2, 84))
+    loud[:, [26, 36, 38, 40, 43]] = 1  # D under C, D, E and G
+    [found] = notes.name_slash_chords([d_sus], loud)
+    assert (found["root"], found["quality"], found["bass"]) == (0, "maj", 2)
+    loud[:, 45] = 1  # and A
+    assert notes.name_slash_chords([d_sus], loud) == [d_sus]

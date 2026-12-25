@@ -15,6 +15,9 @@ CHORD_RANGE = slice(24, 60)  # from C3 to B5
 LOUDER_FOURTH = 0.05  # base ten logarithm of fourth / third
 CLEAR_FLAT_NINTH = 0.6  # these two are parts of the loudest note on the beat
 CLEAR_SEVENTH = 0.5
+HEARD_SIXTH = 0.35
+ABSENT_FIFTH = 1.6  # how many times louder the seventh is
+HEARD_NINTH = 0.15
 
 
 def loudness(samples: np.ndarray, beats: list[float], tuning: float = 0.0) -> np.ndarray:
@@ -65,6 +68,26 @@ def suspended(loud: np.ndarray) -> np.ndarray:
     roots = np.arange(12)
     fourth_over_third = np.log10(heard[:, (roots + 5) % 12] / heard[:, (roots + 4) % 12])
     return np.clip((fourth_over_third - LOUDER_FOURTH) * 10, 0, 1)
+
+
+def on_the_third(loud: np.ndarray, bass: np.ndarray | None) -> np.ndarray:
+    """From 0 to 1 for each beat and bass note: how clearly the root of a major chord sounds over its third."""
+    if bass is None:
+        return np.zeros((len(loud), 12))
+    roots = heard_notes(loud)[:, (np.arange(12) + 8) % 12]
+    return np.clip((roots - HEARD_SIXTH) * 5, 0, 1) * (bass.argmax(1)[:, None] == np.arange(12))
+
+
+def name_slash_chords(chords: list[dict], loud: np.ndarray) -> list[dict]:
+    """C/D is easily heard as Dsus4, but it has a C and an E, and no A."""
+    heard, out = heard_notes(loud), []
+    for chord, end in zip(chords, [c["beat"] for c in chords[1:]] + [len(loud)]):
+        if chord["quality"] == "sus4" and chord["bass"] is None and end - chord["beat"] > 1:
+            above = np.roll(heard[chord["beat"]:end].mean(0), -chord["root"])
+            if above[10] > ABSENT_FIFTH * above[7] and above[2] >= max(HEARD_NINTH, above[1]):
+                chord = {**chord, "root": (chord["root"] + 10) % 12, "quality": "maj", "bass": chord["root"]}
+        out.append(chord)
+    return out
 
 
 def alter_dominants(chords: list[dict], loud: np.ndarray) -> list[dict]:
