@@ -4,6 +4,7 @@ from threading import Lock
 
 import numpy as np
 
+from . import bass
 from .audio import SAMPLE_RATE, decode
 from .beats import BeatTracker
 from .chords import ChordRecognizer, decode as decode_chords, label, per_beat
@@ -29,7 +30,7 @@ def analyse(path: Path) -> dict:
         tracker, recognizer = models()
         beats, bars, per_bar = tracker.track(samples)
         scores = per_beat(recognizer.log_probs(samples), beats)
-    chords = chart(scores)
+    chords = chart(scores, bass.log_probs(samples, beats))
     tonic, mode = detect_key(chords, len(beats))
     return {
         "duration": round(len(samples) / SAMPLE_RATE, 3),
@@ -42,13 +43,14 @@ def analyse(path: Path) -> dict:
     }
 
 
-def chart(scores: np.ndarray) -> list[dict]:
-    path = decode_chords(scores)
+def chart(scores: np.ndarray, bass_scores: np.ndarray | None = None) -> list[dict]:
+    path = decode_chords(scores, bass_scores)
     starts = [i for i in range(len(path)) if i == 0 or path[i] != path[i - 1]]
     out = []
     for start, end in zip(starts, starts[1:] + [len(path)]):
-        root, quality = label(int(path[start]))
-        confidence = float(np.exp(scores[start:end, path[start]].mean()))
-        out.append({"beat": start, "root": root, "quality": quality, "bass": None,
+        index, low = path[start]
+        root, quality = label(index)
+        confidence = float(np.exp(scores[start:end, index].mean()))
+        out.append({"beat": start, "root": root, "quality": quality, "bass": None if root in (None, low) else low,
                     "doubtful": root is not None and confidence < DOUBTFUL})
     return out

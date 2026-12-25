@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import harmony, pdf, text
+from chordmaker import analysis, bass, chords, harmony, pdf, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -169,3 +169,24 @@ def test_text_has_one_slot_per_beat():
                     [["1"], ["0:02.0"], ["Gb", ".", "Gb/Bb?", "."]],
                     [["2"], ["0:06.0"], [".", ".", ".", "."]]]
     assert lines[-1] == "# compás 1, pulso 3 (0:04.0): Gb -> Gb/Bb"
+
+
+def test_same_chord_over_another_bass_is_a_new_chord():
+    c_major = chords.QUALITIES.index("maj")
+    scores = np.full((8, 170), -8.0)
+    scores[:, c_major] = -0.1
+    low = np.full((8, 12), np.log(0.02))
+    low[:4, 0] = low[4:, 4] = np.log(0.78)
+    names = harmony.note_names(0, "major")
+    assert [(c["beat"], harmony.chord_name(c, names)) for c in analysis.chart(scores, low)] == [(0, "C"), (4, "C/E")]
+    assert [harmony.chord_name(c, names) for c in analysis.chart(scores)] == ["C"]
+
+
+def test_bass_is_only_trusted_when_there_is_a_bass():
+    def tone(*notes):
+        t = np.arange(RATE * 4) / RATE
+        return sum(np.sin(2 * np.pi * 440 * 2 ** ((n - 69) / 12) * t) for n in notes).astype(np.float32) / 4
+
+    beats = [0.0, 1.0, 2.0, 3.0]
+    assert bass.log_probs(tone(52, 55, 60), beats) is None
+    assert set(bass.log_probs(tone(28, 55, 60, 64), beats).argmax(1)) == {4}

@@ -5,6 +5,7 @@ import numpy as np
 import onnxruntime as ort
 
 from .audio import SAMPLE_RATE
+from .harmony import QUALITIES as SPELLING
 
 QUALITIES = ["min", "maj", "dim", "aug", "min6", "maj6", "min7", "minmaj7", "maj7", "7", "dim7", "hdim7", "sus2", "sus4"]
 NO_CHORD = 169
@@ -12,6 +13,8 @@ UNKNOWN = 168
 WINDOW = 108  # frames the network sees at once: ten seconds
 FRAME = 10 / WINDOW
 CHANGE_COST = 1.0
+OTHER_BASS_COST = 2.0  # for a chord note or a seventh in the bass
+FOREIGN_BASS_COST = 3.0
 
 
 class ChordRecognizer:
@@ -51,21 +54,40 @@ def per_beat(log_probs: np.ndarray, beats: list[float]) -> np.ndarray:
     return np.array([log_probs[min(a, last): max(min(a, last) + 1, b)].mean(0) for a, b in zip(edges, edges[1:])])
 
 
-def decode(scores: np.ndarray, change_cost: float = CHANGE_COST) -> np.ndarray:
-    """Most likely chord per beat (Viterbi), where every change must earn its place."""
-    scores = scores.copy()
-    scores[:, UNKNOWN] = -1e9
-    best, back = scores[0], np.zeros(scores.shape, int)
-    for i in range(1, len(scores)):
+def decode(scores: np.ndarray, bass: np.ndarray | None = None) -> list[tuple[int, int]]:
+    """Most likely chord and bass note per beat (Viterbi), where every change must earn its place."""
+    beats, chords = len(scores), scores.shape[1]
+    if bass is None:
+        bass = np.zeros((beats, 12))
+    fits = scores[:, :, None] + bass[:, None, :] - BASS_COSTS
+    fits[:, NO_CHORD, 0] = scores[:, NO_CHORD] + bass.mean(1)
+    # A state is chord * 12 + bass note.
+    best, back = fits[0], np.zeros(fits.shape, int)
+    stay = np.arange(chords * 12).reshape(chords, 12)
+    for i in range(1, beats):
         source = int(np.argmax(best))
-        change = best[source] - change_cost
-        back[i] = np.where(best >= change, np.arange(170), source)
-        best = np.maximum(best, change) + scores[i]
+        change = best.flat[source] - CHANGE_COST
+        back[i] = np.where(best >= change, stay, source)
+        best = np.maximum(best, change) + fits[i]
     path = [int(np.argmax(best))]
-    for i in range(len(scores) - 1, 0, -1):
-        path.append(int(back[i, path[-1]]))
-    return np.array(path[::-1])
+    for i in range(beats - 1, 0, -1):
+        path.append(int(back[i].flat[path[-1]]))
+    return [divmod(state, 12) for state in path[::-1]]
 
 
 def label(index: int) -> tuple[int | None, str]:
     return (None, "N") if index >= UNKNOWN else (index // 14, QUALITIES[index % 14])
+
+
+def bass_costs() -> np.ndarray:
+    costs = np.full((170, 12), np.inf)
+    costs[NO_CHORD, 0] = 0
+    for index in range(UNKNOWN):
+        root, quality = label(index)
+        for step in range(12):
+            expected = step in SPELLING[quality][1] or step in (10, 11)
+            costs[index, (root + step) % 12] = 0 if step == 0 else OTHER_BASS_COST if expected else FOREIGN_BASS_COST
+    return costs
+
+
+BASS_COSTS = bass_costs()

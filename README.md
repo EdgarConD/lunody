@@ -37,7 +37,10 @@ Medido con 180 grabaciones de guitarra de [GuitarSet](https://zenodo.org/records
 | Mayor o menor | 89 % |
 | Incluyendo séptimas | 80 % |
 
-Con canciones completas y armonía de jazz acierta menos. No detecta inversiones ni tensiones: se añaden a mano.
+Con canciones completas y armonía de jazz acierta menos. Las tensiones se añaden a mano.
+
+El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave. Encuentra una parte de los casos:
+en una balada con banda comparada con su partitura, algo más de una cuarta parte, y nueve de cada diez que escribió eran correctos.
 Usa una sola tonalidad por canción para escribir los nombres de los acordes.
 
 ## Desarrollo
