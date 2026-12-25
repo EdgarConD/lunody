@@ -1,0 +1,67 @@
+import { chordName, keyAt, lastAtOrBefore, type Change, type Chord, type KeyChange, type Plan } from "./music";
+import { playChords } from "./sound";
+
+/** What the song has, and how much the jazz version changes. */
+export function Answers({ plan, kept }: { plan: Plan | null; kept: number[] }) {
+  if (!plan) return <section className="answers" role="status">Preparando la versión jazz</section>;
+  const used = plan.changes.filter((c) => !kept.includes(c.beat)).length;
+  return (
+    <section className="answers" aria-label="Análisis de la canción">
+      <dl>
+        {plan.answers.map(({ question, answer }) => <div key={question} style={{ display: "contents" }}><dt>{question}</dt><dd>{answer}</dd></div>)}
+      </dl>
+      <p>
+        {used} de {plan.changes.length} cambios en uso, subrayados en la hoja. En pausa, haz clic en uno para ver el motivo, oírlo o dejar el original.
+        La app no oye la melodía: si un acorde choca con la voz, deja el original.
+      </p>
+    </section>
+  );
+}
+
+interface Props {
+  beat: number; plan: Plan; chords: Chord[]; keys: KeyChange[]; beats: number[]; kept: number[];
+  onKeep: (kept: number[]) => void; onClose: () => void;
+}
+
+export function Proposal({ beat, plan, chords, keys, beats, kept, onKeep, onClose }: Props) {
+  const key = keyAt(keys, beat);
+  const here = plan.changes.filter((c) => c.beat <= beat && beat < c.end);
+  const original = plan.base[lastAtOrBefore(plan.base, beat, (c) => c.beat)];
+  const names = (list: Chord[]) => list.map((c) => chordName(c, key)).join("  ");
+
+  /** The chords in their own time, and then the one they lead to. */
+  function listen(change: Change, list: Chord[]) {
+    const starts = [...list.map((c) => Math.max(c.beat, change.beat)), change.end];
+    const at = (b: number) => beats[b] ?? beats[beats.length - 1] + 1;
+    const next = chords.find((c) => c.beat >= change.end);
+    playChords([
+      ...list.map((chord, i) => ({ chord, seconds: Math.min(2, at(starts[i + 1]) - at(starts[i])) })),
+      ...(next ? [{ chord: next, seconds: 1.8 }] : []),
+    ]);
+  }
+
+  return (
+    <aside className="editor" aria-label="Propuesta de jazz">
+      {here.map((change) => {
+        const off = kept.includes(change.beat);
+        return (
+          <div className="proposal" key={change.beat}>
+            <p><b>{chordName(original, key)} → {names(change.chords)}</b>{change.why}</p>
+            <button onClick={() => listen(change, [original])}>Oír original</button>
+            <button onClick={() => listen(change, change.chords)}>Oír propuesta</button>
+            <button className={off ? "primary" : ""} onClick={() => onKeep(off ? kept.filter((b) => b !== change.beat) : [...kept, change.beat])}>
+              {off ? "Usar la propuesta" : "Dejar el original"}
+            </button>
+          </div>
+        );
+      })}
+      <div className="proposal">
+        <p>
+          {here.length === 0 && `${chordName(original, key)} se queda como está. `}
+          {original.doubtful && "Este acorde está por revisar: confírmalo en Original, porque la propuesta parte de él."}
+        </p>
+        <button className="close" onClick={onClose}>Cerrar</button>
+      </div>
+    </aside>
+  );
+}

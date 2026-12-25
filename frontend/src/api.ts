@@ -1,4 +1,4 @@
-import type { Chart, Key, Song } from "./music";
+import type { Chart, Key, Plan, Song } from "./music";
 
 export interface SongSummary { id: string; title: string; duration: number; key: Key; tempo: number }
 
@@ -21,10 +21,12 @@ async function call(path: string, options?: RequestInit): Promise<Response> {
 
 export const listSongs = (): Promise<SongSummary[]> => call("").then((r) => r.json());
 export const getSong = (id: string): Promise<Song> => call(`/${id}`).then((r) => r.json());
+export const getPlan = (id: string): Promise<Plan> => call(`/${id}/reharmony`).then((r) => r.json());
 export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" });
 export const getAddresses = (): Promise<string[]> => fetch("/api/network").then((r) => r.json()).then((body) => body.addresses);
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`;
-export const getExport = (id: string, format: "pdf" | "text"): Promise<Blob> => call(`/${id}/${format}`).then((r) => r.blob());
+export const getExport = (id: string, format: "pdf" | "text", version: "original" | "jazz"): Promise<Blob> =>
+  call(`/${id}/${format}?version=${version}`).then((r) => r.blob());
 
 export function addSong(file: File): Promise<Song> {
   const body = new FormData();
@@ -33,10 +35,10 @@ export function addSong(file: File): Promise<Song> {
 }
 
 /** Returns the new revision. Fails when another device saved first, so nobody's corrections are lost. */
-export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords }: Chart, revision: number): Promise<number> {
+export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords, jazzKept }: Chart, revision: number): Promise<number> {
   return call(`/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title, keys, beatsPerBar, bars, chords, revision }),
+    body: JSON.stringify({ title, keys, beatsPerBar, bars, chords, jazzKept, revision }),
   }).then((r) => r.json()).then((body) => body.revision);
 }

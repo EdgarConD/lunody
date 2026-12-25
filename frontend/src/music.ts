@@ -4,8 +4,11 @@ export interface Key { tonic: number; mode: Mode }
 export interface KeyChange extends Key { beat: number }
 export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
 /** The part of a song a person can change. */
-export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[] }
+export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[] }
 export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
+/** One proposal of the jazz version: the chords it writes, up to the beat where they stop. */
+export interface Change { beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; why: string; chords: Chord[] }
+export interface Plan { answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[] }
 export interface Bar { first: number; last: number; number: number }
 
 const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -172,6 +175,17 @@ export function otherNames({ root, quality, bass }: Named): Named[] {
     }
   }
   return names.filter((c) => !isShown(c));
+}
+
+/** The jazz version without the changes a person left out. chordmaker/reharmony.py repeats this for the PDF and the text. */
+export function jazzChords(plan: Plan, kept: number[]): Chord[] {
+  const at = new Map(plan.base.map((c) => [c.beat, c]));
+  for (const change of plan.changes) {
+    if (kept.includes(change.beat)) continue;
+    for (const c of change.chords) at.set(c.beat, { ...c, doubtful: at.get(c.beat)?.doubtful ?? false });
+  }
+  const sorted = [...at.values()].sort((a, b) => a.beat - b.beat);
+  return sorted.filter((c, i) => i === 0 || !same(c, sorted[i - 1]));
 }
 
 /** Give every chord equal to `old` the new value. */

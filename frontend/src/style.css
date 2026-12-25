@@ -77,6 +77,13 @@ button, a, select, .beat { touch-action: manipulation; }
 .play { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border: 0; border-radius: 50%; background: var(--amber); }
 .play svg { width: 1.6rem; fill: var(--ink); }
 .loop { display: inline-flex; gap: 0.6rem; }
+.versions { display: flex; gap: 0.4rem; padding: 0.9rem max(1rem, calc(50vw - 38rem)) 0; }
+.versions button[aria-pressed="true"] { background: var(--petrol); border-color: var(--petrol); color: #fff; font-weight: 650; }
+.answers { padding: 0.9rem max(1rem, calc(50vw - 38rem)); }
+.answers dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1.2rem; margin: 0 0 0.7rem; }
+.answers dt { font-weight: 650; }
+.answers dd { margin: 0; }
+.answers p { margin: 0; max-width: 60rem; }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.6rem; padding: 0.9rem max(1rem, calc(50vw - 38rem)); }
 .doubts { margin-left: auto; color: var(--berry); font-weight: 650; }
 .sheet {
@@ -100,6 +107,7 @@ button, a, select, .beat { touch-action: manipulation; }
   position: absolute; left: 0.4rem; top: 0.7rem; z-index: 1; font-weight: 750; font-stretch: 75%; line-height: 1.2;
   font-size: clamp(0.62rem, calc((var(--room) * 100cqi - 0.5rem) / var(--letters) / 0.52), 1.75rem);
 }
+.proposed { color: var(--petrol); box-shadow: inset 0 -0.22em var(--amber); }
 .doubtful { color: var(--berry); text-decoration: underline dotted 2px; text-underline-offset: 0.2em; }
 .same { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.4rem; color: var(--soft); pointer-events: none; }
 
@@ -113,6 +121,10 @@ button, a, select, .beat { touch-action: manipulation; }
 .typed input[aria-invalid="true"] { border-color: var(--berry); }
 .close { margin-left: auto; }
 .hint { flex-basis: 100%; margin: 0; color: var(--berry); }
+.proposal { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0; }
+.proposal + .proposal { border-top: 1px solid #b9cccc; }
+.proposal p { flex: 1 1 22rem; margin: 0; }
+.proposal b { font-size: 1.3rem; font-stretch: 80%; margin-right: 0.6rem; }
 .choices { display: grid; gap: 0.4rem; }
 fieldset { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; border: 0; }
 legend { float: left; width: 3.2rem; padding: 0.3rem 0; }
@@ -127,6 +139,8 @@ fieldset button[aria-pressed="true"] { background: var(--petrol); border-color: 
   .staff i:nth-child(n + 3) { display: none; }
   .drop p { background: var(--petrol); }
   .now { min-height: 4.5rem; }
+  .answers dl { grid-template-columns: 1fr; }
+  .answers dd { margin-bottom: 0.4rem; }
   video { height: 5.5rem; }
   .doubts { margin-left: 0; }
 }

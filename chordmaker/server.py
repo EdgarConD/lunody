@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
-from . import pdf, text
+from . import pdf, reharmony, text
 from .analysis import analyse
 from .audio import UnreadableMedia, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -58,6 +58,7 @@ class Edits(BaseModel):
     beatsPerBar: int = Field(ge=2, le=7)
     bars: list[int]
     chords: list[Chord]
+    jazzKept: list[int] = []  # beats where the jazz version keeps the original chord
     revision: int
 
 
@@ -108,7 +109,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             result = analyse(media)
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
-            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0,
+            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzKept": [],
                     "media": media.name, "video": has_video(media), **result,
                     "detected": {k: result[k] for k in ("keys", "beatsPerBar", "bars", "chords")}}
             store.save(song)
@@ -122,7 +123,11 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
 
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
-        return {"revision": 0, **store.load(song_id)}
+        return {"revision": 0, "jazzKept": [], **store.load(song_id)}
+
+    @app.get("/api/songs/{song_id}/reharmony")
+    def reharmonised(song_id: str):
+        return reharmony.reharmonise(store.load(song_id))
 
     @app.put("/api/songs/{song_id}")
     def update(song_id: str, edits: Edits):
@@ -153,13 +158,19 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         return FileResponse(store.folder(song_id) / song["media"])
 
     @app.get("/api/songs/{song_id}/pdf")
-    def chart(song_id: str):
+    def chart(song_id: str, version: Literal["original", "jazz"] = "original"):
         song = store.load(song_id)
+        if version == "jazz":
+            song = reharmony.jazz_song(song, reharmony.reharmonise(song))
         return Response(pdf.render(song), media_type="application/pdf")
 
     @app.get("/api/songs/{song_id}/text")
-    def plain(song_id: str):
-        return Response(text.render(store.load(song_id)), media_type="text/plain")
+    def plain(song_id: str, version: Literal["original", "jazz"] = "original"):
+        song = store.load(song_id)
+        if version == "original":
+            return Response(text.render(song), media_type="text/plain")
+        plan = reharmony.reharmonise(song)
+        return Response(text.render(reharmony.jazz_song(song, plan), text.reasons(song, plan)), media_type="text/plain")
 
     web = Path(__file__).parent / "web"
     if web.is_dir():

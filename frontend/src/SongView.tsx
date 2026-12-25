@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getExport, mediaUrl } from "./api";
+import { getExport, getPlan, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, putChord, putKey, type Chord, type Song } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, putChord, putKey, type Chord, type Plan, type Song } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
+import { Answers, Proposal } from "./Jazz";
 import { Sheet } from "./Sheet";
+import { playChord, silence, wake } from "./sound";
 import { useChart } from "./useChart";
 
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
+type Sound = "song" | "both" | "chords";
 
 export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const { chart, edit, undo, canUndo, status, flush } = useChart(song, reload);
@@ -19,15 +22,24 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [loop, setLoop] = useState<{ from: number; to: number } | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [jazz, setJazz] = useState(false);
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [sound, setSound] = useState<Sound>("song");
 
   const { beats, duration } = song;
   const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
   const bars = useMemo(() => barsOf({ ...chart, beats }), [chart, beats]);
   const beat = lastAtOrBefore(beats, time + 0.02, (t) => t);
-  const position = lastAtOrBefore(chart.chords, beat, (c) => c.beat);
-  const current: Chord | undefined = chart.chords[position]?.beat <= beat ? chart.chords[position] : undefined;
+  const kept = chart.jazzKept;
+  const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept) : chart.chords), [jazz, plan, kept, chart.chords]);
+  const changed = useMemo(() => {
+    if (!jazz || !plan) return undefined;
+    return new Set(plan.changes.filter((c) => !kept.includes(c.beat)).flatMap((c) => c.chords.map((one) => one.beat)));
+  }, [jazz, plan, kept]);
+  const position = lastAtOrBefore(shown, beat, (c) => c.beat);
+  const current: Chord | undefined = shown[position]?.beat <= beat ? shown[position] : undefined;
   const key = keyAt(chart.keys, selected ?? beat);
-  const next = chart.chords[current ? position + 1 : 0];
+  const next = shown[current ? position + 1 : 0];
   const doubtful = chart.chords.filter((c) => c.doubtful).length;
 
   const seek = useCallback((to: number) => {
@@ -59,6 +71,32 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }, [playing, loop, bars, beats, duration, seek]);
 
   useEffect(() => { if (media.current) media.current.playbackRate = speed; }, [speed]);
+  useEffect(() => { if (media.current) media.current.volume = sound === "both" ? 0.5 : 1; }, [sound]);
+
+  // The server works on the saved chart, so ask again once a correction is stored.
+  const saved = status === "saved";
+  useEffect(() => {
+    if (!jazz || !saved) return;
+    let stale = false;
+    getPlan(song.id).then((found) => { if (!stale) setPlan(found); }, (reason: Error) => { if (!stale) setError(reason.message); });
+    return () => { stale = true; };
+  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar]);
+
+  // Play each chord as the song reaches it.
+  const sounding = playing && sound !== "song" ? current : undefined;
+  const until = next && current ? beats[next.beat] : duration;
+  useEffect(() => {
+    if (!sounding) return;
+    playChord(sounding, (until - beats[sounding.beat]) / speed);
+    return silence;
+  }, [sounding, until, beats, speed]);
+
+  const showJazz = (on: boolean) => {
+    setJazz(on);
+    setPlan(null);
+    setSelected(null);
+    setSound(on ? "both" : "song");
+  };
 
   const toggle = useCallback(() => {
     const player = media.current;
@@ -66,6 +104,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     if (!player.paused) player.pause();
     else {
       setSelected(null);
+      wake(); // a browser only lets sound start from a click
       player.play().catch(() => setError("Tu navegador no puede reproducir este archivo. Prueba con Chrome o Edge."));
     }
   }, []);
@@ -109,8 +148,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     try {
       await flush();
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(await getExport(song.id, format));
-      link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - acordes.${format === "pdf" ? "pdf" : "txt"}`;
+      link.href = URL.createObjectURL(await getExport(song.id, format, jazz ? "jazz" : "original"));
+      link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - acordes${jazz ? " jazz" : ""}.${format === "pdf" ? "pdf" : "txt"}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
     } catch (reason) {
@@ -137,7 +176,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             <strong className="current" aria-label="Acorde actual">{current ? nameOf(current) : " "}</strong>
             <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
           </div>
-          <video ref={media} src={mediaUrl(song.id)} preload="auto" className={song.video ? "" : "sound-only"} playsInline
+          <video ref={media} src={mediaUrl(song.id)} muted={sound === "chords"} preload="auto" className={song.video ? "" : "sound-only"} playsInline
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
             onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; e.currentTarget.currentTime = wanted.current; }}
             onError={() => setError("No se pudo cargar el audio de esta canción.")} />
@@ -153,6 +192,13 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <label>Velocidad
             <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
               {SPEEDS.map((s) => <option key={s} value={s}>{Math.round(s * 100)} %</option>)}
+            </select>
+          </label>
+          <label>Suena
+            <select value={sound} onChange={(e) => setSound(e.target.value as Sound)}>
+              <option value="song">la canción</option>
+              <option value="both">la canción y los acordes</option>
+              <option value="chords">solo los acordes</option>
             </select>
           </label>
           <label className="check">
@@ -183,7 +229,13 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         )}
       </header>
 
-      <div className="facts">
+      <div className="versions" role="group" aria-label="Versión">
+        <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
+        <button aria-pressed={jazz} onClick={() => showJazz(true)}>Versión jazz</button>
+      </div>
+
+      {jazz && <Answers plan={plan} kept={kept} />}
+      {!jazz && <div className="facts">
         <label>Tonalidad
           <select value={`${key.tonic} ${key.mode}`} onChange={(e) => edit({ keys: putKey(chart.keys, key.beat, readKey(e.target.value)) })}>
             <KeyOptions />
@@ -202,12 +254,16 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         {doubtful > 0
           ? <button className="doubts" onClick={nextDoubt}>Revisar el siguiente dudoso (quedan {doubtful})</button>
           : <span>No quedan acordes dudosos</span>}
-      </div>
+      </div>}
 
-      <Sheet bars={bars} chords={chart.chords} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat}
+      <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} changed={changed}
         selected={selected} loop={loop} playing={playing} onSelect={select} />
 
-      {selected !== null && (
+      {selected !== null && jazz && plan && (
+        <Proposal beat={selected} plan={plan} chords={shown} keys={chart.keys} beats={beats} kept={kept}
+          onKeep={(jazzKept) => edit({ jazzKept })} onClose={() => setSelected(null)} />
+      )}
+      {selected !== null && !jazz && (
         <Editor key={selected} beat={selected} chords={chart.chords} keys={chart.keys}
           opensBar={bars.some((b) => b.first === selected)}
           onKey={(changed) => edit({ keys: putKey(chart.keys, selected, changed) })}

@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, chords, harmony, notes, pdf, refine, store, text
+from chordmaker import analysis, chords, harmony, notes, pdf, refine, reharmony, store, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -359,3 +359,80 @@ def test_a_bass_that_joins_its_neighbours_by_step_counts_more():
     louder = notes.favour_walking_bass(low) - low
     assert np.argwhere(louder).tolist() == [[1, 6]] and louder[1, 6] > 0
     assert notes.favour_walking_bass(None) is None
+
+
+def written(line, mode="major", tonic=0, beats_per_bar=4):
+    """A song from text: bars split by |, a dot where the chord goes on."""
+    symbols = {symbol: quality for quality, (symbol, _) in harmony.QUALITIES.items()}
+    slots = [slot for bar in line.split("|") for slot in bar.split()]
+    found = []
+    for beat, slot in enumerate(slots):
+        if slot == ".":
+            continue
+        name, _, bass = slot.partition("/")
+        size = 2 if name[1:2] in ("#", "b") else 1
+        pitch = lambda n: (harmony.SHARPS if "#" in n else harmony.FLATS).index(n)
+        found.append({"beat": beat, "root": pitch(name[:size]), "quality": symbols[name[size:]], "bass": pitch(bass) if bass else None, "doubtful": False})
+    return {"title": "T", "tempo": 60, "beatsPerBar": beats_per_bar, "beats": list(range(len(slots))), "bars": list(range(0, len(slots), beats_per_bar)),
+            "keys": [{"beat": 0, "tonic": tonic, "mode": mode}], "chords": found}
+
+
+def jazz(line, kept=(), **options):
+    song = written(line, **options)
+    at = {c["beat"]: harmony.chord_name(c, song["keys"][0]) for c in reharmony.played(reharmony.reharmonise(song), kept)}
+    slots = [at.get(b, ".") for b in song["beats"]]
+    return " | ".join(" ".join(slots[b: b + song["beatsPerBar"]]) for b in song["bars"])
+
+
+@pytest.mark.parametrize("line, expected", [
+    ("C . F . | G . C .", "Cmaj7 . Fmaj7 . | G7 . Cmaj7 ."),  # sevenths by function
+    ("Dm . E . | Am . Fm .", "Dm7 . E7b9 . | Am7 . Fm6 ."),
+    ("F . F/A . | G/F . C/E .", "Fmaj7 . Fmaj7/A . | G7/F . Cmaj7/E ."),
+    ("F . F/G . | C . . .", "Fmaj7 . F/G . | Cmaj9 . . ."),  # F/G already is the dominant
+    ("C . . . | . . . . | G7 . C .", "Cmaj9 . . . | Csus4 . Cmaj9 . | G7 . Cmaj7 ."),  # held chords move
+    ("F . . . | . . . . | G7 . C .", "Fmaj9 . . . | Fsus2 . Fmaj9 . | G7 . Cmaj7 ."),
+    ("G . . . | . . . . | C . . .", "G7sus4 . . . | G9 . . . | Cmaj9 . . ."),
+    ("C . . . | F . . . | C . . .", "Cmaj9 . C7 . | Fmaj9 . Fm6 . | Cmaj9 . . ."),  # subdominant cadence
+    ("Am . . . | C . . .", "Am9 . G7 . | Cmaj9 . . ."),  # no dominant, no subdominant
+    ("C . . . | Bm . . . | E7 . Am .", "Cmaj9 . . . | Bm7 . B7 . | E7 . Am7 ."),  # F#7 would be far from the key
+    ("Em . . . | G . . . | C . . .", "Em7 . . . | Dm7 . G9 . | Cmaj9 . . ."),
+])
+def test_jazz_version_answers_what_the_song_lacks(line, expected):
+    assert jazz(line) == expected
+
+
+def test_a_minor_chord_held_two_bars_walks_down():
+    assert jazz("Am . . . | . . . . | Dm . E7 . | Am . . .", mode="minor", tonic=9).startswith("Am . Am(maj7) . | Am7 . Am6 . | Dm7 . E7 .")
+
+
+def test_songs_that_are_already_rich_get_no_passing_chords():
+    rich = "Cmaj9 . . . | Am9 . . . | Dm9 . . . | G13 . . . | Cmaj9 . . ."
+    assert reharmony.reharmonise(written(rich))["changes"] == []
+
+
+def test_waltzes_and_silence_are_left_whole():
+    assert jazz("C . . | . . . | G7 . . | C . .", beats_per_bar=3) == "Cmaj9 . . | Csus4 Cmaj9 . | Dm7 . G7 | Cmaj7 . ."
+    silent = {**written("C . . ."), "chords": [{"beat": 0, "root": None, "quality": "N", "bass": None, "doubtful": False}]}
+    plan = reharmony.reharmonise(silent)
+    assert plan["changes"] == [] and reharmony.played(plan) == silent["chords"]
+
+
+def test_each_change_can_be_left_out():
+    line = "Am . . . | C . . ."
+    assert jazz(line, kept=[2]) == "Am9 . . . | Cmaj9 . . ."
+    assert jazz(line, kept=[0, 4]) == "Am . G7 . | C . . ."
+
+
+def test_the_jazz_version_is_saved_and_exported(client, song):
+    url = f"/api/songs/{song['id']}"
+    now = client.get(url).json()
+    changes = client.get(url + "/reharmony").json()["changes"]
+    left_out = changes[0]["beat"]
+    assert client.put(url, json={**edits(now), "jazzKept": [left_out]}).status_code == 200
+    again = client.get(url).json()
+    assert again["jazzKept"] == [left_out] and again["chords"] == now["chords"]
+    sheet = client.get(url + "/text?version=jazz").text
+    assert "(versión jazz)" in sheet and "maj9" in sheet and sheet.count("# compás") == len(changes) - 1
+    assert "versión jazz" not in client.get(url + "/text").text
+    assert client.get(url + "/pdf?version=jazz").content.startswith(b"%PDF")
+    assert client.get(url + "/pdf?version=blues").status_code == 422

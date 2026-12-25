@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, noteNames, otherNames, parseChord, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, type Chord } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseChord, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Plan } from "./music";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
 
@@ -95,4 +95,13 @@ test("bars: pickup beats are bar zero, and moving a bar line leaves earlier bars
 test("finds the beat that is sounding", () => {
   const beats = [0.5, 1, 1.5];
   expect([0, 0.5, 1.2, 9].map((t) => lastAtOrBefore(beats, t, (b) => b))).toEqual([0, 0, 1, 2]);
+});
+
+test("a jazz change left out gives back the original chord", () => {
+  const change = (beat: number, end: number, ...chords: Chord[]) => ({ beat, end, kind: "seventh" as const, why: "", chords });
+  const plan: Plan = { answers: [], base: [chord(0, 0), chord(4, 5)], changes: [change(0, 4, chord(0, 0, "maj7")), change(2, 4, chord(2, 0, "7"))] };
+  const names = (kept: number[]) => jazzChords(plan, kept).map((c) => [c.beat, c.quality]);
+  expect(names([])).toEqual([[0, "maj7"], [2, "7"], [4, "maj"]]);
+  expect(names([0])).toEqual([[0, "maj"], [2, "7"], [4, "maj"]]);
+  expect(names([0, 2])).toEqual([[0, "maj"], [4, "maj"]]);
 });

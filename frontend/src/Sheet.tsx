@@ -3,10 +3,10 @@ import { chordName, keyAt, keyName, type Bar, type Chord, type KeyChange } from 
 
 interface Props {
   bars: Bar[]; chords: Chord[]; keys: KeyChange[]; beatsPerBar: number; beat: number; selected: number | null;
-  loop: { from: number; to: number } | null; playing: boolean; onSelect: (beat: number) => void;
+  loop: { from: number; to: number } | null; playing: boolean; changed?: Set<number>; onSelect: (beat: number) => void;
 }
 
-export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, playing, onSelect }: Props) {
+export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, playing, changed, onSelect }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const byBeat = useMemo(() => new Map(chords.map((c) => [c.beat, c])), [chords]);
   const here = bars.findIndex((b) => beat >= b.first && beat < b.last);
@@ -21,7 +21,7 @@ export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, p
   return (
     <ol className="sheet" ref={list}>
       {bars.map((bar, i) => (
-        <BarView key={bar.first} bar={bar} byBeat={byBeat} keys={keys} slots={Math.max(beatsPerBar, bar.last - bar.first)}
+        <BarView key={bar.first} bar={bar} byBeat={byBeat} changed={changed} keys={keys} slots={Math.max(beatsPerBar, bar.last - bar.first)}
           beat={i === here ? beat : null}
           selected={selected !== null && selected >= bar.first && selected < bar.last ? selected : null}
           looped={loop !== null && i >= Math.min(loop.from, loop.to) && i <= Math.max(loop.from, loop.to)}
@@ -33,15 +33,15 @@ export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, p
 
 interface BarProps {
   bar: Bar; byBeat: Map<number, Chord>; keys: KeyChange[]; slots: number; beat: number | null; selected: number | null;
-  looped: boolean; onSelect: (beat: number) => void;
+  looped: boolean; changed?: Set<number>; onSelect: (beat: number) => void;
 }
 
 const sameBar = (a: BarProps, b: BarProps) =>
   a.bar.first === b.bar.first && a.bar.last === b.bar.last && a.bar.number === b.bar.number && a.byBeat === b.byBeat &&
-  a.keys === b.keys && a.slots === b.slots && a.beat === b.beat && a.selected === b.selected && a.looped === b.looped &&
+  a.keys === b.keys && a.slots === b.slots && a.beat === b.beat && a.selected === b.selected && a.looped === b.looped && a.changed === b.changed &&
   a.onSelect === b.onSelect;
 
-const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected, looped, onSelect }: BarProps) {
+const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected, looped, changed, onSelect }: BarProps) {
   const beats = Array.from({ length: bar.last - bar.first }, (_, i) => bar.first + i);
   const written = beats.filter((b) => byBeat.has(b));
   const change = keys.find((k) => k.beat > 0 && k.beat >= bar.first && k.beat < bar.last);
@@ -55,8 +55,8 @@ const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected
         const following = written.find((w) => w > b) ?? bar.first + slots;
         return (
           <button key={b} className={`beat${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}
-            aria-label={`Compás ${bar.number}, pulso ${i + 1}: ${name ? name + (chord.doubtful ? ", por revisar" : "") : "sin cambio"}`}>
-            {name && <span className={`chord${chord.doubtful ? " doubtful" : ""}`}
+            aria-label={`Compás ${bar.number}, pulso ${i + 1}: ${name ? name + (chord.doubtful ? ", por revisar" : "") + (changed?.has(b) ? ", propuesto" : "") : "sin cambio"}`}>
+            {name && <span className={`chord${chord.doubtful ? " doubtful" : ""}${changed?.has(b) ? " proposed" : ""}`}
               style={{ "--room": (following - b) / slots, "--letters": name.length } as React.CSSProperties}>{name}</span>}
           </button>
         );

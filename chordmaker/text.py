@@ -37,7 +37,21 @@ def corrections(song: dict) -> list[str]:
     return ["# Corregido en la app (detectado -> corregido):", *lines] if lines else ["# Sin correcciones en la app."]
 
 
-def render(song: dict) -> str:
+def reasons(song: dict, plan: dict) -> list[str]:
+    """Why the jazz version writes each chord that is not in the original."""
+    kept, lines = song.get("jazzKept", []), []
+    bar_of = {beat: (number, beat - first + 1) for number, first, last in numbered_bars(song) for beat in range(first, last)}
+    for change in plan["changes"]:
+        if change["beat"] in kept:
+            continue
+        before = [c for c in plan["base"] if c["beat"] <= change["beat"]][-1]
+        old, *new = (chord_name(c, key_at(song["keys"], change["beat"])) for c in (before, *change["chords"]))
+        number, beat = bar_of[change["beat"]]
+        lines.append(f"# compás {number}, pulso {beat}: {old} -> {' '.join(new)}. {change['why']}")
+    return ["# Cambios de la versión jazz (original -> jazz). No se han comparado con la melodía:", *lines] if lines else ["# Sin cambios."]
+
+
+def render(song: dict, notes: list[str] | None = None) -> str:
     at = {c["beat"]: chord_name(c, key_at(song["keys"], c["beat"])) + ("?" if c["doubtful"] else "") for c in song["chords"]}
     rows = [(number, song["beats"][first], [at.get(b, ".") for b in range(first, last)])
             for number, first, last in numbered_bars(song)]
@@ -48,4 +62,4 @@ def render(song: dict) -> str:
     keys = [key_name(k) + (f" desde el compás {bar_of[k['beat']]}" if k["beat"] else "") for k in song["keys"]]
     head = [f"Título: {song['title']}", f"Tonalidad: {', '.join(keys)}",
             f"Pulsos por compás: {song['beatsPerBar']}", f"Tempo: {song['tempo']}"]
-    return "\n".join([*head, "", HELP, "", *lines, "", *corrections(song), ""])
+    return "\n".join([*head, "", HELP, "", *lines, "", *(corrections(song) if notes is None else notes), ""])
