@@ -15,9 +15,10 @@ FRAME = 10 / WINDOW
 CHANGE_COST = 1.0
 FOREIGN_NOTE_COST = 0.5  # for each chord note outside the key; at 2 it starts to erase real borrowed chords
 COLOURFUL = ("dim", "dim7", "aug")  # these leave the key on purpose
+BASS_CHANGE_COST = 0.3  # a bass that walks under a held chord, as in Bm Bm/A
 # Cost of a bass other than the root: once when it starts, and again on every beat it lasts.
 # A passing bass often lasts one beat, and the third is by far the most common one.
-BASS_COSTS = {"third": (0.0, 1.0), "fifth": (0.5, 1.7), "seventh": (1.0, 1.4), "foreign": (2.0, 2.5)}
+BASS_COSTS = {"third": (0.0, 1.0), "fifth": (0.5, 1.7), "seventh": (0.5, 1.2), "foreign": (2.0, 2.5)}
 
 
 class ChordRecognizer:
@@ -93,8 +94,11 @@ def decode(scores: np.ndarray, bass: np.ndarray | None = None) -> list[tuple[int
     stay = np.arange(chords * 12).reshape(chords, 12)
     for i in range(1, beats):
         source = int(np.argmax(best))
-        change = best.flat[source] - CHANGE_COST - STARTING
-        back[i] = np.where(best >= change, stay, source)
+        new_chord = best.flat[source] - CHANGE_COST - STARTING
+        new_bass = best.max(1, keepdims=True) - BASS_CHANGE_COST - STARTING
+        same_chord = stay[:, :1] + best.argmax(1)[:, None]
+        change = np.maximum(new_chord, new_bass)
+        back[i] = np.where(best >= change, stay, np.where(new_bass > new_chord, same_chord, source))
         best = np.maximum(best, change) + fits[i]
     path = [int(np.argmax(best))]
     for i in range(beats - 1, 0, -1):

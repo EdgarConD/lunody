@@ -274,3 +274,13 @@ def test_the_key_settles_close_calls_but_keeps_borrowed_chords():
     # From the second beat on the key is E, where the major chord belongs.
     then_in_e = chords.favour_key(scores, [{"beat": 0, "tonic": 0, "mode": "major"}, {"beat": 1, "tonic": 4, "mode": "major"}])
     assert np.exp(then_in_e)[1, e_major] > 0.8
+
+
+def test_a_bass_that_walks_for_one_beat_is_written():
+    b_minor, e_major, a_major = 11 * 14, 4 * 14 + 1, 9 * 14 + 1
+    scores, low = np.full((8, 170), -8.0), np.full((8, 12), np.log(0.05))
+    scores[:2, b_minor] = scores[2:4, e_major] = scores[4:, a_major] = -0.2
+    for beat, note in enumerate((11, 9, 8, 8, 9, 9, 9, 9)):
+        low[beat, note] = np.log(0.45)
+    named = [harmony.chord_name(c, harmony.SHARPS) for c in analysis.chart(scores, low)]
+    assert named == ["Bm", "Bm/A", "E/G#", "A"]

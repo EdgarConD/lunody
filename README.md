@@ -47,7 +47,7 @@ Los dim y aug solo se pudieron medir con canciones generadas: reconoce más de l
 Los acordes de paso que duran un pulso se le escapan con facilidad, y las tensiones se añaden a mano.
 
 El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave, y se le escapan muchos.
-En dos canciones con banda encontró el 38 % y el 76 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
+En dos canciones con banda encontró el 38 % y el 79 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
 
 ## Desarrollo
 
