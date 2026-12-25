@@ -13,8 +13,9 @@ UNKNOWN = 168
 WINDOW = 108  # frames the network sees at once: ten seconds
 FRAME = 10 / WINDOW
 CHANGE_COST = 1.0
-OTHER_BASS_COST = 2.0  # for a chord note or a seventh in the bass
-FOREIGN_BASS_COST = 3.0
+# Cost of a bass other than the root: once when it starts, and again on every beat it lasts.
+# A passing bass often lasts one beat, and the third is by far the most common one.
+BASS_COSTS = {"third": (0.0, 1.0), "fifth": (0.5, 1.7), "seventh": (1.0, 1.7), "foreign": (2.0, 2.5)}
 
 
 class ChordRecognizer:
@@ -59,14 +60,14 @@ def decode(scores: np.ndarray, bass: np.ndarray | None = None) -> list[tuple[int
     beats, chords = len(scores), scores.shape[1]
     if bass is None:
         bass = np.zeros((beats, 12))
-    fits = scores[:, :, None] + bass[:, None, :] - BASS_COSTS
+    fits = scores[:, :, None] + bass[:, None, :] - STAYING
     fits[:, NO_CHORD, 0] = scores[:, NO_CHORD] + bass.mean(1)
     # A state is chord * 12 + bass note.
-    best, back = fits[0], np.zeros(fits.shape, int)
+    best, back = fits[0] - STARTING, np.zeros(fits.shape, int)
     stay = np.arange(chords * 12).reshape(chords, 12)
     for i in range(1, beats):
         source = int(np.argmax(best))
-        change = best.flat[source] - CHANGE_COST
+        change = best.flat[source] - CHANGE_COST - STARTING
         back[i] = np.where(best >= change, stay, source)
         best = np.maximum(best, change) + fits[i]
     path = [int(np.argmax(best))]
@@ -79,15 +80,18 @@ def label(index: int) -> tuple[int | None, str]:
     return (None, "N") if index >= UNKNOWN else (index // 14, QUALITIES[index % 14])
 
 
-def bass_costs() -> np.ndarray:
-    costs = np.full((170, 12), np.inf)
-    costs[NO_CHORD, 0] = 0
+def bass_costs() -> tuple[np.ndarray, np.ndarray]:
+    starting, staying = np.zeros((170, 12)), np.full((170, 12), np.inf)
+    staying[NO_CHORD, 0] = 0
     for index in range(UNKNOWN):
         root, quality = label(index)
-        for step in range(12):
-            expected = step in SPELLING[quality][1] or step in (10, 11)
-            costs[index, (root + step) % 12] = 0 if step == 0 else OTHER_BASS_COST if expected else FOREIGN_BASS_COST
-    return costs
+        for step in range(1, 12):
+            in_chord = step in SPELLING[quality][1]
+            kind = ("third" if in_chord and step in (3, 4) else "fifth" if in_chord and step < 9
+                    else "seventh" if step in (2, 9, 10, 11) else "foreign")
+            starting[index, (root + step) % 12], staying[index, (root + step) % 12] = BASS_COSTS[kind]
+        staying[index, root] = 0
+    return starting, staying
 
 
-BASS_COSTS = bass_costs()
+STARTING, STAYING = bass_costs()

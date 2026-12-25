@@ -8,10 +8,12 @@ from . import bass
 from .audio import SAMPLE_RATE, decode
 from .beats import BeatTracker
 from .chords import ChordRecognizer, decode as decode_chords, label, per_beat
-from .harmony import detect_key
+from .harmony import detect_keys
 
 # On annotated recordings, chords under this confidence were right about 40% of the time.
 DOUBTFUL = 0.5
+# The bass mostly plays the root. When it seems not to, the low notes were misread.
+TRUSTED_BASS = 0.4
 
 _models = None
 _lock = Lock()
@@ -31,11 +33,10 @@ def analyse(path: Path) -> dict:
         beats, bars, per_bar = tracker.track(samples)
         scores = per_beat(recognizer.log_probs(samples), beats)
     chords = chart(scores, bass.log_probs(samples, beats))
-    tonic, mode = detect_key(chords, len(beats))
     return {
         "duration": round(len(samples) / SAMPLE_RATE, 3),
         "tempo": round(60 / float(np.median(np.diff(beats)))),
-        "key": {"tonic": tonic, "mode": mode},
+        "keys": detect_keys(chords, len(beats)),
         "beatsPerBar": per_bar,
         "beats": beats,
         "bars": bars,
@@ -44,7 +45,12 @@ def analyse(path: Path) -> dict:
 
 
 def chart(scores: np.ndarray, bass_scores: np.ndarray | None = None) -> list[dict]:
-    path = decode_chords(scores, bass_scores)
+    path = decode_chords(scores)
+    if bass_scores is not None:
+        roots = [(label(index)[0], int(low)) for (index, _), low in zip(path, bass_scores.argmax(1))]
+        on_root = [root == low for root, low in roots if root is not None]
+        if on_root and np.mean(on_root) >= TRUSTED_BASS:
+            path = decode_chords(scores, bass_scores)
     starts = [i for i in range(len(path)) if i == 0 or path[i] != path[i - 1]]
     out = []
     for start, end in zip(starts, starts[1:] + [len(path)]):

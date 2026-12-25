@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getExport, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, keyName, lastAtOrBefore, noteNames, putChord, type Chord, type Mode, type Song } from "./music";
+import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, noteNames, putChord, putKey, type Chord, type Song } from "./music";
+import { KeyOptions, readKey } from "./KeyOptions";
 import { Sheet } from "./Sheet";
 import { useChart } from "./useChart";
 
@@ -20,11 +21,12 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [error, setError] = useState("");
 
   const { beats, duration } = song;
-  const names = useMemo(() => noteNames(chart.key), [chart.key]);
+  const nameOf = (chord: Chord) => chordName(chord, noteNames(keyAt(chart.keys, chord.beat)));
   const bars = useMemo(() => barsOf({ ...chart, beats }), [chart, beats]);
   const beat = lastAtOrBefore(beats, time + 0.02, (t) => t);
   const position = lastAtOrBefore(chart.chords, beat, (c) => c.beat);
   const current: Chord | undefined = chart.chords[position]?.beat <= beat ? chart.chords[position] : undefined;
+  const key = keyAt(chart.keys, selected ?? beat);
   const next = chart.chords[current ? position + 1 : 0];
   const doubtful = chart.chords.filter((c) => c.doubtful).length;
 
@@ -132,8 +134,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         </div>
         <div className="now">
           <div className="chords">
-            <strong className="current" aria-label="Acorde actual">{current ? chordName(current, names) : " "}</strong>
-            <span className="next">{next ? <>sigue <b>{chordName(next, names)}</b></> : " "}</span>
+            <strong className="current" aria-label="Acorde actual">{current ? nameOf(current) : " "}</strong>
+            <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
           </div>
           <video ref={media} src={mediaUrl(song.id)} preload="auto" className={song.video ? "" : "sound-only"} playsInline
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
@@ -183,13 +185,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
       <div className="facts">
         <label>Tonalidad
-          <select value={`${chart.key.tonic} ${chart.key.mode}`} onChange={(e) => {
-            const [tonic, mode] = e.target.value.split(" ");
-            edit({ key: { tonic: Number(tonic), mode: mode as Mode } });
-          }}>
-            {(["major", "minor"] as const).flatMap((mode) => Array.from({ length: 12 }, (_, tonic) => (
-              <option key={mode + tonic} value={`${tonic} ${mode}`}>{keyName({ tonic, mode })}</option>
-            )))}
+          <select value={`${key.tonic} ${key.mode}`} onChange={(e) => edit({ keys: putKey(chart.keys, key.beat, readKey(e.target.value)) })}>
+            <KeyOptions />
           </select>
         </label>
         <label>Pulsos por compás
@@ -207,12 +204,13 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           : <span>No quedan acordes dudosos</span>}
       </div>
 
-      <Sheet bars={bars} chords={chart.chords} names={names} beatsPerBar={chart.beatsPerBar} beat={beat}
+      <Sheet bars={bars} chords={chart.chords} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat}
         selected={selected} loop={loop} playing={playing} onSelect={select} />
 
       {selected !== null && (
-        <Editor key={selected} beat={selected} chords={chart.chords} names={names}
+        <Editor key={selected} beat={selected} chords={chart.chords} keys={chart.keys}
           opensBar={bars.some((b) => b.first === selected)}
+          onKey={(changed) => edit({ keys: putKey(chart.keys, selected, changed) })}
           onChange={(chords) => edit({ chords })}
           onPut={(chord) => edit({ chords: putChord(chart.chords, chord) })}
           onConfirm={() => {

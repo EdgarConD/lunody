@@ -46,6 +46,7 @@ class Chord(BaseModel):
 
 
 class Key(BaseModel):
+    beat: int = Field(ge=0)
     tonic: int = Pitch
     mode: Literal["major", "minor"]
 
@@ -53,7 +54,7 @@ class Key(BaseModel):
 class Edits(BaseModel):
     """What a person can change; the audio analysis itself stays as it was."""
     title: str = Field(min_length=1, max_length=200)
-    key: Key
+    keys: list[Key] = Field(min_length=1)
     beatsPerBar: int = Field(ge=2, le=7)
     bars: list[int]
     chords: list[Chord]
@@ -109,7 +110,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
                 media = web_copy(media)
             song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0,
                     "media": media.name, "video": has_video(media), **result,
-                    "detected": {k: result[k] for k in ("key", "beatsPerBar", "bars", "chords")}}
+                    "detected": {k: result[k] for k in ("keys", "beatsPerBar", "bars", "chords")}}
             store.save(song)
             return song
         except UnreadableMedia:
@@ -132,9 +133,12 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
                 raise HTTPException(409, "Esta canción se corrigió en otro dispositivo o pestaña.")
             total = len(song["beats"])
             beats = [c.beat for c in edits.chords]
-            for order in (beats, edits.bars):
+            keys = [k.beat for k in edits.keys]
+            for order in (beats, edits.bars, keys):
                 if order != sorted(set(order)) or any(not 0 <= b < total for b in order):
-                    raise HTTPException(422, "Los acordes o los compases no están en orden.")
+                    raise HTTPException(422, "Los acordes, los compases o las tonalidades no están en orden.")
+            if keys[0] != 0:
+                raise HTTPException(422, "Falta la tonalidad del principio.")
             store.save({**song, **edits.model_dump(), "revision": revision + 1})
         return {"revision": revision + 1}
 

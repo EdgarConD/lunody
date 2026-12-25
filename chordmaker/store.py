@@ -4,6 +4,19 @@ import re
 import shutil
 from pathlib import Path
 
+from .harmony import detect_keys
+
+
+def upgrade(song: dict) -> dict:
+    """Songs saved before version 0.4 had a single key."""
+    if "key" in song:
+        key = song.pop("key")
+        found = detect_keys(song["chords"], len(song["beats"]))
+        # A key the person chose themselves is worth more than the detected ones.
+        same = (found[0]["tonic"], found[0]["mode"]) == (key["tonic"], key["mode"])
+        song["keys"] = found if same else [{"beat": 0, **key}]
+    return song
+
 
 class Store:
     def __init__(self, root: Path):
@@ -19,7 +32,7 @@ class Store:
         path = self.folder(song_id) / "song.json"
         if not path.is_file():
             raise KeyError(song_id)
-        return json.loads(path.read_text("utf-8"))
+        return upgrade(json.loads(path.read_text("utf-8")))
 
     def save(self, song: dict) -> None:
         path = self.folder(song["id"]) / "song.json"
@@ -28,9 +41,9 @@ class Store:
         draft.replace(path)
 
     def list(self) -> list[dict]:
-        songs = [json.loads(p.read_text("utf-8")) for p in self.root.glob("*/song.json")]
+        songs = [upgrade(json.loads(p.read_text("utf-8"))) for p in self.root.glob("*/song.json")]
         songs.sort(key=lambda s: s["created"], reverse=True)
-        return [{k: s[k] for k in ("id", "title", "duration", "key", "tempo")} for s in songs]
+        return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": s["keys"][0]} for s in songs]
 
     def delete(self, song_id: str) -> None:
         folder = self.folder(song_id)

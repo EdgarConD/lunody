@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, lastAtOrBefore, noteNames, parseChord, putChord, QUALITIES, QUALITY_ORDER, replaceAll, type Chord } from "./music";
+import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, noteNames, parseChord, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, type Chord } from "./music";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
 const flats = noteNames({ tonic: 1, mode: "major" });
@@ -29,6 +29,14 @@ test("reads the usual alternative spellings", () => {
 test("names follow the key", () => {
   expect(noteNames({ tonic: 3, mode: "minor" })[6]).toBe("Gb");
   expect(noteNames({ tonic: 4, mode: "major" })[6]).toBe("F#");
+});
+
+test("a key change rules from its beat on and can be taken back", () => {
+  const start = [{ beat: 0, tonic: 1, mode: "major" as const }];
+  const changed = putKey(start, 8, { tonic: 2, mode: "major" });
+  const name = (beat: number) => chordName(chord(beat, 2, "maj", 6), noteNames(keyAt(changed, beat)));
+  expect([name(7), name(8), name(20)]).toEqual(["D/Gb", "D/F#", "D/F#"]);
+  expect(putKey(changed, 8, null)).toEqual(start);
 });
 
 test("putting a chord replaces the one on that beat and keeps the order", () => {

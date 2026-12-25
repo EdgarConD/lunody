@@ -1,4 +1,5 @@
 import io
+import json
 import subprocess
 
 import imageio_ffmpeg
@@ -6,7 +7,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, bass, chords, harmony, pdf, text
+from chordmaker import analysis, bass, chords, harmony, pdf, store, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -50,15 +51,15 @@ def song(client, tmp_path_factory):
 
 
 def edits(song):
-    return {k: song[k] for k in ("title", "key", "beatsPerBar", "bars", "chords", "revision")}
+    return {k: song[k] for k in ("title", "keys", "beatsPerBar", "bars", "chords", "revision")}
 
 
 def test_finds_the_chords_beats_and_key(song):
-    names = harmony.note_names(**song["key"])
+    names = harmony.names_at(song["keys"], 0)
     found = [harmony.chord_name(c, names) for c in song["chords"] if c["root"] is not None]
     assert found[:8] == ["C", "Am", "F", "G"] * 2
     assert abs(song["tempo"] - 120) <= 2
-    assert song["key"] == {"tonic": 0, "mode": "major"}
+    assert song["keys"] == [{"beat": 0, "tonic": 0, "mode": "major"}]
     assert song["title"] == "Canción ñ" and song["video"] is False
 
 
@@ -85,11 +86,13 @@ def test_edits_are_kept_and_exported(client, song):
     lambda e: e["chords"][-1].update(beat=99999),
     lambda e: e.update(bars=[4, 4]),
     lambda e: e.update(title=""),
+    lambda e: e.update(keys=[]),
+    lambda e: e["keys"][0].update(beat=2),
 ])
 def test_broken_edits_are_refused(client, song, break_it):
     before = client.get(f"/api/songs/{song['id']}").json()
     bad = edits(before)
-    bad["chords"] = [dict(c) for c in bad["chords"]]
+    bad = json.loads(json.dumps(bad))
     break_it(bad)
     assert client.put(f"/api/songs/{song['id']}", json=bad).status_code == 422
     assert client.get(f"/api/songs/{song['id']}").json() == before
@@ -152,7 +155,7 @@ def test_bars_survive_a_missed_and_a_false_downbeat():
 
 
 def test_pdf_handles_long_titles_and_crowded_bars():
-    song = {"title": "Título larguísimo " * 12, "key": {"tonic": 1, "mode": "major"}, "tempo": 90, "beatsPerBar": 4,
+    song = {"title": "Título larguísimo " * 12, "keys": [{"beat": 0, "tonic": 1, "mode": "major"}, {"beat": 40, "tonic": 2, "mode": "major"}], "tempo": 90, "beatsPerBar": 4,
             "beats": list(range(400)), "bars": list(range(2, 400, 4)),
             "chords": [{"beat": b, "root": b % 12, "quality": "hdim7", "bass": (b + 3) % 12} for b in range(400)]}
     assert pdf.render(song).count(b"/Type /Page\n") == 2
@@ -160,7 +163,7 @@ def test_pdf_handles_long_titles_and_crowded_bars():
 
 def test_text_has_one_slot_per_beat():
     chord = {"root": 6, "quality": "maj", "bass": None, "doubtful": False}
-    song = {"title": "T", "key": {"tonic": 6, "mode": "major"}, "beatsPerBar": 4, "tempo": 60, "beats": [i + 0.96 for i in range(9)],
+    song = {"title": "T", "keys": [{"beat": 0, "tonic": 6, "mode": "major"}], "beatsPerBar": 4, "tempo": 60, "beats": [i + 0.96 for i in range(9)],
             "bars": [1, 5], "chords": [{**chord, "beat": 1}, {**chord, "beat": 3, "bass": 10, "doubtful": True}]}
     song["detected"] = {"chords": song["chords"][:1]}
     lines = text.render(song).splitlines()
@@ -190,3 +193,32 @@ def test_bass_is_only_trusted_when_there_is_a_bass():
     beats = [0.0, 1.0, 2.0, 3.0]
     assert bass.log_probs(tone(52, 55, 60), beats) is None
     assert set(bass.log_probs(tone(28, 55, 60, 64), beats).argmax(1)) == {4}
+
+
+def modulating_song():
+    """Eight bars of I IV V I in Db, then the same in D."""
+    return [{"beat": 4 * i, "root": (root + (1 if i < 16 else 2)) % 12, "quality": "maj", "bass": None, "doubtful": False}
+            for i, root in enumerate((0, 5, 7, 0) * 8)]
+
+
+def test_finds_key_changes_but_not_borrowed_chords():
+    chords_ = modulating_song()
+    assert harmony.detect_keys(chords_, 128) == [{"beat": 0, "tonic": 1, "mode": "major"}, {"beat": 64, "tonic": 2, "mode": "major"}]
+    chords_[6] = {**chords_[6], "root": 3, "quality": "7"}
+    assert len(harmony.detect_keys(chords_, 64)) == 1
+
+
+def test_songs_from_older_versions_still_open():
+    old = {"beats": list(range(128)), "chords": modulating_song(), "key": {"tonic": 1, "mode": "major"}}
+    assert [k["tonic"] for k in store.upgrade(dict(old))["keys"]] == [1, 2]
+    chosen = store.upgrade({**old, "key": {"tonic": 10, "mode": "minor"}})
+    assert chosen["keys"] == [{"beat": 0, "tonic": 10, "mode": "minor"}] and "key" not in chosen
+
+
+def test_misread_bass_is_ignored():
+    c_major = chords.QUALITIES.index("maj")
+    scores = np.full((8, 170), -8.0)
+    scores[:, c_major] = -0.1
+    low = np.full((8, 12), np.log(0.02))
+    low[:, 4] = np.log(0.78)
+    assert [c["bass"] for c in analysis.chart(scores, low)] == [None]

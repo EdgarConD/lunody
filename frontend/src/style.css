@@ -87,6 +87,7 @@ button, a, select, .beat { touch-action: manipulation; }
 .bar { container-type: inline-size; position: relative; display: grid; height: 4.2rem; border-left: 2px solid var(--ink); scroll-margin: 18rem 0 20rem; }
 .bar:nth-child(4n), .bar:last-child { border-right: 2px solid var(--ink); }
 .number { position: absolute; top: -1.25rem; left: 0; font-size: 0.8rem; color: var(--soft); }
+.modulation { position: absolute; top: -1.4rem; left: 1.7rem; font-size: 0.9rem; font-weight: 700; color: var(--petrol); white-space: nowrap; }
 .sounding { background: #fff3d6; }
 .looped::after { content: ""; position: absolute; inset: auto 0 -0.5rem; height: 4px; background: var(--petrol); }
 .beat { position: relative; min-width: 0; padding: 0; border: 0; border-radius: 0; text-align: left; }

@@ -25,6 +25,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones.
 - **Exportar texto:** guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app.
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
+- **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Para moverlos o quitarlos, usa "Tonalidad desde aquí" en el pulso donde cambia.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 
 ## Qué tan preciso es
@@ -39,9 +40,8 @@ Medido con 180 grabaciones de guitarra de [GuitarSet](https://zenodo.org/records
 
 Con canciones completas y armonía de jazz acierta menos. Las tensiones se añaden a mano.
 
-El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave. Encuentra una parte de los casos:
-en una balada con banda comparada con su partitura, algo más de una cuarta parte, y nueve de cada diez que escribió eran correctos.
-Usa una sola tonalidad por canción para escribir los nombres de los acordes.
+El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave, y se le escapan muchos.
+En dos canciones con banda encontró el 31 % y el 62 % del tiempo que un músico había marcado.
 
 ## Desarrollo
 

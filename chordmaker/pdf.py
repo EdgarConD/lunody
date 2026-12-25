@@ -7,7 +7,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from .harmony import chord_name, note_names, numbered_bars
+from .harmony import chord_name, key_name, names_at, numbered_bars
 
 FONTS = Path(__file__).parent / "fonts"
 pdfmetrics.registerFont(TTFont("Text", str(FONTS / "DejaVuSans.ttf")))
@@ -37,16 +37,15 @@ def render(song: dict) -> bytes:
     buffer = io.BytesIO()
     page = Canvas(buffer, pagesize=A4)
     page.setTitle(song["title"])
-    names = note_names(song["key"]["tonic"], song["key"]["mode"])
-    at = {c["beat"]: chord_name(c, names) for c in song["chords"]}
+    keys = song["keys"]
+    at = {c["beat"]: chord_name(c, names_at(keys, c["beat"])) for c in song["chords"]}
     room = WIDTH - 2 * MARGIN
 
     size = fit(song["title"], "Bold", 20, room, smallest=12)
     page.setFont("Bold", size)
     page.drawString(MARGIN, HEIGHT - 62, shorten(song["title"], "Bold", size, room))
     page.setFont("Text", 10)
-    mode = "mayor" if song["key"]["mode"] == "major" else "menor"
-    page.drawString(MARGIN, HEIGHT - 82, f"Tonalidad: {names[song['key']['tonic']]} {mode}     "
+    page.drawString(MARGIN, HEIGHT - 82, f"Tonalidad: {key_name(keys[0])}     "
                                          f"Tempo: {song['tempo']}     Compás: {song['beatsPerBar']}/4")
     y = HEIGHT - 130
     width = room / BARS_PER_LINE
@@ -71,6 +70,10 @@ def render(song: dict) -> bytes:
         if column == 0:
             page.setFont("Text", 7)
             page.drawString(x, y + STAFF + 4, str(number or ""))
+        for key in keys[1:]:
+            if first <= key["beat"] < last:
+                page.setFont("Bold", 8)
+                page.drawString(x + 14, y + STAFF + 4, key_name(key))
         slots = max(last - first, song["beatsPerBar"])
         step = (width - 10) / slots
         found = [b for b in range(first, last) if b in at]

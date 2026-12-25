@@ -1,8 +1,10 @@
 export type Mode = "major" | "minor";
 export interface Key { tonic: number; mode: Mode }
+/** A key and the beat where it starts. The first one starts at beat 0. */
+export interface KeyChange extends Key { beat: number }
 export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
 /** The part of a song a person can change. */
-export interface Chart { title: string; key: Key; beatsPerBar: number; bars: number[]; chords: Chord[] }
+export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[] }
 export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
 export interface Bar { first: number; last: number; number: number }
 
@@ -48,6 +50,16 @@ export function noteNames({ tonic, mode }: Key): string[] {
   const major = mode === "major" ? tonic : (tonic + 3) % 12;
   if ([5, 10, 3, 8, 1, 6].includes(major)) return FLATS;
   return [2, 9, 4, 11].includes(major) ? SHARPS : MIXED;
+}
+
+export function keyAt(keys: KeyChange[], beat: number): KeyChange {
+  return keys[lastAtOrBefore(keys, beat, (k) => k.beat)];
+}
+
+/** Start a key on a beat, or with null let the previous key carry on through it. */
+export function putKey(keys: KeyChange[], beat: number, key: Key | null): KeyChange[] {
+  const others = keys.filter((k) => k.beat !== beat);
+  return key ? [...others, { ...key, beat }].sort((a, b) => a.beat - b.beat) : others;
 }
 
 export function chordName(chord: Chord, names: string[]): string {

@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { chordName, countEqual, lastAtOrBefore, parseChord, QUALITIES, QUALITY_ORDER, replaceAll, type Chord } from "./music";
+import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, parseChord, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Key, type KeyChange } from "./music";
+import { KeyOptions, readKey } from "./KeyOptions";
 import { playChord } from "./sound";
 
 interface Props {
-  beat: number; chords: Chord[]; names: string[]; opensBar: boolean;
-  onChange: (chords: Chord[]) => void; onPut: (chord: Chord) => void; onConfirm: () => void; onOpenBar: () => void; onClose: () => void;
+  beat: number; chords: Chord[]; keys: KeyChange[]; opensBar: boolean;
+  onKey: (key: Key | null) => void; onChange: (chords: Chord[]) => void; onPut: (chord: Chord) => void; onConfirm: () => void; onOpenBar: () => void; onClose: () => void;
 }
 
-export function Editor({ beat, chords, names, opensBar, onChange, onPut, onConfirm, onOpenBar, onClose }: Props) {
+export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, onConfirm, onOpenBar, onClose }: Props) {
+  const names = noteNames(keyAt(keys, beat));
+  const change = keys.find((k) => k.beat === beat);
   const written = chords.find((c) => c.beat === beat);
   const sounding = chords.length && chords[0].beat <= beat ? chords[lastAtOrBefore(chords, beat, (c) => c.beat)] : undefined;
   const shown: Chord = written ?? { ...(sounding ?? { root: 0, quality: "maj", bass: null }), beat, doubtful: false };
@@ -43,6 +46,14 @@ export function Editor({ beat, chords, names, opensBar, onChange, onPut, onConfi
         {written?.doubtful && <button type="button" onClick={onConfirm}>Está bien así</button>}
         {written && beat > 0 && <button type="button" onClick={() => onChange(chords.filter((c) => c !== written))}>Quitar</button>}
         {!opensBar && <button type="button" onClick={onOpenBar}>Empezar compás aquí</button>}
+        {beat > 0 && (
+          <label>Tonalidad desde aquí
+            <select value={change ? `${change.tonic} ${change.mode}` : ""} onChange={(e) => onKey(e.target.value ? readKey(e.target.value) : null)}>
+              <option value="">Sigue en {keyName(keyAt(keys, beat - 1))}</option>
+              <KeyOptions />
+            </select>
+          </label>
+        )}
         <button type="button" className="close" onClick={onClose}>Cerrar</button>
         {!typed && <p className="hint" role="status">Escribe un acorde como Bbm7, C7b9 o F/A.</p>}
       </form>

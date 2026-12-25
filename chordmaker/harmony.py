@@ -33,6 +33,7 @@ QUALITIES = {
     "13": ("13", (0, 4, 7, 10, 9)),
 }
 NO_CHORD = "N"
+KEY_CHANGE_COST = 10.0  # high enough to ignore passing chords borrowed from other keys
 
 MAJOR = np.array([6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88])
 MINOR = np.array([6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17])
@@ -43,6 +44,16 @@ def note_names(tonic: int, mode: str) -> list[str]:
     if major in (5, 10, 3, 8, 1, 6):
         return FLATS
     return SHARPS if major in (2, 9, 4, 11) else MIXED
+
+
+def key_name(key: dict) -> str:
+    return f"{note_names(key['tonic'], key['mode'])[key['tonic']]} {'mayor' if key['mode'] == 'major' else 'menor'}"
+
+
+def names_at(keys: list[dict], beat: int) -> list[str]:
+    """Note names in the key that rules on a beat."""
+    key = [k for k in keys if k["beat"] <= beat][-1]
+    return note_names(key["tonic"], key["mode"])
 
 
 def chord_name(chord: dict, names: list[str]) -> str:
@@ -61,18 +72,25 @@ def numbered_bars(song: dict) -> list[tuple[int, int, int]]:
             for i, (first, last) in enumerate(zip(starts, starts[1:] + [len(song["beats"])]))]
 
 
-def detect_key(chords: list[dict], beats: int) -> tuple[int, str]:
-    """Compare how long each note sounds in the chords with the Krumhansl key profiles."""
-    heard = np.zeros(12)
-    ends = [c["beat"] for c in chords[1:]] + [beats]
-    for chord, end in zip(chords, ends):
-        if chord["root"] is None:
-            continue
-        for step in QUALITIES[chord["quality"]][1]:
-            heard[(chord["root"] + step) % 12] += (end - chord["beat"]) * (2 if step == 0 else 1)
-    if not heard.any():
-        return 0, "major"
-    fits = [(np.corrcoef(np.roll(profile, tonic), heard)[0, 1], tonic, mode)
-            for tonic in range(12) for profile, mode in ((MAJOR, "major"), (MINOR, "minor"))]
-    _, tonic, mode = max(fits)
-    return tonic, mode
+def detect_keys(chords: list[dict], beats: int) -> list[dict]:
+    """Keys and the beat where each one starts: Krumhansl profiles over the chord notes, joined by Viterbi."""
+    notes = np.zeros((beats, 12))
+    for chord, end in zip(chords, [c["beat"] for c in chords[1:]] + [beats]):
+        if chord["root"] is not None:
+            for step in QUALITIES[chord["quality"]][1]:
+                notes[chord["beat"]:end, (chord["root"] + step) % 12] = 2 if step == 0 else 1
+    notes /= np.maximum(notes.sum(1, keepdims=True), 1)
+    profiles = np.array([np.roll(p / p.sum(), tonic) for p in (MAJOR, MINOR) for tonic in range(12)])
+    fits = notes @ np.log(profiles).T
+    best, back = fits[0], []
+    for fit in fits[1:]:
+        source = int(np.argmax(best))
+        change = best[source] - KEY_CHANGE_COST
+        back.append(np.where(best >= change, np.arange(24), source))
+        best = np.maximum(best, change) + fit
+    path = [int(np.argmax(best))]
+    for step in reversed(back):
+        path.append(int(step[path[-1]]))
+    path.reverse()
+    return [{"beat": i, "tonic": path[i] % 12, "mode": "major" if path[i] < 12 else "minor"}
+            for i in range(beats) if i == 0 or path[i] != path[i - 1]]
