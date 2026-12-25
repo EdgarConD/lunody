@@ -13,6 +13,8 @@ FLOOR = 0.1
 SPILL = 0.2  # part of a loud low note that also shows up in the notes beside it
 CHORD_RANGE = slice(24, 60)  # from C3 to B5
 LOUDER_FOURTH = 0.05  # base ten logarithm of fourth / third
+CLEAR_FLAT_NINTH = 0.6  # these two are parts of the loudest note on the beat
+CLEAR_SEVENTH = 0.5
 
 
 def loudness(samples: np.ndarray, beats: list[float], tuning: float = 0.0) -> np.ndarray:
@@ -50,11 +52,31 @@ def has_bass(loud: np.ndarray) -> bool:
     return bool(np.percentile(share, 90) >= PRESENT)
 
 
-def suspended(loud: np.ndarray) -> np.ndarray:
-    """From 0 to 1 for each beat and root: how clearly its fourth sounds louder than its major third."""
+def heard_notes(loud: np.ndarray) -> np.ndarray:
+    """How strong each of the twelve notes is on each beat, from 0 to 1, whatever its octave."""
     energy = loud[:, CHORD_RANGE] ** 2
     heard = energy.reshape(len(energy), -1, 12).sum(1)
-    heard = heard / (heard.max(1, keepdims=True) + 1e-9) + 0.02
+    return heard / (heard.max(1, keepdims=True) + 1e-9)
+
+
+def suspended(loud: np.ndarray) -> np.ndarray:
+    """From 0 to 1 for each beat and root: how clearly its fourth sounds louder than its major third."""
+    heard = heard_notes(loud) + 0.02
     roots = np.arange(12)
     fourth_over_third = np.log10(heard[:, (roots + 5) % 12] / heard[:, (roots + 4) % 12])
     return np.clip((fourth_over_third - LOUDER_FOURTH) * 10, 0, 1)
+
+
+def alter_dominants(chords: list[dict], loud: np.ndarray) -> list[dict]:
+    """The networks know no altered dominants: they hear Bb7b9 as Bb7, and F7#5 as Faug."""
+    heard, out = heard_notes(loud), []
+    for chord, end in zip(chords, [c["beat"] for c in chords[1:]] + [len(loud)]):
+        if chord["quality"] in ("7", "aug"):
+            above = np.roll(heard[chord["beat"]:end].mean(0), -chord["root"])
+            if chord["quality"] == "aug" and above[10] >= CLEAR_SEVENTH:
+                chord = {**chord, "quality": "7#5"}
+            # A note of the melody can pass through a flat ninth, so one beat is not enough.
+            elif chord["quality"] == "7" and end - chord["beat"] > 1 and above[1] >= max(CLEAR_FLAT_NINTH, above[2]):
+                chord = {**chord, "quality": "7b9"}
+        out.append(chord)
+    return out

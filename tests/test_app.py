@@ -312,3 +312,16 @@ def test_a_tie_between_suspended_and_dominant_is_suspended():
 ])
 def test_chords_are_spelled_as_in_sheet_music(tonic, mode, root, quality, bass, name):
     assert harmony.chord_name({"root": root, "quality": quality, "bass": bass}, {"tonic": tonic, "mode": mode}) == name
+
+
+def test_altered_dominants_are_named_when_their_note_is_clear():
+    b_flat, f = {"beat": 0, "root": 10, "quality": "7", "bass": None}, {"beat": 2, "root": 5, "quality": "aug", "bass": None}
+    loud = np.zeros((4, 84))
+    loud[:2, [34, 38, 41, 44, 47]] = 1  # Bb, D, F, Ab and Cb
+    loud[2:, [29, 33, 37, 39]] = 1  # F, A, C# and Eb
+    assert [c["quality"] for c in notes.alter_dominants([b_flat, f], loud)] == ["7b9", "7#5"]
+    loud[:2, 47] = 0.5
+    loud[2:, 39] = 0.5
+    assert [c["quality"] for c in notes.alter_dominants([b_flat, f], loud)] == ["7", "aug"]
+    loud[0, 47] = 1
+    assert notes.alter_dominants([b_flat, {**b_flat, "beat": 1}], loud[:2])[0]["quality"] == "7"

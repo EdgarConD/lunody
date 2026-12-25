@@ -42,12 +42,12 @@ Medido por pulso con 60 grabaciones de guitarra de [GuitarSet](https://zenodo.or
 | m7 | 44 % |
 | Todos | 72 % |
 
-La nota raíz es correcta el 84 % del tiempo. En una balada con banda y armonía de jazz, el 88 % en la raíz y el 66 % en el acorde exacto.
+La nota raíz es correcta el 84 % del tiempo. En una balada con banda y armonía de jazz, el 85 % en la raíz y el 68 % en el acorde exacto, sin contar las tensiones.
 Los dim y aug solo se pudieron medir con canciones generadas: reconoce más de la mitad.
-Los acordes de paso que duran un pulso se le escapan con facilidad, y las tensiones se añaden a mano.
+Los acordes de paso que duran un pulso se le escapan con facilidad. De las tensiones solo escribe 7b9 y 7#5, cuando suenan claras; las demás se añaden a mano.
 
 El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave, y se le escapan muchos.
-En dos canciones con banda encontró el 38 % y el 79 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
+En dos canciones con banda encontró el 43 % y el 79 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
 
 ## Desarrollo
 

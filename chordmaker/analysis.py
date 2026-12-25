@@ -38,7 +38,7 @@ def analyse(path: Path) -> dict:
     scores = blend(refiner(scores, loud), favour_suspended(scores, notes.suspended(loud)))
     low = notes.bass_log_probs(loud)
     keys = detect_keys(chart(scores, low), len(beats))
-    chords = chart(favour_key(scores, keys), low)
+    chords = notes.alter_dominants(chart(favour_key(scores, keys), low), loud)
     return {
         "duration": round(len(samples) / SAMPLE_RATE, 3),
         "tempo": round(60 / float(np.median(np.diff(beats)))),
