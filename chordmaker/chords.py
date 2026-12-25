@@ -15,7 +15,7 @@ FRAME = 10 / WINDOW
 CHANGE_COST = 1.0
 # Cost of a bass other than the root: once when it starts, and again on every beat it lasts.
 # A passing bass often lasts one beat, and the third is by far the most common one.
-BASS_COSTS = {"third": (0.0, 1.0), "fifth": (0.5, 1.7), "seventh": (1.0, 1.7), "foreign": (2.0, 2.5)}
+BASS_COSTS = {"third": (0.0, 1.0), "fifth": (0.5, 1.7), "seventh": (1.0, 1.4), "foreign": (2.0, 2.5)}
 
 
 class ChordRecognizer:
@@ -53,6 +53,16 @@ def per_beat(log_probs: np.ndarray, beats: list[float]) -> np.ndarray:
     edges = [int(round(t / FRAME)) for t in beats] + [len(log_probs)]
     last = len(log_probs) - 1
     return np.array([log_probs[min(a, last): max(min(a, last) + 1, b)].mean(0) for a, b in zip(edges, edges[1:])])
+
+
+def favour_suspended(log_probs: np.ndarray, suspended: np.ndarray) -> np.ndarray:
+    """The network often hears a suspended chord as the major one it resolves to, so the notes get a say."""
+    out = log_probs.copy()
+    for root in range(12):
+        out[:, root * 14 + QUALITIES.index("sus4")] += suspended[:, root]
+        for quality in ("maj", "7"):
+            out[:, root * 14 + QUALITIES.index(quality)] -= suspended[:, root]
+    return out - np.logaddexp.reduce(out, axis=1, keepdims=True)
 
 
 def decode(scores: np.ndarray, bass: np.ndarray | None = None) -> list[tuple[int, int]]:

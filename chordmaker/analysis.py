@@ -4,10 +4,10 @@ from threading import Lock
 
 import numpy as np
 
-from . import bass
+from . import notes
 from .audio import SAMPLE_RATE, decode, tuning_of
 from .beats import BeatTracker
-from .chords import ChordRecognizer, decode as decode_chords, label, per_beat
+from .chords import ChordRecognizer, decode as decode_chords, favour_suspended, label, per_beat
 from .harmony import detect_keys
 
 # On annotated recordings, chords under this confidence were right about 40% of the time.
@@ -33,7 +33,8 @@ def analyse(path: Path) -> dict:
         tracker, recognizer = models()
         beats, bars, per_bar = tracker.track(samples)
         scores = per_beat(recognizer.log_probs(samples, tuning), beats)
-    chords = chart(scores, bass.log_probs(samples, beats, tuning))
+    loud = notes.loudness(samples, beats, tuning)
+    chords = chart(favour_suspended(scores, notes.suspended(loud)), notes.bass_log_probs(loud))
     return {
         "duration": round(len(samples) / SAMPLE_RATE, 3),
         "tempo": round(60 / float(np.median(np.diff(beats)))),

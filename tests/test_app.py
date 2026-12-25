@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, bass, chords, harmony, pdf, store, text
+from chordmaker import analysis, chords, harmony, notes, pdf, store, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -191,8 +191,8 @@ def test_bass_is_only_trusted_when_there_is_a_bass():
         return sum(np.sin(2 * np.pi * 440 * 2 ** ((n - 69) / 12) * t) for n in notes).astype(np.float32) / 4
 
     beats = [0.0, 1.0, 2.0, 3.0]
-    assert bass.log_probs(tone(52, 55, 60), beats) is None
-    assert set(bass.log_probs(tone(28, 55, 60, 64), beats).argmax(1)) == {4}
+    assert notes.bass_log_probs(notes.loudness(tone(52, 55, 60), beats)) is None
+    assert set(notes.bass_log_probs(notes.loudness(tone(28, 55, 60, 64), beats)).argmax(1)) == {4}
 
 
 def modulating_song():
@@ -232,3 +232,15 @@ def test_detuned_recordings_give_the_same_chords(cents, tmp_path):
     result = analysis.analyse(path)
     names = harmony.names_at(result["keys"], 0)
     assert [harmony.chord_name(c, names) for c in result["chords"] if c["root"] is not None][:8] == ["C", "Am", "F", "G"] * 2
+
+
+def test_a_loud_fourth_turns_a_close_call_into_a_suspended_chord():
+    scores = np.full((4, 170), -8.0)
+    scores[:, chords.QUALITIES.index("maj")] = np.log(0.5)
+    scores[:, chords.QUALITIES.index("sus4")] = np.log(0.3)
+    loud = np.zeros((4, 84))
+    loud[:, [36, 41, 43]] = 1  # C, F and G
+    named = [harmony.chord_name(c, harmony.SHARPS) for c in analysis.chart(chords.favour_suspended(scores, notes.suspended(loud)))]
+    assert named == ["Csus4"]
+    loud[:, 40] = 1  # and E
+    assert [c["quality"] for c in analysis.chart(chords.favour_suspended(scores, notes.suspended(loud)))] == ["maj"]

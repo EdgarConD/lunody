@@ -41,7 +41,7 @@ Medido con 180 grabaciones de guitarra de [GuitarSet](https://zenodo.org/records
 Con canciones completas y armonía de jazz acierta menos. Las tensiones se añaden a mano.
 
 El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave, y se le escapan muchos.
-En dos canciones con banda encontró el 31 % y el 62 % del tiempo que un músico había marcado.
+En dos canciones con banda encontró el 36 % y el 72 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
 
 ## Desarrollo
 
