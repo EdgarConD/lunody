@@ -7,7 +7,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from .harmony import chord_name, note_names
+from .harmony import chord_name, note_names, numbered_bars
 
 FONTS = Path(__file__).parent / "fonts"
 pdfmetrics.registerFont(TTFont("Text", str(FONTS / "DejaVuSans.ttf")))
@@ -33,12 +33,6 @@ def shorten(text: str, font: str, size: float, room: float) -> str:
     return text.rstrip() + "…"
 
 
-def bars_of(song: dict) -> list[tuple[int, int]]:
-    """Beat ranges of each bar, with any beats before the first full bar as a pickup."""
-    starts = sorted(set(song["bars"]) | {0})
-    return list(zip(starts, starts[1:] + [len(song["beats"])]))
-
-
 def render(song: dict) -> bytes:
     buffer = io.BytesIO()
     page = Canvas(buffer, pagesize=A4)
@@ -54,9 +48,7 @@ def render(song: dict) -> bytes:
     mode = "mayor" if song["key"]["mode"] == "major" else "menor"
     page.drawString(MARGIN, HEIGHT - 82, f"Tonalidad: {names[song['key']['tonic']]} {mode}     "
                                          f"Tempo: {song['tempo']}     Compás: {song['beatsPerBar']}/4")
-    y, number = HEIGHT - 130, 1
-    bars = bars_of(song)
-    pickup = bars[0][1] - bars[0][0] < song["beatsPerBar"] and len(bars) > 1
+    y = HEIGHT - 130
     width = room / BARS_PER_LINE
 
     def footer():
@@ -64,7 +56,7 @@ def render(song: dict) -> bytes:
         page.drawString(MARGIN, 28, "Hecho con Chord Maker")
         page.drawRightString(WIDTH - MARGIN, 28, str(page.getPageNumber()))
 
-    for i, (first, last) in enumerate(bars):
+    for i, (number, first, last) in enumerate(numbered_bars(song)):
         column = i % BARS_PER_LINE
         if column == 0 and i:
             y -= LINE
@@ -78,7 +70,7 @@ def render(song: dict) -> bytes:
         page.line(x + width, y, x + width, y + STAFF)
         if column == 0:
             page.setFont("Text", 7)
-            page.drawString(x, y + STAFF + 4, str(i if pickup else i + 1) if i or not pickup else "")
+            page.drawString(x, y + STAFF + 4, str(number or ""))
         slots = max(last - first, song["beatsPerBar"])
         step = (width - 10) / slots
         found = [b for b in range(first, last) if b in at]

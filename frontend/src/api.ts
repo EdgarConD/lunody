@@ -2,6 +2,8 @@ import type { Chart, Key, Song } from "./music";
 
 export interface SongSummary { id: string; title: string; duration: number; key: Key; tempo: number }
 
+export class Conflict extends Error {}
+
 async function call(path: string, options?: RequestInit): Promise<Response> {
   let response: Response;
   try {
@@ -11,6 +13,7 @@ async function call(path: string, options?: RequestInit): Promise<Response> {
   }
   if (!response.ok) {
     const detail = await response.json().then((body) => body.detail, () => null);
+    if (response.status === 409) throw new Conflict(detail);
     throw new Error(typeof detail === "string" ? detail : "Algo falló al procesar la petición. Vuelve a intentarlo.");
   }
   return response;
@@ -19,8 +22,9 @@ async function call(path: string, options?: RequestInit): Promise<Response> {
 export const listSongs = (): Promise<SongSummary[]> => call("").then((r) => r.json());
 export const getSong = (id: string): Promise<Song> => call(`/${id}`).then((r) => r.json());
 export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" });
+export const getAddresses = (): Promise<string[]> => fetch("/api/network").then((r) => r.json()).then((body) => body.addresses);
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`;
-export const getPdf = (id: string): Promise<Blob> => call(`/${id}/pdf`).then((r) => r.blob());
+export const getExport = (id: string, format: "pdf" | "text"): Promise<Blob> => call(`/${id}/${format}`).then((r) => r.blob());
 
 export function addSong(file: File): Promise<Song> {
   const body = new FormData();
@@ -28,10 +32,11 @@ export function addSong(file: File): Promise<Song> {
   return call("", { method: "POST", body }).then((r) => r.json());
 }
 
-export function saveSong(id: string, { title, key, beatsPerBar, bars, chords }: Chart) {
+/** Returns the new revision. Fails when another device saved first, so nobody's corrections are lost. */
+export function saveSong(id: string, { title, key, beatsPerBar, bars, chords }: Chart, revision: number): Promise<number> {
   return call(`/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title, key, beatsPerBar, bars, chords }),
-  });
+    body: JSON.stringify({ title, key, beatsPerBar, bars, chords, revision }),
+  }).then((r) => r.json()).then((body) => body.revision);
 }

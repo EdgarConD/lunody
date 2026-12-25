@@ -19,7 +19,7 @@ echo Preparando Chord Maker. Solo pasa la primera vez y necesita internet...
 echo listo> ".venv\listo"
 
 :abrir
-".venv\Scripts\python.exe" -m chordmaker
+".venv\Scripts\python.exe" -m chordmaker %*
 pause
 exit /b 0
 

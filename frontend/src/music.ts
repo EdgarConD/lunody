@@ -3,7 +3,7 @@ export interface Key { tonic: number; mode: Mode }
 export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
 /** The part of a song a person can change. */
 export interface Chart { title: string; key: Key; beatsPerBar: number; bars: number[]; chords: Chord[] }
-export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[] }
+export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
 export interface Bar { first: number; last: number; number: number }
 
 const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

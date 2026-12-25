@@ -8,4 +8,4 @@ if [ ! -f .venv/listo ]; then
   .venv/bin/python -m pip install --disable-pip-version-check -e .
   touch .venv/listo
 fi
-exec .venv/bin/python -m chordmaker
+exec .venv/bin/python -m chordmaker "$@"

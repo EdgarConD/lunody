@@ -13,10 +13,17 @@ Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior. En Windo
 La primera vez descarga lo que necesita. Después se abre solo en el navegador, en <http://127.0.0.1:8765>.
 Tus canciones y correcciones se guardan en la carpeta `Chord Maker` de tu usuario.
 
+### En el iPad o el teléfono
+
+Abre `iniciar-ipad.bat` (en Mac o Linux, `./iniciar.sh --lan`). La ventana muestra una dirección como `http://192.168.1.20:8765`;
+escríbela en Safari con el iPad en el mismo wifi. Si Windows pregunta por el firewall, permite las redes privadas.
+Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus canciones.
+
 ## Cómo se usa
 
 - **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas. La barra espaciadora reproduce y pausa.
 - **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones.
+- **Exportar texto:** guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app.
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 

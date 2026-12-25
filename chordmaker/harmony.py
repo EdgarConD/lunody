@@ -53,6 +53,14 @@ def chord_name(chord: dict, names: list[str]) -> str:
     return text if bass is None or bass == chord["root"] else f"{text}/{names[bass]}"
 
 
+def numbered_bars(song: dict) -> list[tuple[int, int, int]]:
+    """Number and beat range of each bar. Beats before the first full bar are a pickup, numbered 0."""
+    starts = sorted(set(song["bars"]) | {0})
+    pickup = len(starts) > 1 and starts[1] < song["beatsPerBar"]
+    return [(i if pickup else i + 1, first, last)
+            for i, (first, last) in enumerate(zip(starts, starts[1:] + [len(song["beats"])]))]
+
+
 def detect_key(chords: list[dict], beats: int) -> tuple[int, str]:
     """Compare how long each note sounds in the chords with the Krumhansl key profiles."""
     heard = np.zeros(12)

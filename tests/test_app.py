@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import harmony, pdf
+from chordmaker import harmony, pdf, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -50,7 +50,7 @@ def song(client, tmp_path_factory):
 
 
 def edits(song):
-    return {k: song[k] for k in ("title", "key", "beatsPerBar", "bars", "chords")}
+    return {k: song[k] for k in ("title", "key", "beatsPerBar", "bars", "chords", "revision")}
 
 
 def test_finds_the_chords_beats_and_key(song):
@@ -67,11 +67,15 @@ def test_edits_are_kept_and_exported(client, song):
     changed["title"] = "Otra"
     changed["chords"][0] = {"beat": 0, "root": 10, "quality": "min7", "bass": 8, "doubtful": False}
     url = f"/api/songs/{song['id']}"
-    assert client.put(url, json=changed).status_code == 200
+    assert client.put(url, json=changed).json() == {"revision": 1}
+    assert client.put(url, json=edits(song)).status_code == 409  # an older copy on another device
     again = client.get(url).json()
     assert again["title"] == "Otra" and again["chords"][0]["bass"] == 8 and again["beats"] == song["beats"]
     assert client.get("/api/songs").json()[0]["title"] == "Otra"
     assert client.get(url + "/pdf").content.startswith(b"%PDF")
+    text = client.get(url + "/text").text
+    assert "Título: Otra" in text and "Bbm7/Ab" in text
+    assert "(detectado -> corregido):\n# compás 1, pulso 1" in text and "C -> Bbm7/Ab" in text
 
 
 @pytest.mark.parametrize("break_it", [
@@ -84,7 +88,7 @@ def test_edits_are_kept_and_exported(client, song):
 ])
 def test_broken_edits_are_refused(client, song, break_it):
     before = client.get(f"/api/songs/{song['id']}").json()
-    bad = edits(song)
+    bad = edits(before)
     bad["chords"] = [dict(c) for c in bad["chords"]]
     break_it(bad)
     assert client.put(f"/api/songs/{song['id']}", json=bad).status_code == 422
@@ -113,8 +117,17 @@ def test_files_without_audio_leave_nothing_behind(client):
 
 def test_other_websites_cannot_use_the_server(client, song):
     assert client.delete(f"/api/songs/{song['id']}", headers={"Origin": "https://evil.example"}).status_code == 403
-    assert client.get("/api/songs", headers={"Host": "evil.example"}).status_code == 400
+    assert client.get("/api/songs", headers={"Host": "evil.example"}).status_code == 403
+    assert client.get("/api/songs", headers={"Host": "192.168.1.5:8765"}).status_code == 403
     assert client.get("/api/songs/..%2f..%2fetc").status_code == 404
+
+
+def test_local_network_is_opt_in(tmp_path):
+    lan = TestClient(create_app(tmp_path, lan=True), base_url="http://192.168.1.5:8765")
+    assert lan.get("/api/songs").status_code == 200
+    assert lan.get("/api/songs", headers={"Host": "evil.example:8765"}).status_code == 403
+    assert lan.get("/api/songs", headers={"Host": "8.8.8.8:8765"}).status_code == 403
+    assert lan.get("/api/songs", headers={"Origin": "http://192.168.1.9:8765"}).status_code == 403
 
 
 def test_delete(client, tmp_path):
@@ -143,3 +156,16 @@ def test_pdf_handles_long_titles_and_crowded_bars():
             "beats": list(range(400)), "bars": list(range(2, 400, 4)),
             "chords": [{"beat": b, "root": b % 12, "quality": "hdim7", "bass": (b + 3) % 12} for b in range(400)]}
     assert pdf.render(song).count(b"/Type /Page\n") == 2
+
+
+def test_text_has_one_slot_per_beat():
+    chord = {"root": 6, "quality": "maj", "bass": None, "doubtful": False}
+    song = {"title": "T", "key": {"tonic": 6, "mode": "major"}, "beatsPerBar": 4, "tempo": 60, "beats": [i + 0.96 for i in range(9)],
+            "bars": [1, 5], "chords": [{**chord, "beat": 1}, {**chord, "beat": 3, "bass": 10, "doubtful": True}]}
+    song["detected"] = {"chords": song["chords"][:1]}
+    lines = text.render(song).splitlines()
+    bars = [[part.split() for part in line.split("|")] for line in lines if "|" in line and not line.startswith("#")]
+    assert bars == [[["0"], ["0:01.0"], ["."]],
+                    [["1"], ["0:02.0"], ["Gb", ".", "Gb/Bb?", "."]],
+                    [["2"], ["0:06.0"], [".", ".", ".", "."]]]
+    assert lines[-1] == "# compás 1, pulso 3 (0:04.0): Gb -> Gb/Bb"

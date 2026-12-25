@@ -53,11 +53,13 @@ h1 { margin: 0 0 2rem; max-width: 14ch; font-size: clamp(2.6rem, 7vw, 5rem); lin
 .library span { color: var(--soft); }
 .confirm { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
+.network { margin: 1.2rem 0 0; }
+
 /* Song */
 .stage { position: sticky; top: 0; z-index: 2; background: var(--petrol); color: #fff; padding: 0.7rem max(1rem, calc(50vw - 38rem)) 0.9rem; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
 .back { color: #fff; text-underline-offset: 0.2em; }
-.title { flex: 1 1 14rem; min-width: 0; padding: 0.3rem 0.4rem; border: 1px solid transparent; border-radius: 4px; background: none; font-weight: 650; text-overflow: ellipsis; }
+.title { flex: 1 1 8rem; min-width: 0; padding: 0.3rem 0.4rem; border: 1px solid transparent; border-radius: 4px; background: none; font-weight: 650; text-overflow: ellipsis; }
 .title:hover, .title:focus { border-color: var(--petrol-light); }
 .status { color: var(--petrol-light); }
 .status.failed { color: var(--amber); font-weight: 700; }
@@ -71,6 +73,7 @@ video.sound-only { display: none; }
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
 .transport input[type="range"] { flex: 1 1 10rem; min-width: 6rem; accent-color: var(--amber); }
 .time { font-variant-numeric: tabular-nums; }
+button, a, select, .beat { touch-action: manipulation; }
 .play { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border: 0; border-radius: 50%; background: var(--amber); }
 .play svg { width: 1.6rem; fill: var(--ink); }
 .loop { display: inline-flex; gap: 0.6rem; }

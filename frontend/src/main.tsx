@@ -29,7 +29,7 @@ function App() {
 
   useEffect(() => { document.title = song ? `${song.title} | Chord Maker` : "Chord Maker"; }, [song]);
 
-  return song ? <SongView key={song.id} song={song} /> : <Home notice={error} />;
+  return song ? <SongView key={`${song.id} ${song.revision}`} song={song} reload={follow} /> : <Home notice={error} />;
 }
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);

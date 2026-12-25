@@ -6,20 +6,21 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
+from threading import Lock
 from typing import Literal
 from urllib.parse import urlsplit
 
 import imageio_ffmpeg
 from fastapi import FastAPI, HTTPException, Request, UploadFile
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, model_validator
 
-from . import pdf
+from . import pdf, text
 from .analysis import analyse
 from .audio import UnreadableMedia, has_video
 from .harmony import NO_CHORD, QUALITIES
+from .network import allowed_host, lan_addresses
 from .store import Store
 
 PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".webm"}
@@ -27,7 +28,6 @@ PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".
 for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/mp4", ".m4a"), ("audio/flac", ".flac"),
                      ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
     mimetypes.add_type(kind, ending)
-LOCAL = ["127.0.0.1", "localhost"]
 Pitch = Field(ge=0, le=11)
 
 
@@ -57,6 +57,7 @@ class Edits(BaseModel):
     beatsPerBar: int = Field(ge=2, le=7)
     bars: list[int]
     chords: list[Chord]
+    revision: int
 
 
 def web_copy(source: Path) -> Path:
@@ -68,22 +69,26 @@ def web_copy(source: Path) -> Path:
     return target
 
 
-def create_app(data: Path) -> FastAPI:
+def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     app = FastAPI(title="Chord Maker", docs_url=None, redoc_url=None, openapi_url=None)
     store = Store(data)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL)
+    writing = Lock()
 
     @app.middleware("http")
     async def same_origin(request: Request, call_next):
         """Other websites open in the browser must not reach this server."""
-        origin = request.headers.get("origin")
-        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+        host, origin = request.headers.get("host", ""), request.headers.get("origin")
+        if not allowed_host(host, lan) or (origin and urlsplit(origin).netloc != host):
             return JSONResponse({"detail": "forbidden"}, 403)
         return await call_next(request)
 
     @app.exception_handler(KeyError)
     async def missing(request, error):
         return JSONResponse({"detail": "Esa canción ya no está guardada."}, 404)
+
+    @app.get("/api/network")
+    def network():
+        return {"addresses": [f"http://{ip}:{port}" for ip in lan_addresses()] if lan else []}
 
     @app.get("/api/songs")
     def songs():
@@ -102,8 +107,9 @@ def create_app(data: Path) -> FastAPI:
             result = analyse(media)
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
-            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(),
-                    "media": media.name, "video": has_video(media), **result}
+            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0,
+                    "media": media.name, "video": has_video(media), **result,
+                    "detected": {k: result[k] for k in ("key", "beatsPerBar", "bars", "chords")}}
             store.save(song)
             return song
         except UnreadableMedia:
@@ -115,18 +121,22 @@ def create_app(data: Path) -> FastAPI:
 
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
-        return store.load(song_id)
+        return {"revision": 0, **store.load(song_id)}
 
     @app.put("/api/songs/{song_id}")
     def update(song_id: str, edits: Edits):
-        song = store.load(song_id)
-        total = len(song["beats"])
-        beats = [c.beat for c in edits.chords]
-        for order in (beats, edits.bars):
-            if order != sorted(set(order)) or any(not 0 <= b < total for b in order):
-                raise HTTPException(422, "Los acordes o los compases no están en orden.")
-        store.save({**song, **edits.model_dump()})
-        return {"saved": True}
+        with writing:
+            song = store.load(song_id)
+            revision = song.get("revision", 0)
+            if edits.revision != revision:
+                raise HTTPException(409, "Esta canción se corrigió en otro dispositivo o pestaña.")
+            total = len(song["beats"])
+            beats = [c.beat for c in edits.chords]
+            for order in (beats, edits.bars):
+                if order != sorted(set(order)) or any(not 0 <= b < total for b in order):
+                    raise HTTPException(422, "Los acordes o los compases no están en orden.")
+            store.save({**song, **edits.model_dump(), "revision": revision + 1})
+        return {"revision": revision + 1}
 
     @app.delete("/api/songs/{song_id}")
     def delete(song_id: str):
@@ -142,6 +152,10 @@ def create_app(data: Path) -> FastAPI:
     def chart(song_id: str):
         song = store.load(song_id)
         return Response(pdf.render(song), media_type="application/pdf")
+
+    @app.get("/api/songs/{song_id}/text")
+    def plain(song_id: str):
+        return Response(text.render(store.load(song_id)), media_type="text/plain")
 
     web = Path(__file__).parent / "web"
     if web.is_dir():

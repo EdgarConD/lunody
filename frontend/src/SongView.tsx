@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getPdf, mediaUrl } from "./api";
+import { getExport, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, keyName, lastAtOrBefore, noteNames, putChord, type Chord, type Mode, type Song } from "./music";
@@ -8,9 +8,10 @@ import { useChart } from "./useChart";
 
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 
-export function SongView({ song }: { song: Song }) {
-  const { chart, edit, undo, canUndo, status, flush } = useChart(song);
+export function SongView({ song, reload }: { song: Song; reload: () => void }) {
+  const { chart, edit, undo, canUndo, status, flush } = useChart(song, reload);
   const media = useRef<HTMLVideoElement>(null);
+  const wanted = useRef(0);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -29,7 +30,9 @@ export function SongView({ song }: { song: Song }) {
 
   const seek = useCallback((to: number) => {
     const target = Math.min(Math.max(0, to), duration);
-    if (media.current) media.current.currentTime = target;
+    // Safari on iPad ignores a position set before the file has loaded, so it is applied again then.
+    wanted.current = target;
+    if (media.current?.readyState) media.current.currentTime = target;
     setTime(target);
   }, [duration]);
 
@@ -99,13 +102,13 @@ export function SongView({ song }: { song: Song }) {
     return () => window.removeEventListener("keydown", press);
   }, [undo, toggle, select, selected, beat, beats.length]);
 
-  async function exportPdf() {
+  async function save(format: "pdf" | "text") {
     setError("");
     try {
       await flush();
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(await getPdf(song.id));
-      link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - acordes.pdf`;
+      link.href = URL.createObjectURL(await getExport(song.id, format));
+      link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - acordes.${format === "pdf" ? "pdf" : "txt"}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
     } catch (reason) {
@@ -121,10 +124,11 @@ export function SongView({ song }: { song: Song }) {
           <input className="title" aria-label="Título" value={chart.title} maxLength={200}
             onChange={(e) => { if (e.target.value.trim()) edit({ title: e.target.value }); }} />
           <span className={`status ${status}`} role="status">
-            {{ saved: "Guardado", saving: "Guardando", failed: "Sin guardar" }[status]}
+            {{ saved: "Guardado", saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
           </span>
           <button onClick={undo} disabled={!canUndo}>Deshacer</button>
-          <button className="primary" onClick={() => void exportPdf()}>Exportar PDF</button>
+          <button onClick={() => void save("text")}>Exportar texto</button>
+          <button className="primary" onClick={() => void save("pdf")}>Exportar PDF</button>
         </div>
         <div className="now">
           <div className="chords">
@@ -133,7 +137,7 @@ export function SongView({ song }: { song: Song }) {
           </div>
           <video ref={media} src={mediaUrl(song.id)} preload="auto" className={song.video ? "" : "sound-only"} playsInline
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-            onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; }}
+            onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; e.currentTarget.currentTime = wanted.current; }}
             onError={() => setError("No se pudo cargar el audio de esta canción.")} />
         </div>
         <div className="transport">
@@ -169,6 +173,12 @@ export function SongView({ song }: { song: Song }) {
           )}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
+        {status === "conflict" && (
+          <p className="error" role="alert">
+            Esta canción se corrigió en otro dispositivo. Tus últimos cambios aquí no se guardaron.{" "}
+            <button onClick={reload}>Cargar la versión guardada</button>
+          </p>
+        )}
       </header>
 
       <div className="facts">

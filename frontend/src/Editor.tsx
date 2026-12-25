@@ -18,7 +18,12 @@ export function Editor({ beat, chords, names, opensBar, onChange, onPut, onConfi
   const equal = written ? countEqual(chords, written) : 0;
   const name = chordName(shown, names);
 
-  useEffect(() => { input.current?.focus({ preventScroll: true }); input.current?.select(); }, []);
+  // On a touch screen this would open the keyboard over the sheet every time.
+  useEffect(() => {
+    if (!matchMedia("(pointer: fine)").matches) return;
+    input.current?.focus({ preventScroll: true });
+    input.current?.select();
+  }, []);
   useEffect(() => { setText(name); }, [name]);
 
   function apply(next: Pick<Chord, "root" | "quality" | "bass">) {

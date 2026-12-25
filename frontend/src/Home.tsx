@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { addSong, deleteSong, listSongs, type SongSummary } from "./api";
+import { addSong, deleteSong, getAddresses, listSongs, type SongSummary } from "./api";
 import { keyName } from "./music";
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -9,9 +9,11 @@ export function Home({ notice }: { notice: string }) {
   const [working, setWorking] = useState("");
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
+  const [addresses, setAddresses] = useState<string[]>([]);
   const [removing, setRemoving] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
+  useEffect(() => { getAddresses().then(setAddresses, () => undefined); }, []);
   useEffect(() => { listSongs().then(setSongs, (reason: Error) => setError(reason.message)); }, []);
 
   async function open(file: File | undefined) {
@@ -59,6 +61,7 @@ export function Home({ notice }: { notice: string }) {
           <input ref={input} type="file" accept="audio/*,video/*,.mkv,.flac,.opus" hidden
             onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} />
         </div>
+        {addresses.length > 0 && <p className="network">En el iPad, con el mismo wifi, abre <b>{addresses.join(" o ")}</b></p>}
         {(error || notice) && <p className="error" role="alert">{error || notice}</p>}
       </section>
       {songs.length > 0 && (
