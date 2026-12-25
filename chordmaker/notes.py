@@ -13,6 +13,7 @@ FLOOR = 0.1
 SPILL = 0.2  # part of a loud low note that also shows up in the notes beside it
 CHORD_RANGE = slice(24, 60)  # from C3 to B5
 LOUDER_FOURTH = 0.05  # base ten logarithm of fourth / third
+WALKING = 0.5
 CLEAR_FLAT_NINTH = 0.6  # these two are parts of the loudest note on the beat
 CLEAR_SEVENTH = 0.5
 HEARD_SIXTH = 0.35
@@ -45,6 +46,18 @@ def bass_log_probs(loud: np.ndarray) -> np.ndarray | None:
         low[:, note % 12] = np.maximum(low[:, note % 12], deep[:, note])
     likely = (low / (low.max(1, keepdims=True) + 1e-9)) ** SHARPNESS + FLOOR
     return np.log(likely / likely.sum(1, keepdims=True))
+
+
+def favour_walking_bass(bass: np.ndarray | None) -> np.ndarray | None:
+    """A low note that joins its neighbours by step, as Gb in Ab Ab/Gb F, was played on purpose."""
+    if bass is None or len(bass) < 3:
+        return bass
+    out, lowest = bass.copy(), bass.argmax(1)
+    steps = (np.diff(lowest) + 6) % 12 - 6
+    into, onward = steps[:-1], steps[1:]
+    walks = 1 + np.flatnonzero((into * onward > 0) & (np.abs(into) <= 2) & (np.abs(onward) <= 2))
+    out[walks, lowest[walks]] += WALKING
+    return out
 
 
 def has_bass(loud: np.ndarray) -> bool:

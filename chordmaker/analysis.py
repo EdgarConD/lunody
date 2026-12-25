@@ -35,7 +35,7 @@ def analyse(path: Path) -> dict:
         beats, bars, per_bar = tracker.track(samples)
         scores = per_beat(recognizer.log_probs(samples, tuning), beats)
     loud = notes.loudness(samples, beats, tuning)
-    low = notes.bass_log_probs(loud)
+    low = notes.favour_walking_bass(notes.bass_log_probs(loud))
     scores = blend(refiner(scores, loud), favour_suspended(scores, notes.suspended(loud)))
     scores = favour_inversions(scores, notes.on_the_third(loud, low))
     keys = detect_keys(chart(scores, low), len(beats))

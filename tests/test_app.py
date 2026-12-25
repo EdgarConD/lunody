@@ -350,3 +350,12 @@ def test_a_suspended_chord_without_its_fifth_is_a_slash_chord():
     assert (found["root"], found["quality"], found["bass"]) == (0, "maj", 2)
     loud[:, 45] = 1  # and A
     assert notes.name_slash_chords([d_sus], loud) == [d_sus]
+
+
+def test_a_bass_that_joins_its_neighbours_by_step_counts_more():
+    low = np.full((5, 12), np.log(0.05))
+    for beat, note in enumerate((8, 6, 5, 9, 9)):  # Ab Gb F, then a leap to A
+        low[beat, note] = np.log(0.45)
+    louder = notes.favour_walking_bass(low) - low
+    assert np.argwhere(louder).tolist() == [[1, 6]] and louder[1, 6] > 0
+    assert notes.favour_walking_bass(None) is None
