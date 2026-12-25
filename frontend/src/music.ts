@@ -2,6 +2,7 @@ export type Mode = "major" | "minor";
 export interface Key { tonic: number; mode: Mode }
 /** A key and the beat where it starts. The first one starts at beat 0. */
 export interface KeyChange extends Key { beat: number }
+/** `beat` can fall halfway, as 74.5, when two chords share a beat. */
 export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
 /** The part of a song a person can change. */
 export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzBold: boolean }
@@ -125,10 +126,33 @@ export function parseChord(text: string): Pick<Chord, "root" | "quality" | "bass
   return { root, quality, bass: bass === root ? null : bass };
 }
 
+/** Read what someone types for a beat: one chord, or two that share it, such as "Bb/D Eb". */
+export function parseBeat(text: string): Named[] | null {
+  const one = parseChord(text);
+  if (one) return [one];
+  const parts = text.replace(/[[\]]/g, " ").trim().split(/\s+/);
+  const both = parts.map(parseChord);
+  return both.length === 2 && both.every((c) => c !== null) ? both : null;
+}
+
 export function barsOf(song: Pick<Song, "bars" | "beats" | "beatsPerBar">): Bar[] {
   const starts = [...new Set([0, ...song.bars])].sort((a, b) => a - b);
   const pickup = starts.length > 1 && starts[1] < song.beatsPerBar;
   return starts.map((first, i) => ({ first, last: starts[i + 1] ?? song.beats.length, number: pickup ? i : i + 1 }));
+}
+
+/** The second a beat starts, or the middle of one. */
+export function secondsAt(beats: number[], beat: number, duration: number): number {
+  const whole = Math.floor(beat);
+  const start = beats[whole] ?? duration;
+  return beat === whole ? start : (start + (beats[whole + 1] ?? duration)) / 2;
+}
+
+/** The beats of a range, with the middle of those that hold a second chord. */
+export function placesIn(first: number, last: number, halves: (beat: number) => boolean): number[] {
+  const places = [];
+  for (let beat = first; beat < last; beat++) places.push(beat, ...(halves(beat + 0.5) ? [beat + 0.5] : []));
+  return places;
 }
 
 /** Index of the last item that starts at or before `value`, or 0. */

@@ -84,6 +84,7 @@ def test_edits_are_kept_and_exported(client, song):
     lambda e: e["chords"][0].update(quality="nope"),
     lambda e: e["chords"][0].update(root=None),
     lambda e: e["chords"][-1].update(beat=99999),
+    lambda e: e["chords"][-1].update(beat=e["chords"][-1]["beat"] + 0.3),
     lambda e: e.update(bars=[4, 4]),
     lambda e: e.update(title=""),
     lambda e: e.update(keys=[]),
@@ -362,11 +363,11 @@ def test_a_bass_that_joins_its_neighbours_by_step_counts_more():
 
 
 def written(line, mode="major", tonic=0, beats_per_bar=4):
-    """A song from text: bars split by |, a dot where the chord goes on."""
+    """A song from text: bars split by |, a dot where the chord goes on, and F_G when two chords share a beat."""
     symbols = {symbol: quality for quality, (symbol, _) in harmony.QUALITIES.items()}
     slots = [slot for bar in line.split("|") for slot in bar.split()]
     found = []
-    for beat, slot in enumerate(slots):
+    for beat, slot in ((b + i / 2 if i else b, one) for b, slot in enumerate(slots) for i, one in enumerate(slot.split("_"))):
         if slot == ".":
             continue
         name, _, bass = slot.partition("/")
@@ -427,6 +428,33 @@ def test_the_bolder_version_only_recolours_held_chords():
     assert reharmony.reharmonise(written(held))["bold"] == [4, 12]
     third = "Em . . . | . . . . | Am . . ."  # its ninth is outside C major
     assert jazz(third, bold=True) == jazz(third) and reharmony.reharmonise(written(third))["bold"] == []
+
+
+def test_two_chords_can_share_a_beat(client, song):
+    url = f"/api/songs/{song['id']}"
+    now = client.get(url).json()
+    chord = {"quality": "maj", "bass": None, "doubtful": False}
+    halves = [{**chord, "beat": 0, "root": 0}, {**chord, "beat": 3, "root": 10, "bass": 2}, {**chord, "beat": 3.5, "root": 3},
+              {**chord, "beat": 4.0, "root": 5}, {**chord, "beat": 6.5, "root": 7}]
+    assert client.put(url, json={**edits(now), "bars": list(range(0, len(now["beats"]), 4)), "chords": halves, "jazzKept": [3.5]}).status_code == 200
+    again = client.get(url).json()
+    assert again["chords"] == halves and [type(c["beat"]) for c in again["chords"]] == [int, int, float, int, float]
+    sheet = client.get(url + "/text").text
+    assert "[Bb/D Eb]" in sheet and "[. G]" in sheet and "-> [Bb/D Eb]" in sheet
+    assert client.get(url + "/reharmony").status_code == 200
+    assert client.get(url + "/text?version=jazz").status_code == client.get(url + "/pdf?version=jazz").status_code == client.get(url + "/pdf").status_code == 200
+    client.put(url, json={**edits(now), "revision": again["revision"]})  # the other tests share this song
+
+
+def test_the_jazz_version_copes_with_split_beats():
+    line = "Gm . Cm7 Bb/D_Eb | F . . . | Bb . . ._Eb | F . . . | Bb . . ."
+    song = {**written(line, tonic=10), "jazzBold": True}
+    plan = reharmony.reharmonise(song)
+    halves = [c["beat"] for c in reharmony.played(plan) if c["beat"] % 1]
+    assert halves == [3.5, 11.5]  # the song's own ones; the added chords enter on a beat
+    lines = text.reasons(song, plan)
+    assert any(line.startswith("# compás 1, pulso 4 y medio: Eb -> Ebmaj7.") for line in lines)
+    assert pdf.render(reharmony.jazz_song(song, plan)).startswith(b"%PDF")
 
 
 def test_each_change_can_be_left_out():

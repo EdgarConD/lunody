@@ -9,8 +9,8 @@ SIMPLE, COMPLEX = 0.25, 0.6  # share of the time with sevenths, sixths or tensio
 APART = 2  # bars between two chords added only for movement, so the song stays recognisable
 
 
-def chord(beat: int, root: int, quality: str, bass: int | None = None) -> dict:
-    return {"beat": beat, "root": root % 12, "quality": quality, "bass": None if bass is None or bass % 12 == root % 12 else bass % 12,
+def chord(beat: float, root: int, quality: str, bass: int | None = None) -> dict:
+    return {"beat": int(beat) if beat == int(beat) else beat, "root": root % 12, "quality": quality, "bass": None if bass is None or bass % 12 == root % 12 else bass % 12,
             "doubtful": False}
 
 
@@ -238,7 +238,8 @@ def reharmonise(song: dict) -> dict:
         length = c["end"] - c["beat"]
         if length < bar or c["quality"] in ("dim", "dim7", "hdim7", "aug") or c["acts"] == after["acts"]:
             continue
-        tail, target, key = c["end"] - half, after["acts"], after["key"]
+        stops = int(c["end"])  # chords can change halfway through a beat, but the ones added here enter on it
+        tail, target, key = stops - half, after["acts"], after["key"]
         fifth = (target + 7) % 12
         arrives = is_tonic(after)
         minor = after["quality"] in (*MINORS, "hdim7", "min9b5")
@@ -264,7 +265,7 @@ def reharmonise(song: dict) -> dict:
               and not split_in_two(c, after, parts[i + 2] if i + 2 < len(parts) else None, bar)):
             if (target - c["root"]) % 12 == 2:
                 propose("passing", "Los dos acordes están a un tono: un disminuido llena el paso del bajo.", c["end"],
-                        chord(c["end"] - 1, c["root"] + 1, "dim7"))
+                        chord(stops - 1, c["root"] + 1, "dim7"))
             else:
                 propose("passing", "Acorde de paso: el dominante del acorde que sigue.", c["end"], chord(tail, fifth, "7b9" if minor else "7"))
             last_added = c["end"]

@@ -1,4 +1,4 @@
-import { chordName, keyAt, lastAtOrBefore, type Change, type Chord, type KeyChange, type Plan } from "./music";
+import { chordName, keyAt, lastAtOrBefore, secondsAt, type Change, type Chord, type KeyChange, type Plan } from "./music";
 import { playChords } from "./sound";
 
 /** What the song has, and how much the jazz version changes. */
@@ -32,7 +32,7 @@ export function Proposal({ beat, plan, chords, keys, beats, kept, onKeep, onClos
   /** The chords in their own time, and then the one they lead to. */
   function listen(change: Change, list: Chord[]) {
     const starts = [...list.map((c) => Math.max(c.beat, change.beat)), change.end];
-    const at = (b: number) => beats[b] ?? beats[beats.length - 1] + 1;
+    const at = (b: number) => secondsAt(beats, b, beats[beats.length - 1] + 1);
     const next = chords.find((c) => c.beat >= change.end);
     playChords([
       ...list.map((chord, i) => ({ chord, seconds: Math.min(2, at(starts[i + 1]) - at(starts[i])) })),

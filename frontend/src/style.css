@@ -101,6 +101,7 @@ button, a, select, .beat { touch-action: manipulation; }
 .looped::after { content: ""; position: absolute; inset: auto 0 -0.5rem; height: 4px; background: var(--petrol); }
 .beat { position: relative; min-width: 0; padding: 0; border: 0; border-radius: 0; text-align: left; }
 .beat::after { content: ""; position: absolute; left: 0.45rem; bottom: 0.35rem; width: 2px; height: 0.45rem; background: #8fa5a7; }
+.beat.half::after { width: 1px; height: 0.25rem; }
 .beat:hover { background: #dbe9e9; }
 .beat.playing { background: var(--amber); }
 .beat.selected { box-shadow: inset 0 0 0 3px var(--petrol); }

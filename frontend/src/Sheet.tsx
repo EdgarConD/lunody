@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef } from "react";
-import { chordName, keyAt, keyName, type Bar, type Chord, type KeyChange } from "./music";
+import { chordName, keyAt, keyName, placesIn, type Bar, type Chord, type KeyChange } from "./music";
 
 interface Props {
   bars: Bar[]; chords: Chord[]; keys: KeyChange[]; beatsPerBar: number; beat: number; selected: number | null;
@@ -42,22 +42,26 @@ const sameBar = (a: BarProps, b: BarProps) =>
   a.onSelect === b.onSelect;
 
 const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected, looped, changed, onSelect }: BarProps) {
-  const beats = Array.from({ length: bar.last - bar.first }, (_, i) => bar.first + i);
-  const written = beats.filter((b) => byBeat.has(b));
+  // A beat with two chords takes two columns, so both can be read.
+  const places = placesIn(bar.first, bar.last, (half) => byBeat.has(half) || half === selected);
+  const columns = slots + places.length - (bar.last - bar.first);
+  const written = places.filter((b) => byBeat.has(b));
   const change = keys.find((k) => k.beat > 0 && k.beat >= bar.first && k.beat < bar.last);
   return (
-    <li className={`bar${beat !== null ? " sounding" : ""}${looped ? " looped" : ""}`} style={{ gridTemplateColumns: `repeat(${slots}, 1fr)` }}>
+    <li className={`bar${beat !== null ? " sounding" : ""}${looped ? " looped" : ""}`} style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
       <span className="number" aria-hidden="true">{bar.number || ""}</span>
       {change && <span className="modulation">{keyName(change)}</span>}
-      {beats.map((b, i) => {
+      {places.map((b, i) => {
         const chord = byBeat.get(b);
         const name = chord && chordName(chord, keyAt(keys, b));
-        const following = written.find((w) => w > b) ?? bar.first + slots;
+        const following = written.find((w) => w > b);
+        const end = following === undefined ? columns : places.indexOf(following);
+        const half = b % 1 !== 0;
         return (
-          <button key={b} className={`beat${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}
-            aria-label={`Compás ${bar.number}, pulso ${i + 1}: ${name ? name + (chord.doubtful ? ", por revisar" : "") + (changed?.has(b) ? ", propuesto" : "") : "sin cambio"}`}>
+          <button key={b} className={`beat${half ? " half" : ""}${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}
+            aria-label={`Compás ${bar.number}, pulso ${Math.floor(b) - bar.first + 1}${half ? " y medio" : ""}: ${name ? name + (chord.doubtful ? ", por revisar" : "") + (changed?.has(b) ? ", propuesto" : "") : "sin cambio"}`}>
             {name && <span className={`chord${chord.doubtful ? " doubtful" : ""}${changed?.has(b) ? " proposed" : ""}`}
-              style={{ "--room": (following - b) / slots, "--letters": name.length } as React.CSSProperties}>{name}</span>}
+              style={{ "--room": (end - i) / columns, "--letters": name.length } as React.CSSProperties}>{name}</span>}
           </button>
         );
       })}

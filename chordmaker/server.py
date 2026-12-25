@@ -7,14 +7,14 @@ import subprocess
 import time
 from pathlib import Path
 from threading import Lock
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import imageio_ffmpeg
 from fastapi import FastAPI, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from . import pdf, reharmony, text
 from .analysis import analyse
@@ -29,10 +29,12 @@ for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/m
                      ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
     mimetypes.add_type(kind, ending)
 Pitch = Field(ge=0, le=11)
+# A chord can also start halfway through a beat, as 74.5. Whole beats stay whole numbers, because they index lists.
+ChordBeat = Annotated[float, Field(ge=0, multiple_of=0.5), AfterValidator(lambda beat: int(beat) if beat == int(beat) else beat)]
 
 
 class Chord(BaseModel):
-    beat: int = Field(ge=0)
+    beat: ChordBeat
     root: int | None = Field(ge=0, le=11)
     quality: str
     bass: int | None = Field(None, ge=0, le=11)
@@ -58,7 +60,7 @@ class Edits(BaseModel):
     beatsPerBar: int = Field(ge=2, le=7)
     bars: list[int]
     chords: list[Chord]
-    jazzKept: list[int] = []  # beats where the jazz version keeps the original chord
+    jazzKept: list[ChordBeat] = []  # beats where the jazz version keeps the original chord
     jazzBold: bool = False
     revision: int
 

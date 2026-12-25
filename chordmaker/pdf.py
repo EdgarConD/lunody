@@ -74,19 +74,22 @@ def render(song: dict) -> bytes:
             if first <= key["beat"] < last:
                 page.setFont("Bold", 8)
                 page.drawString(x + 14, y + STAFF + 4, key_name(key))
+        # A beat with two chords takes twice the room of the others, so both can be read.
         slots = max(last - first, song["beatsPerBar"])
-        step = (width - 10) / slots
-        found = [b for b in range(first, last) if b in at]
-        for here, following in zip(found, found[1:] + [first + slots]):
-            size = fit(at[here], "Chord", 17, (following - here) * step - 3)
+        parts = [p for b in range(first, first + slots) for p in ((b, b + 0.5) if b < last and b + 0.5 in at else (b,))]
+        step = (width - 10) / len(parts)
+        left = {part: i * step for i, part in enumerate(parts)}
+        found = [p for p in parts if p < last and p in at]
+        for here, end in zip(found, [left[p] for p in found[1:]] + [width - 10]):
+            size = fit(at[here], "Chord", 17, end - left[here] - 3)
             page.setFont("Chord", size)
-            page.drawString(x + 6 + (here - first) * step, y + 12, at[here])
+            page.drawString(x + 6 + left[here], y + 12, at[here])
         if not found:  # the previous chord carries on
             page.setFont("Text", 13)
             page.drawCentredString(x + width / 2, y + 11, "%")
         page.setLineWidth(0.5)
         for b in range(last - first):
-            page.line(x + 8 + b * step, y + 2, x + 8 + b * step, y + 5)
+            page.line(x + 8 + left[first + b], y + 2, x + 8 + left[first + b], y + 5)
     footer()
     page.save()
     return buffer.getvalue()

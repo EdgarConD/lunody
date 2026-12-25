@@ -23,6 +23,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 
 - **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas. La barra espaciadora reproduce y pausa.
 - **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones. "O bien" ofrece otros nombres para las mismas notas, como `Gb/Ab` en lugar de `Absus4`.
+- **Dos acordes en un pulso:** escribe los dos juntos, `Bb/D Eb`, o pulsa "Partir el pulso en dos" y añade el segundo. En el texto exportado van entre corchetes, `[Bb/D Eb]`.
 - **Exportar texto:** guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app.
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
 - **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Para moverlos o quitarlos, usa "Tonalidad desde aquí" en el pulso donde cambia.
@@ -46,7 +47,7 @@ Medido por pulso con 60 grabaciones de guitarra de [GuitarSet](https://zenodo.or
 
 La nota raíz es correcta el 84 % del tiempo. En dos baladas con banda, corregidas de oído por un músico, el 89 % y el 85 % en la raíz, y el 71 % y el 62 % en el acorde exacto, sin contar las tensiones.
 Los dim y aug solo se pudieron medir con canciones generadas: reconoce más de la mitad.
-Los acordes de paso que duran un pulso se le escapan con facilidad. De las tensiones solo escribe 7b9 y 7#5, cuando suenan claras; las demás se añaden a mano.
+Los acordes de paso que duran un pulso se le escapan con facilidad, y los de medio pulso no los busca: se añaden a mano. De las tensiones solo escribe 7b9 y 7#5, cuando suenan claras; las demás se añaden a mano.
 
 El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave, y se le escapan muchos.
 En tres canciones con banda encontró el 56 %, el 61 % y el 79 % del tiempo que un músico había marcado, sin contar los compases por confirmar.

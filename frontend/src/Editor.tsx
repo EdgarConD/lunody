@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, otherNames, parseChord, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Key, type KeyChange } from "./music";
+import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, otherNames, parseBeat, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Key, type KeyChange } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
-import { playChord } from "./sound";
+import { playChord, playChords } from "./sound";
 
 interface Props {
   beat: number; chords: Chord[]; keys: KeyChange[]; opensBar: boolean;
-  onKey: (key: Key | null) => void; onChange: (chords: Chord[]) => void; onPut: (chord: Chord) => void; onConfirm: () => void; onOpenBar: () => void; onClose: () => void;
+  onKey: (key: Key | null) => void; onChange: (chords: Chord[]) => void; onPut: (...added: Chord[]) => void; onSplit: () => void; onConfirm: () => void; onOpenBar: () => void; onClose: () => void;
 }
 
-export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, onConfirm, onOpenBar, onClose }: Props) {
+export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, onSplit, onConfirm, onOpenBar, onClose }: Props) {
   const key = keyAt(keys, beat);
   const names = noteNames(key);
   const change = keys.find((k) => k.beat === beat);
@@ -18,7 +18,9 @@ export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, o
   const [text, setText] = useState(chordName(shown, key));
   const [everywhere, setEverywhere] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const typed = parseChord(text);
+  const half = beat % 1 !== 0;
+  const read = parseBeat(text);
+  const typed = half && read?.length === 2 ? null : read; // half a beat is the shortest a chord can last
   const equal = written ? countEqual(chords, written) : 0;
   const name = chordName(shown, key);
   const others = otherNames(shown);
@@ -37,18 +39,29 @@ export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, o
     playChord(next);
   }
 
+  function submit() {
+    if (!typed) return;
+    const [first, second] = typed;
+    if (!second) return apply(first);
+    onPut({ ...first, beat, doubtful: false }, { ...second, beat: beat + 0.5, doubtful: false });
+    listen();
+  }
+
+  const listen = () => typed && playChords(typed.map((chord) => ({ chord, seconds: typed.length === 2 ? 0.8 : 1.8 })));
+
   return (
     <aside className="editor" aria-label="Corregir acorde">
-      <form onSubmit={(e) => { e.preventDefault(); if (typed) apply(typed); }}>
-        <label className="typed">{written ? "Acorde" : "Añadir acorde aquí"}
+      <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <label className="typed">{written ? "Acorde" : half ? "Segundo acorde del pulso" : "Añadir acorde aquí"}
           <input ref={input} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoComplete="off" aria-invalid={!typed} />
         </label>
         <button className="primary" disabled={!typed}>{written ? "Cambiar" : "Añadir"}</button>
-        <button type="button" disabled={!typed} onClick={() => typed && playChord(typed)}>Escuchar</button>
+        <button type="button" disabled={!typed} onClick={listen}>Escuchar</button>
         {written?.doubtful && <button type="button" onClick={onConfirm}>Está bien así</button>}
         {written && beat > 0 && <button type="button" onClick={() => onChange(chords.filter((c) => c !== written))}>Quitar</button>}
-        {!opensBar && <button type="button" onClick={onOpenBar}>Empezar compás aquí</button>}
-        {beat > 0 && (
+        {!half && !chords.some((c) => c.beat === beat + 0.5) && <button type="button" onClick={onSplit}>Partir el pulso en dos</button>}
+        {!half && !opensBar && <button type="button" onClick={onOpenBar}>Empezar compás aquí</button>}
+        {!half && beat > 0 && (
           <label>Tonalidad desde aquí
             <select value={change ? `${change.tonic} ${change.mode}` : ""} onChange={(e) => onKey(e.target.value ? readKey(e.target.value) : null)}>
               <option value="">Sigue en {keyName(keyAt(keys, beat - 1))}</option>
@@ -57,7 +70,7 @@ export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, o
           </label>
         )}
         <button type="button" className="close" onClick={onClose}>Cerrar</button>
-        {!typed && <p className="hint" role="status">Escribe un acorde como Bbm7, C7b9 o F/A.</p>}
+        {!typed && <p className="hint" role="status">Escribe un acorde como Bbm7, C7b9 o F/A{half ? "" : ", o dos para repartir el pulso: Bb/D Eb"}.</p>}
       </form>
       {equal > 1 && (
         <label className="check">

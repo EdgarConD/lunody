@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getExport, getPlan, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, putChord, putKey, type Chord, type Plan, type Song } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
 import { Answers, Proposal } from "./Jazz";
 import { Sheet } from "./Sheet";
@@ -58,7 +58,6 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const { beats, duration } = song;
   const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
   const bars = useMemo(() => barsOf({ ...chart, beats }), [chart, beats]);
-  const beat = lastAtOrBefore(beats, time + 0.02, (t) => t);
   const kept = chart.jazzKept;
   const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept) : chart.chords), [jazz, plan, kept, chart.chords]);
   const boldBars = plan?.bold.map((b) => bars[lastAtOrBefore(bars, b, (bar) => bar.first)].number).join(", ");
@@ -66,6 +65,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     if (!jazz || !plan) return undefined;
     return new Set(plan.changes.filter((c) => !kept.includes(c.beat)).flatMap((c) => c.chords.map((one) => one.beat)));
   }, [jazz, plan, kept]);
+  const onset = useCallback((b: number) => secondsAt(beats, b, duration), [beats, duration]);
+  const halves = useMemo(() => new Set(shown.map((c) => c.beat).filter((b) => b % 1 !== 0)), [shown]);
+  const whole = lastAtOrBefore(beats, time + 0.02, (t) => t);
+  const beat = halves.has(whole + 0.5) && time + 0.02 >= onset(whole + 0.5) ? whole + 0.5 : whole;
   const position = lastAtOrBefore(shown, beat, (c) => c.beat);
   const current: Chord | undefined = shown[position]?.beat <= beat ? shown[position] : undefined;
   const key = keyAt(chart.keys, selected ?? beat);
@@ -120,9 +123,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     if (!player || !playing || !withChords) return;
     // In a repeated section nothing past its end may sound.
     const last = loop ? beats[bars[Math.max(loop.from, loop.to)]?.last] ?? duration : duration;
-    const timed = shown.map((chord, i) => ({ chord, start: beats[chord.beat], end: Math.min(last, beats[shown[i + 1]?.beat] ?? duration) }));
+    const timed = shown.map((chord, i) => ({ chord, start: onset(chord.beat), end: Math.min(last, i + 1 < shown.length ? onset(shown[i + 1].beat) : duration) }));
     return follow(player, timed.filter((c) => c.start < last - 0.02), speed, early / 1000);
-  }, [playing, withChords, shown, beats, bars, loop, duration, speed, early]);
+  }, [playing, withChords, shown, beats, onset, bars, loop, duration, speed, early]);
 
   const showJazz = (on: boolean) => {
     setJazz(on);
@@ -149,9 +152,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }, []);
 
   const select = useCallback((to: number) => {
-    seek(beats[to]);
+    seek(onset(to));
     if (media.current?.paused) setSelected(to); // while the song plays, a click only jumps
-  }, [beats, seek]);
+  }, [onset, seek]);
 
   const nextDoubt = () => {
     media.current?.pause();
@@ -175,12 +178,14 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
       } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !target.matches("select, input")) {
         event.preventDefault();
         const from = selected ?? beat;
-        select(Math.min(Math.max(0, from + (event.key === "ArrowLeft" ? -1 : 1)), beats.length - 1));
+        const places = placesIn(0, beats.length, (half) => halves.has(half));
+        const to = event.key === "ArrowLeft" ? places.filter((b) => b < from).pop() : places.find((b) => b > from);
+        if (to !== undefined) select(to);
       }
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [undo, toggle, select, selected, beat, beats.length]);
+  }, [undo, toggle, select, selected, beat, beats.length, halves]);
 
   async function save(format: "pdf" | "text") {
     setError("");
@@ -319,7 +324,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           opensBar={bars.some((b) => b.first === selected)}
           onKey={(changed) => edit({ keys: putKey(chart.keys, selected, changed) })}
           onChange={(chords) => edit({ chords })}
-          onPut={(chord) => edit({ chords: putChord(chart.chords, chord) })}
+          onPut={(...added) => edit({ chords: added.reduce(putChord, chart.chords) })}
+          onSplit={() => select(selected + 0.5)}
           onConfirm={() => {
             edit({ chords: chart.chords.map((c) => (c.beat === selected ? { ...c, doubtful: false } : c)) });
             nextDoubt();

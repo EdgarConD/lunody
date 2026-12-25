@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseChord, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, type Chord, type Plan } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -28,6 +28,18 @@ test("reads the usual alternative spellings", () => {
   expect(parseChord("Cm7")).not.toEqual(parseChord("CM7"));
   expect(parseChord("N.C.")).toEqual({ root: null, quality: "N", bass: null });
   for (const wrong of ["", "H7", "Cfoo", "C/", "/E"]) expect(parseChord(wrong), wrong).toBeNull();
+});
+
+test("reads two chords that share a beat, and one written with a space", () => {
+  expect(parseBeat("Bb/D Eb")).toEqual([parseChord("Bb/D"), parseChord("Eb")]);
+  expect(parseBeat("[Bb/D  Eb]")).toEqual(parseBeat("Bb/D Eb"));
+  expect(parseBeat("Bb m7")).toEqual([parseChord("Bbm7")]);
+  for (const wrong of ["", "Bb/D Eb F", "Bb H7", "[]"]) expect(parseBeat(wrong), wrong).toBeNull();
+});
+
+test("half a beat falls between its beats", () => {
+  expect([0, 0.5, 1, 1.5].map((b) => secondsAt([1, 2], b, 4))).toEqual([1, 1.5, 2, 3]);
+  expect(placesIn(4, 7, (half) => half === 5.5)).toEqual([4, 5, 5.5, 6]);
 });
 
 test("offers the other names of a chord over the same bass", () => {
