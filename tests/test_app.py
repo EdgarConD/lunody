@@ -254,12 +254,12 @@ def test_hears_the_seventh_and_the_flat_fifth(tmp_path):
     assert found.count((2, "hdim7")) >= 3 and (7, "7") in found and (0, "min7") in found
 
 
-def test_second_opinion_only_moves_weight_between_chords():
+def test_second_opinion_adds_up_and_leaves_silence_alone():
     rng = np.random.default_rng(0)
     scores, loud = np.log(rng.dirichlet(np.ones(170), 6)), rng.random((6, 84))
     out = refine.Refiner()(scores, loud)
     assert np.allclose(np.exp(out).sum(1), 1)
-    assert np.allclose(out[:, 168:], scores[:, 168:])
+    assert np.allclose(out[:, 169] - out[:, 168], scores[:, 169] - scores[:, 168])
 
 
 def test_the_key_settles_close_calls_but_keeps_borrowed_chords():

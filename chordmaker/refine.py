@@ -14,6 +14,9 @@ STYLE_PRIOR = 1.0  # evidence, in songs of equal length, that every chord type i
 # Chord types that a song uses together: finding many Cm7 makes a Gmaj7 more likely, and a Gdim no less.
 FAMILIES = [["maj", "min"], ["7", "maj7", "min7", "hdim7"]]
 FAMILIES = [[QUALITIES.index(q) for q in family] for family in FAMILIES]
+# BTC already finds most dominant sevenths. Without this, melody notes turned many plain major chords into them.
+FEWER_DOMINANTS = 0.8
+DOMINANTS = [root * KINDS + QUALITIES.index("7") for root in range(12)]
 RANGES = [(0, 28), (24, 48), (36, 60), (48, 72), (60, 84)]  # overlapping registers, in semitones above C1
 
 
@@ -27,7 +30,8 @@ class Refiner:
         known = np.logaddexp.reduce(log_probs[:, :UNKNOWN], axis=1, keepdims=True)
         out = log_probs.copy()
         out[:, :UNKNOWN] = known + in_style(self.fits(log_probs, loud), np.exp(known))
-        return out
+        out[:, DOMINANTS] -= FEWER_DOMINANTS
+        return normalised(out)
 
     def fits(self, log_probs: np.ndarray, loud: np.ndarray) -> np.ndarray:
         x = features(log_probs, loud)
