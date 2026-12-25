@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getExport, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, noteNames, putChord, putKey, type Chord, type Song } from "./music";
+import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, putChord, putKey, type Chord, type Song } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
 import { Sheet } from "./Sheet";
 import { useChart } from "./useChart";
@@ -21,7 +21,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [error, setError] = useState("");
 
   const { beats, duration } = song;
-  const nameOf = (chord: Chord) => chordName(chord, noteNames(keyAt(chart.keys, chord.beat)));
+  const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
   const bars = useMemo(() => barsOf({ ...chart, beats }), [chart, beats]);
   const beat = lastAtOrBefore(beats, time + 0.02, (t) => t);
   const position = lastAtOrBefore(chart.chords, beat, (c) => c.beat);

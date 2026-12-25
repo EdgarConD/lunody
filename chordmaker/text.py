@@ -1,5 +1,5 @@
 """The chart as plain text, easy to correct by hand and to compare with what was detected."""
-from .harmony import chord_name, key_name, names_at, numbered_bars
+from .harmony import chord_name, key_name, key_at, numbered_bars
 
 HELP = """\
 # Cada línea es un compás: número | minuto en que empieza | un hueco por pulso.
@@ -19,7 +19,7 @@ def corrections(song: dict) -> list[str]:
         return ["# Esta canción se añadió antes de que la app guardara lo detectado, así que aquí no se ven los cambios."]
 
     def per_beat(chords):
-        at, now, out = {c["beat"]: chord_name(c, names_at(song["keys"], c["beat"])) for c in chords}, "", []
+        at, now, out = {c["beat"]: chord_name(c, key_at(song["keys"], c["beat"])) for c in chords}, "", []
         for beat in range(len(song["beats"])):
             now = at.get(beat, now)
             out.append(now)
@@ -38,7 +38,7 @@ def corrections(song: dict) -> list[str]:
 
 
 def render(song: dict) -> str:
-    at = {c["beat"]: chord_name(c, names_at(song["keys"], c["beat"])) + ("?" if c["doubtful"] else "") for c in song["chords"]}
+    at = {c["beat"]: chord_name(c, key_at(song["keys"], c["beat"])) + ("?" if c["doubtful"] else "") for c in song["chords"]}
     rows = [(number, song["beats"][first], [at.get(b, ".") for b in range(first, last)])
             for number, first, last in numbered_bars(song)]
     width = max(len(slot) for _, _, slots in rows for slot in slots)

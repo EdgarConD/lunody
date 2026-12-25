@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef } from "react";
-import { chordName, keyAt, keyName, noteNames, type Bar, type Chord, type KeyChange } from "./music";
+import { chordName, keyAt, keyName, type Bar, type Chord, type KeyChange } from "./music";
 
 interface Props {
   bars: Bar[]; chords: Chord[]; keys: KeyChange[]; beatsPerBar: number; beat: number; selected: number | null;
@@ -51,7 +51,7 @@ const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected
       {change && <span className="modulation">{keyName(change)}</span>}
       {beats.map((b, i) => {
         const chord = byBeat.get(b);
-        const name = chord && chordName(chord, noteNames(keyAt(keys, b)));
+        const name = chord && chordName(chord, keyAt(keys, b));
         const following = written.find((w) => w > b) ?? bar.first + slots;
         return (
           <button key={b} className={`beat${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}

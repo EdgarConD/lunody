@@ -62,10 +62,33 @@ export function putKey(keys: KeyChange[], beat: number, key: Key | null): KeyCha
   return key ? [...others, { ...key, beat }].sort((a, b) => a.beat - b.beat) : others;
 }
 
-export function chordName(chord: Chord, names: string[]): string {
-  if (chord.root === null) return "N.C.";
-  const text = names[chord.root] + QUALITIES[chord.quality][0];
-  return chord.bass === null || chord.bass === chord.root ? text : `${text}/${names[chord.bass]}`;
+/** Chords from outside the key are named as in sheet music: Bbmaj7 in D major, but C#dim in D minor. */
+function rootName(root: number, quality: string, key: Key): string {
+  const degree = (root - key.tonic - (key.mode === "major" ? 0 : 3) + 24) % 12;
+  if (![1, 3, 6, 8, 10].includes(degree)) return noteNames(key)[root];
+  const leadsUp = degree === 6 || ([1, 8].includes(degree) && ["dim", "dim7", "hdim7"].includes(quality));
+  return (leadsUp ? SHARPS : FLATS)[root];
+}
+
+/** Letters from the root to the note this many semitones above. */
+const LETTERS_ABOVE = [0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6];
+
+/** Spell a note by its place in the chord, so the third of D is F# in every key. */
+function chordNote(rootLetter: string, root: number, note: number, quality: string): string | undefined {
+  const step = (note - root + 12) % 12;
+  if (!QUALITIES[quality][1].includes(step)) return undefined;
+  const place = step === 9 && quality === "dim7" ? 6 : LETTERS_ABOVE[step];
+  const letter = "CDEFGAB"[("CDEFGAB".indexOf(rootLetter) + place) % 7];
+  return [letter, `${letter}#`, `${letter}b`].find((name) => name === SHARPS[note] || name === FLATS[note]);
+}
+
+/** chordmaker/harmony.py names chords the same way for the PDF and the text. */
+export function chordName({ root, quality, bass }: Pick<Chord, "root" | "quality" | "bass">, key: Key): string {
+  if (root === null) return "N.C.";
+  const name = rootName(root, quality, key);
+  const text = name + QUALITIES[quality][0];
+  if (bass === null || bass === root) return text;
+  return `${text}/${chordNote(name[0], root, bass, quality) ?? noteNames(key)[bass]}`;
 }
 
 export function keyName(key: Key): string {

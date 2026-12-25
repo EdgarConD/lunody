@@ -2,13 +2,15 @@ import { expect, test } from "vitest";
 import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, noteNames, parseChord, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, type Chord } from "./music";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
-const flats = noteNames({ tonic: 1, mode: "major" });
 
 test("every chord survives being written and read back", () => {
-  for (const quality of Object.keys(QUALITIES)) {
-    for (let root = 0; root < 12; root++) {
-      const written = chordName(chord(0, root, quality, (root + 4) % 12), flats);
-      expect(parseChord(written), written).toEqual({ root, quality, bass: (root + 4) % 12 });
+  for (const mode of ["major", "minor"] as const) {
+    for (let i = 0; i < 12 ** 3; i++) {
+      const [root, bass, tonic] = [i % 12, Math.floor(i / 12) % 12, Math.floor(i / 144)];
+      for (const quality of Object.keys(QUALITIES)) {
+        const written = chordName(chord(0, root, quality, bass), { tonic, mode });
+        expect(parseChord(written), written).toEqual({ root, quality, bass: bass === root ? null : bass });
+      }
     }
   }
 });
@@ -31,11 +33,27 @@ test("names follow the key", () => {
   expect(noteNames({ tonic: 4, mode: "major" })[6]).toBe("F#");
 });
 
+// tests/test_app.py checks the same table for the PDF and the text.
+test.each([
+  [2, "major", 10, "maj7", null, "Bbmaj7"],
+  [2, "major", 6, "7", 10, "F#7/A#"],
+  [2, "minor", 1, "dim7", null, "C#dim7"],
+  [2, "minor", 9, "7", 1, "A7/C#"],
+  [3, "major", 2, "7", 6, "D7/F#"],
+  [0, "major", 6, "hdim7", null, "F#m7b5"],
+  [0, "major", 1, "maj7", null, "Dbmaj7"],
+  [0, "major", 3, "dim7", null, "Ebdim7"],
+  [6, "major", 11, "maj", 1, "B/Db"],
+  [1, "major", 5, "7", 9, "F7/A"],
+] as const)("in key %i %s, chord %i %s over %s is %s", (tonic, mode, root, quality, bass, name) => {
+  expect(chordName({ root, quality, bass }, { tonic, mode })).toBe(name);
+});
+
 test("a key change rules from its beat on and can be taken back", () => {
   const start = [{ beat: 0, tonic: 1, mode: "major" as const }];
   const changed = putKey(start, 8, { tonic: 2, mode: "major" });
-  const name = (beat: number) => chordName(chord(beat, 2, "maj", 6), noteNames(keyAt(changed, beat)));
-  expect([name(7), name(8), name(20)]).toEqual(["D/Gb", "D/F#", "D/F#"]);
+  const name = (beat: number) => chordName(chord(beat, 6, "min", 9), keyAt(changed, beat));
+  expect([name(7), name(8), name(20)]).toEqual(["Gbm/A", "F#m/A", "F#m/A"]);
   expect(putKey(changed, 8, null)).toEqual(start);
 });
 

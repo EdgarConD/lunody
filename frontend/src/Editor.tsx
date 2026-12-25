@@ -9,17 +9,18 @@ interface Props {
 }
 
 export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, onConfirm, onOpenBar, onClose }: Props) {
-  const names = noteNames(keyAt(keys, beat));
+  const key = keyAt(keys, beat);
+  const names = noteNames(key);
   const change = keys.find((k) => k.beat === beat);
   const written = chords.find((c) => c.beat === beat);
   const sounding = chords.length && chords[0].beat <= beat ? chords[lastAtOrBefore(chords, beat, (c) => c.beat)] : undefined;
   const shown: Chord = written ?? { ...(sounding ?? { root: 0, quality: "maj", bass: null }), beat, doubtful: false };
-  const [text, setText] = useState(chordName(shown, names));
+  const [text, setText] = useState(chordName(shown, key));
   const [everywhere, setEverywhere] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const typed = parseChord(text);
   const equal = written ? countEqual(chords, written) : 0;
-  const name = chordName(shown, names);
+  const name = chordName(shown, key);
 
   // On a touch screen this would open the keyboard over the sheet every time.
   useEffect(() => {

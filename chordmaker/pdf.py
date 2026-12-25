@@ -7,7 +7,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from .harmony import chord_name, key_name, names_at, numbered_bars
+from .harmony import chord_name, key_name, key_at, numbered_bars
 
 FONTS = Path(__file__).parent / "fonts"
 pdfmetrics.registerFont(TTFont("Text", str(FONTS / "DejaVuSans.ttf")))
@@ -38,7 +38,7 @@ def render(song: dict) -> bytes:
     page = Canvas(buffer, pagesize=A4)
     page.setTitle(song["title"])
     keys = song["keys"]
-    at = {c["beat"]: chord_name(c, names_at(keys, c["beat"])) for c in song["chords"]}
+    at = {c["beat"]: chord_name(c, key_at(keys, c["beat"])) for c in song["chords"]}
     room = WIDTH - 2 * MARGIN
 
     size = fit(song["title"], "Bold", 20, room, smallest=12)

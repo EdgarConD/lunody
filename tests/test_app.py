@@ -55,8 +55,8 @@ def edits(song):
 
 
 def test_finds_the_chords_beats_and_key(song):
-    names = harmony.names_at(song["keys"], 0)
-    found = [harmony.chord_name(c, names) for c in song["chords"] if c["root"] is not None]
+    key = harmony.key_at(song["keys"], 0)
+    found = [harmony.chord_name(c, key) for c in song["chords"] if c["root"] is not None]
     assert found[:8] == ["C", "Am", "F", "G"] * 2
     assert abs(song["tempo"] - 120) <= 2
     assert song["keys"] == [{"beat": 0, "tonic": 0, "mode": "major"}]
@@ -180,9 +180,9 @@ def test_same_chord_over_another_bass_is_a_new_chord():
     scores[:, c_major] = -0.1
     low = np.full((8, 12), np.log(0.02))
     low[:4, 0] = low[4:, 4] = np.log(0.78)
-    names = harmony.note_names(0, "major")
-    assert [(c["beat"], harmony.chord_name(c, names)) for c in analysis.chart(scores, low)] == [(0, "C"), (4, "C/E")]
-    assert [harmony.chord_name(c, names) for c in analysis.chart(scores)] == ["C"]
+    key = {"tonic": 0, "mode": "major"}
+    assert [(c["beat"], harmony.chord_name(c, key)) for c in analysis.chart(scores, low)] == [(0, "C"), (4, "C/E")]
+    assert [harmony.chord_name(c, key) for c in analysis.chart(scores)] == ["C"]
 
 
 def test_bass_is_only_trusted_when_there_is_a_bass():
@@ -230,8 +230,8 @@ def test_detuned_recordings_give_the_same_chords(cents, tmp_path):
     path = tmp_path / "a.wav"
     encode(samples, "-af", f"asetrate={round(RATE * 2 ** (cents / 1200))},aresample={RATE}", str(path))
     result = analysis.analyse(path)
-    names = harmony.names_at(result["keys"], 0)
-    assert [harmony.chord_name(c, names) for c in result["chords"] if c["root"] is not None][:8] == ["C", "Am", "F", "G"] * 2
+    key = harmony.key_at(result["keys"], 0)
+    assert [harmony.chord_name(c, key) for c in result["chords"] if c["root"] is not None][:8] == ["C", "Am", "F", "G"] * 2
 
 
 def test_a_loud_fourth_turns_a_close_call_into_a_suspended_chord():
@@ -240,7 +240,7 @@ def test_a_loud_fourth_turns_a_close_call_into_a_suspended_chord():
     scores[:, chords.QUALITIES.index("sus4")] = np.log(0.3)
     loud = np.zeros((4, 84))
     loud[:, [36, 41, 43]] = 1  # C, F and G
-    named = [harmony.chord_name(c, harmony.SHARPS) for c in analysis.chart(chords.favour_suspended(scores, notes.suspended(loud)))]
+    named = [harmony.chord_name(c, {"tonic": 2, "mode": "major"}) for c in analysis.chart(chords.favour_suspended(scores, notes.suspended(loud)))]
     assert named == ["Csus4"]
     loud[:, 40] = 1  # and E
     assert [c["quality"] for c in analysis.chart(chords.favour_suspended(scores, notes.suspended(loud)))] == ["maj"]
@@ -282,7 +282,7 @@ def test_a_bass_that_walks_for_one_beat_is_written():
     scores[:2, b_minor] = scores[2:4, e_major] = scores[4:, a_major] = -0.2
     for beat, note in enumerate((11, 9, 8, 8, 9, 9, 9, 9)):
         low[beat, note] = np.log(0.45)
-    named = [harmony.chord_name(c, harmony.SHARPS) for c in analysis.chart(scores, low)]
+    named = [harmony.chord_name(c, {"tonic": 2, "mode": "major"}) for c in analysis.chart(scores, low)]
     assert named == ["Bm", "Bm/A", "E/G#", "A"]
 
 
@@ -292,3 +292,19 @@ def test_a_tie_between_suspended_and_dominant_is_suspended():
     scores[0, [dominant, suspended]] = np.log([0.5, 0.4])
     scores[1, [dominant, suspended]] = np.log([0.6, 0.2])
     assert list(refine.blend(scores, scores).argmax(1)) == [suspended, dominant]
+
+
+@pytest.mark.parametrize("tonic, mode, root, quality, bass, name", [
+    (2, "major", 10, "maj7", None, "Bbmaj7"),
+    (2, "major", 6, "7", 10, "F#7/A#"),
+    (2, "minor", 1, "dim7", None, "C#dim7"),
+    (2, "minor", 9, "7", 1, "A7/C#"),
+    (3, "major", 2, "7", 6, "D7/F#"),
+    (0, "major", 6, "hdim7", None, "F#m7b5"),
+    (0, "major", 1, "maj7", None, "Dbmaj7"),
+    (0, "major", 3, "dim7", None, "Ebdim7"),
+    (6, "major", 11, "maj", 1, "B/Db"),
+    (1, "major", 5, "7", 9, "F7/A"),
+])
+def test_chords_are_spelled_as_in_sheet_music(tonic, mode, root, quality, bass, name):
+    assert harmony.chord_name({"root": root, "quality": quality, "bass": bass}, {"tonic": tonic, "mode": mode}) == name

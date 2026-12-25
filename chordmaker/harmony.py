@@ -32,6 +32,7 @@ QUALITIES = {
     "7#11": ("7#11", (0, 4, 7, 10, 6)),
     "13": ("13", (0, 4, 7, 10, 9)),
 }
+LETTERS_ABOVE = (0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6)  # from the root to the note this many semitones above
 NO_CHORD = "N"
 KEY_CHANGE_COST = 10.0  # high enough to ignore passing chords borrowed from other keys
 
@@ -50,18 +51,39 @@ def key_name(key: dict) -> str:
     return f"{note_names(key['tonic'], key['mode'])[key['tonic']]} {'mayor' if key['mode'] == 'major' else 'menor'}"
 
 
-def names_at(keys: list[dict], beat: int) -> list[str]:
-    """Note names in the key that rules on a beat."""
-    key = [k for k in keys if k["beat"] <= beat][-1]
-    return note_names(key["tonic"], key["mode"])
+def key_at(keys: list[dict], beat: int) -> dict:
+    return [k for k in keys if k["beat"] <= beat][-1]
 
 
-def chord_name(chord: dict, names: list[str]) -> str:
-    if chord["root"] is None:
+def root_name(root: int, quality: str, key: dict) -> str:
+    """Chords from outside the key are named as in sheet music: Bbmaj7 in D major, but C#dim in D minor."""
+    degree = (root - key["tonic"] - (0 if key["mode"] == "major" else 3)) % 12
+    if degree not in (1, 3, 6, 8, 10):
+        return note_names(key["tonic"], key["mode"])[root]
+    leads_up = degree == 6 or degree in (1, 8) and quality in ("dim", "dim7", "hdim7")
+    return (SHARPS if leads_up else FLATS)[root]
+
+
+def chord_name(chord: dict, key: dict) -> str:
+    root, bass = chord["root"], chord.get("bass")
+    if root is None:
         return "N.C."
-    text = names[chord["root"]] + QUALITIES[chord["quality"]][0]
-    bass = chord.get("bass")
-    return text if bass is None or bass == chord["root"] else f"{text}/{names[bass]}"
+    name = root_name(root, chord["quality"], key)
+    text = name + QUALITIES[chord["quality"]][0]
+    if bass is None or bass == root:
+        return text
+    return f"{text}/{chord_note(name[0], root, bass, chord['quality']) or note_names(key['tonic'], key['mode'])[bass]}"
+
+
+def chord_note(root_letter: str, root: int, note: int, quality: str) -> str | None:
+    """Spell a note by its place in the chord, so the third of D is F# in every key. None if there is no simple way."""
+    step = (note - root) % 12
+    if step not in QUALITIES[quality][1]:
+        return None
+    letters = "CDEFGAB"
+    place = 6 if step == 9 and quality == "dim7" else LETTERS_ABOVE[step]
+    letter = letters[(letters.index(root_letter) + place) % 7]
+    return next((name for name in (letter, letter + "#", letter + "b") if name in (SHARPS[note], FLATS[note])), None)
 
 
 def numbered_bars(song: dict) -> list[tuple[int, int, int]]:
