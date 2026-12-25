@@ -30,18 +30,24 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 
 ## Qué tan preciso es
 
-Medido con 180 grabaciones de guitarra de [GuitarSet](https://zenodo.org/records/3371780) (acordes tocados, tiempo acertado):
+Medido por pulso con 60 grabaciones de guitarra de [GuitarSet](https://zenodo.org/records/3371780), de tres guitarristas que no se usaron para entrenar:
 
-| Medida | Acierto |
+| Acorde tocado | Escrito igual |
 |---|---|
-| Nota raíz | 83 % |
-| Mayor o menor | 89 % |
-| Incluyendo séptimas | 80 % |
+| Mayor | 95 % |
+| Menor | 91 % |
+| 7 | 69 % |
+| m7b5 | 61 % |
+| maj7 | 55 % |
+| m7 | 44 % |
+| Todos | 72 % |
 
-Con canciones completas y armonía de jazz acierta menos. Las tensiones se añaden a mano.
+La nota raíz es correcta el 84 % del tiempo. En una balada con banda y armonía de jazz, el 88 % en la raíz y el 66 % en el acorde exacto.
+Los dim y aug solo se pudieron medir con canciones generadas: reconoce más de la mitad.
+Los acordes de paso que duran un pulso se le escapan con facilidad, y las tensiones se añaden a mano.
 
 El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave, y se le escapan muchos.
-En dos canciones con banda encontró el 36 % y el 72 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
+En dos canciones con banda encontró el 38 % y el 76 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
 
 ## Desarrollo
 
