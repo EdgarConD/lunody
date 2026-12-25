@@ -61,6 +61,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const beat = lastAtOrBefore(beats, time + 0.02, (t) => t);
   const kept = chart.jazzKept;
   const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept) : chart.chords), [jazz, plan, kept, chart.chords]);
+  const boldBars = plan?.bold.map((b) => bars[lastAtOrBefore(bars, b, (bar) => bar.first)].number).join(", ");
   const changed = useMemo(() => {
     if (!jazz || !plan) return undefined;
     return new Set(plan.changes.filter((c) => !kept.includes(c.beat)).flatMap((c) => c.chords.map((one) => one.beat)));
@@ -112,7 +113,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     let stale = false;
     getPlan(song.id).then((found) => { if (!stale) setPlan(found); }, (reason: Error) => { if (!stale) setError(reason.message); });
     return () => { stale = true; };
-  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar]);
+  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar, chart.jazzBold]);
 
   useEffect(() => {
     const player = media.current;
@@ -276,6 +277,12 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
       <div className="versions" role="group" aria-label="Versión">
         <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
         <button aria-pressed={jazz} onClick={() => showJazz(true)}>Versión jazz</button>
+        {jazz && plan && (
+          <label className="check">
+            <input type="checkbox" checked={chart.jazzBold} disabled={plan.bold.length === 0} onChange={(e) => edit({ jazzBold: e.target.checked })} />
+            Más atrevida {plan.bold.length === 0 ? "(aquí no cambia nada)" : `(compases ${boldBars})`}
+          </label>
+        )}
       </div>
 
       {jazz && <Answers plan={plan} kept={kept} />}

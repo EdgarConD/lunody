@@ -35,10 +35,10 @@ export function addSong(file: File): Promise<Song> {
 }
 
 /** Returns the new revision. Fails when another device saved first, so nobody's corrections are lost. */
-export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords, jazzKept }: Chart, revision: number): Promise<number> {
+export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords, jazzKept, jazzBold }: Chart, revision: number): Promise<number> {
   return call(`/${id}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title, keys, beatsPerBar, bars, chords, jazzKept, revision }),
+    body: JSON.stringify({ title, keys, beatsPerBar, bars, chords, jazzKept, jazzBold, revision }),
   }).then((r) => r.json()).then((body) => body.revision);
 }

@@ -127,9 +127,19 @@ export function follow(media: HTMLMediaElement, chords: Timed[], speed: number, 
   };
 }
 
+const HIGHEST = 69;
+
+/** The chord over its bass, in thirds. Where the ninth would stick out on top, it goes inside and takes the place of the root. */
+export function upperNotes(root: number, quality: string): number[] {
+  const steps = QUALITIES[quality][1];
+  const notes = steps.map((step, i) => 48 + root + step + (i > 3 ? 12 : 0));
+  if (notes.length < 5 || notes[4] <= HIGHEST) return notes;
+  return [...notes.slice(1, 4), notes[4] - 12];
+}
+
 function schedule(audio: AudioContext, target: GainNode, { root, quality, bass }: Named, at: number, seconds: number) {
   if (root === null) return;
-  const notes = [36 + (bass ?? root), ...QUALITIES[quality][1].map((step, i) => 48 + root + step + (i > 3 ? 12 : 0))];
+  const notes = [36 + (bass ?? root), ...upperNotes(root, quality)];
   const end = at + Math.max(seconds, 0.1);
   for (const note of notes) {
     const voice = audio.createOscillator();

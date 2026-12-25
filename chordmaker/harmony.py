@@ -34,6 +34,8 @@ QUALITIES = {
     "min9b5": ("m9b5", (0, 3, 6, 10, 2)),
     "maj7b5": ("maj7b5", (0, 4, 6, 11)),
     "7#5b9": ("7#5b9", (0, 4, 8, 10, 1)),
+    "maj9#5": ("maj9#5", (0, 4, 8, 11, 2)),
+    "minmaj9": ("m(maj9)", (0, 3, 7, 11, 2)),
 }
 LETTERS_ABOVE = (0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6)  # from the root to the note this many semitones above
 # Where that letter would be wrong: C7#11 has an F#, not a Gb. Charts also write Cmaj7b5/F#.

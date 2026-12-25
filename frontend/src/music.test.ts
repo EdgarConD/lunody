@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseChord, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Plan } from "./music";
+import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
 
@@ -99,9 +100,15 @@ test("finds the beat that is sounding", () => {
 
 test("a jazz change left out gives back the original chord", () => {
   const change = (beat: number, end: number, ...chords: Chord[]) => ({ beat, end, kind: "seventh" as const, why: "", chords });
-  const plan: Plan = { answers: [], base: [chord(0, 0), chord(4, 5)], changes: [change(0, 4, chord(0, 0, "maj7")), change(2, 4, chord(2, 0, "7"))] };
+  const plan: Plan = { answers: [], bold: [], base: [chord(0, 0), chord(4, 5)], changes: [change(0, 4, chord(0, 0, "maj7")), change(2, 4, chord(2, 0, "7"))] };
   const names = (kept: number[]) => jazzChords(plan, kept).map((c) => [c.beat, c.quality]);
   expect(names([])).toEqual([[0, "maj7"], [2, "7"], [4, "maj"]]);
   expect(names([0])).toEqual([[0, "maj"], [2, "7"], [4, "maj"]]);
   expect(names([0, 2])).toEqual([[0, "maj"], [4, "maj"]]);
+});
+
+test("a ninth never sticks out above the other chords", () => {
+  expect(upperNotes(6, "maj9")).toEqual([54, 58, 61, 65, 68]);
+  expect(upperNotes(8, "9").sort()).toEqual([58, 60, 63, 66]); // Ab9 over its bass
+  for (let root = 0; root < 12; root++) for (const quality of ["9", "min9", "maj9", "maj9#5"]) expect(Math.max(...upperNotes(root, quality))).toBeLessThan(71);
 });

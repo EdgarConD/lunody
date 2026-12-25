@@ -59,6 +59,7 @@ class Edits(BaseModel):
     bars: list[int]
     chords: list[Chord]
     jazzKept: list[int] = []  # beats where the jazz version keeps the original chord
+    jazzBold: bool = False
     revision: int
 
 
@@ -109,7 +110,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             result = analyse(media)
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
-            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzKept": [],
+            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzKept": [], "jazzBold": False,
                     "media": media.name, "video": has_video(media), **result,
                     "detected": {k: result[k] for k in ("keys", "beatsPerBar", "bars", "chords")}}
             store.save(song)
@@ -123,7 +124,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
 
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
-        return {"revision": 0, "jazzKept": [], **store.load(song_id)}
+        return {"revision": 0, "jazzKept": [], "jazzBold": False, **store.load(song_id)}
 
     @app.get("/api/songs/{song_id}/reharmony")
     def reharmonised(song_id: str):

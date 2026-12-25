@@ -27,6 +27,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
 - **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Para moverlos o quitarlos, usa "Tonalidad desde aquí" en el pulso donde cambia.
 - **Versión jazz:** responde cinco preguntas sobre los acordes de la canción y propone una rearmonización. Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. Con los volúmenes de "Música" y "Acordes" los oyes juntos o por separado; si en tu equipo los acordes entran tarde o pronto, corrígelo en "Entran". La app no oye la melodía, así que un acorde propuesto puede chocar con ella.
+- **Más atrevida:** cuando un acorde dura dos compases, el segundo cambia de color sobre la misma raíz, de m9 a m(maj9) o de maj9 a maj9#5, en lugar de abrirse con sus4 o sus2. Está apagada hasta que la marques.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 
 ## Qué tan preciso es

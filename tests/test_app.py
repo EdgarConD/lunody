@@ -377,8 +377,8 @@ def written(line, mode="major", tonic=0, beats_per_bar=4):
             "keys": [{"beat": 0, "tonic": tonic, "mode": mode}], "chords": found}
 
 
-def jazz(line, kept=(), **options):
-    song = written(line, **options)
+def jazz(line, kept=(), bold=False, **options):
+    song = {**written(line, **options), "jazzBold": bold}
     at = {c["beat"]: harmony.chord_name(c, song["keys"][0]) for c in reharmony.played(reharmony.reharmonise(song), kept)}
     slots = [at.get(b, ".") for b in song["beats"]]
     return " | ".join(" ".join(slots[b: b + song["beatsPerBar"]]) for b in song["bars"])
@@ -391,13 +391,14 @@ def jazz(line, kept=(), **options):
     ("F . F/G . | C . . .", "Fmaj7 . F/G . | Cmaj9 . . ."),  # F/G already is the dominant
     ("C . . . | . . . . | G7 . C .", "Cmaj9 . . . | Csus4 . Cmaj9 . | G7 . Cmaj7 ."),  # held chords move
     ("F . . . | . . . . | G7 . C .", "Fmaj9 . . . | Fsus2 . Fmaj9 . | G7 . Cmaj7 ."),
-    ("G . . . | . . . . | C . . .", "G7sus4 . . . | G9 . . . | Cmaj9 . . ."),
+    ("G . . . | . . . . | C . . .", "G7sus4 . . . | G7 . . . | Cmaj9 . . ."),
     ("C . . . | F . . . | C . . .", "Cmaj9 . C7 . | Fmaj9 . Fm6 . | Cmaj9 . . ."),  # subdominant cadence
     ("Am . . . | C . . .", "Am9 . G7 . | Cmaj9 . . ."),  # no dominant, no subdominant
     ("C . . . | Bm . . . | E7 . Am .", "Cmaj9 . . . | Bm7 . . . | E7 . Am7 ."),  # F#7 would be far from the key
-    ("Dm . . . | G . . . | Gm . . . | C . . .", "Dm9 . . . | G9 . . . | Gm7 . . . | Cmaj9 . . ."),  # no minor chord turns into a dominant
+    ("Dm . . . | G . . . | Gm . . . | C . . .", "Dm9 . . . | G7 . . . | Gm7 . . . | Cmaj9 . . ."),  # no minor chord turns into a dominant
     ("F . . . | G/F . . . | Fm . . . | C . . .", "Fmaj9 . . . | G7/F . . . | Fm6 . . . | Cmaj9 . . ."),  # the bass stays on F
-    ("Em . . . | G . . . | C . . .", "Em7 . . . | Dm7 . G9 . | Cmaj9 . . ."),
+    ("Dm . . . | Gadd9 . . . | C . . .", "Dm9 . . . | G9 . . . | Cmaj9 . . ."),  # a ninth only where the song has one
+    ("Em . . . | G . . . | C . . .", "Em7 . . . | Dm7 . G7 . | Cmaj9 . . ."),
 ])
 def test_jazz_version_answers_what_the_song_lacks(line, expected):
     assert jazz(line) == expected
@@ -419,6 +420,15 @@ def test_waltzes_and_silence_are_left_whole():
     assert plan["changes"] == [] and reharmony.played(plan) == silent["chords"]
 
 
+def test_the_bolder_version_only_recolours_held_chords():
+    held = "C . . . | . . . . | Dm . . . | . . . . | G7 . C ."
+    assert jazz(held) == "Cmaj9 . . . | Csus4 . Cmaj9 . | Dm9 . . . | Dsus4 . Dm9 . | G7 . Cmaj7 ."
+    assert jazz(held, bold=True) == "Cmaj9 . . . | Cmaj9#5 . Cmaj9 . | Dm9 . . . | Dm(maj9) . Dm9 . | G7 . Cmaj7 ."
+    assert reharmony.reharmonise(written(held))["bold"] == [4, 12]
+    third = "Em . . . | . . . . | Am . . ."  # its ninth is outside C major
+    assert jazz(third, bold=True) == jazz(third) and reharmony.reharmonise(written(third))["bold"] == []
+
+
 def test_each_change_can_be_left_out():
     line = "Am . . . | C . . ."
     assert jazz(line, kept=[2]) == "Am9 . . . | Cmaj9 . . ."
@@ -430,9 +440,9 @@ def test_the_jazz_version_is_saved_and_exported(client, song):
     now = client.get(url).json()
     changes = client.get(url + "/reharmony").json()["changes"]
     left_out = changes[0]["beat"]
-    assert client.put(url, json={**edits(now), "jazzKept": [left_out]}).status_code == 200
+    assert client.put(url, json={**edits(now), "jazzKept": [left_out], "jazzBold": True}).status_code == 200
     again = client.get(url).json()
-    assert again["jazzKept"] == [left_out] and again["chords"] == now["chords"]
+    assert again["jazzKept"] == [left_out] and again["jazzBold"] is True and again["chords"] == now["chords"]
     sheet = client.get(url + "/text?version=jazz").text
     assert "(versión jazz)" in sheet and "maj9" in sheet and sheet.count("# compás") == len(changes) - 1
     assert "versión jazz" not in client.get(url + "/text").text

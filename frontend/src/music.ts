@@ -4,11 +4,12 @@ export interface Key { tonic: number; mode: Mode }
 export interface KeyChange extends Key { beat: number }
 export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
 /** The part of a song a person can change. */
-export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[] }
+export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzBold: boolean }
 export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
 /** One proposal of the jazz version: the chords it writes, up to the beat where they stop. */
 export interface Change { beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; why: string; chords: Chord[] }
-export interface Plan { answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[] }
+/** `bold` lists the beats that the bolder version colours differently, whether or not it is on. */
+export interface Plan { answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[]; bold: number[] }
 export interface Bar { first: number; last: number; number: number }
 
 const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -44,12 +45,14 @@ export const QUALITIES: Record<string, [string, number[], string[]]> = {
   min9b5: ["m9b5", [0, 3, 6, 10, 2], ["min9b5", "-9b5", "ø9"]],
   maj7b5: ["maj7b5", [0, 4, 6, 11], ["M7b5", "Maj7b5", "Δ7b5"]],
   "7#5b9": ["7#5b9", [0, 4, 8, 10, 1], ["7b9#5", "aug7b9", "+7b9"]],
+  "maj9#5": ["maj9#5", [0, 4, 8, 11, 2], ["M9#5", "Maj9#5", "Δ9#5"]],
+  minmaj9: ["m(maj9)", [0, 3, 7, 11, 2], ["mmaj9", "mM9"]],
 };
 
 /** Menu order, from the most to the least common. */
 export const QUALITY_ORDER = [
   "maj", "min", "7", "maj7", "min7", "hdim7", "maj6", "min6", "sus4", "sus2", "dim", "dim7", "aug",
-  "9", "maj9", "min9", "13", "add9", "7sus4", "7b9", "7#9", "7#5", "7#5b9", "7#11", "min9b5", "maj7b5", "minmaj7",
+  "9", "maj9", "min9", "13", "add9", "7sus4", "7b9", "7#9", "7#5", "7#5b9", "7#11", "min9b5", "maj7b5", "minmaj7", "minmaj9", "maj9#5",
 ];
 
 export function noteNames({ tonic, mode }: Key): string[] {

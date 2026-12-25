@@ -78,8 +78,9 @@ button, a, select, .beat { touch-action: manipulation; }
 .play { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; border: 0; border-radius: 50%; background: var(--amber); }
 .play svg { width: 1.6rem; fill: var(--ink); }
 .loop { display: inline-flex; gap: 0.6rem; }
-.versions { display: flex; gap: 0.4rem; padding: 0.9rem max(1rem, calc(50vw - 38rem)) 0; }
+.versions { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0.9rem max(1rem, calc(50vw - 38rem)) 0; }
 .versions button[aria-pressed="true"] { background: var(--petrol); border-color: var(--petrol); color: #fff; font-weight: 650; }
+.versions .check { margin-left: 0.8rem; }
 .answers { padding: 0.9rem max(1rem, calc(50vw - 38rem)); }
 .answers dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1.2rem; margin: 0 0 0.7rem; }
 .answers dt { font-weight: 650; }

@@ -2,9 +2,9 @@
 from .harmony import QUALITIES, chord_name, key_at, numbered_bars
 
 DOMINANTS = ("7", "9", "13", "7b9", "7#9", "7#5", "7#11", "7#5b9", "7sus4")
-MINORS = ("min", "min7", "min9", "min6", "minmaj7")
+MINORS = ("min", "min7", "min9", "min6", "minmaj7", "minmaj9")
 PLAIN = ("maj", "min", "dim", "aug", "add9", "sus2", "sus4")  # no sixth and no seventh
-TENSIONS = ("9", "maj9", "min9", "add9", "7b9", "7#9", "7#5", "7#11", "13", "min9b5", "7#5b9", "maj7b5")
+TENSIONS = ("9", "maj9", "min9", "add9", "7b9", "7#9", "7#5", "7#11", "13", "min9b5", "7#5b9", "maj7b5", "maj9#5", "minmaj9")
 SIMPLE, COMPLEX = 0.25, 0.6  # share of the time with sevenths, sixths or tensions
 APART = 2  # bars between two chords added only for movement, so the song stays recognisable
 
@@ -44,6 +44,13 @@ def segments(song: dict) -> list[dict]:
     return out
 
 
+def bolder(c: dict, quality: str) -> str | None:
+    """Another colour over the same root, where its ninth belongs to the key. After Waters and Williams, MTO 16.3 (2010)."""
+    if not in_key(c["root"] + 2, c["key"]):
+        return None
+    return {"maj7": "maj9#5", "maj9": "maj9#5", "min7": "minmaj9", "min9": "minmaj9"}.get(quality)
+
+
 def is_tonic(c: dict) -> bool:
     return c["root"] is not None and c["degree"] == 0 and not hangs(c) and c["quality"] not in DOMINANTS
 
@@ -77,7 +84,8 @@ def with_seventh(c: dict, following: dict | None) -> str:
         dominant = above == 10 or above != 11 and (
             degree not in (*rests, 0, 10) or degree == 10 and (not major_key or followed and is_tonic(following)))
         if dominant:
-            return "7b9" if to_minor and c["bass"] is None else "9" if quality == "add9" or wide else "7"
+            # The ninth over a plain dominant sounded odd to a musician, so it stays only where the song has it.
+            return "7b9" if to_minor and c["bass"] is None else "9" if quality == "add9" else "7"
         if degree == 0 and not major_key:
             return "7" if resolves else quality
         return "maj9" if quality == "add9" or wide else "maj7"
@@ -99,7 +107,7 @@ WHY_SEVENTH = {
     "min9": "Le añade la séptima y la novena al acorde menor, que aquí dura bastante.",
     "min6": "Subdominante menor con sexta: el color prestado del modo menor.",
     "7": "Le añade la séptima menor para que pida resolver.",
-    "9": "Dominante con séptima y novena: pide resolver y suena más lleno.",
+    "9": "Ya tenía la novena; la séptima menor hace que pida resolver.",
     "7b9": "Dominante con b9, porque resuelve a un acorde menor.",
     "7sus4": "Le añade la séptima al suspendido.",
     "7#5": "Le añade la séptima al aumentado, que resuelve una cuarta arriba.",
@@ -175,6 +183,7 @@ def reharmonise(song: dict) -> dict:
     parts, bar = found["parts"], song["beatsPerBar"]
     half = max(1, bar // 2)
     changes: dict[int, dict] = {}
+    bold = []
 
     def propose(kind, why, end, *chords):
         changes[chords[0]["beat"]] = {"beat": chords[0]["beat"], "end": end, "kind": kind, "why": why, "chords": list(chords)}
@@ -207,9 +216,18 @@ def reharmonise(song: dict) -> dict:
                 if acts_dominant:
                     propose("held", "Dura dos compases: el primero queda suspendido y el segundo trae la tercera, que resuelve.", c["end"],
                             chord(one, c["root"], "7sus4", c["bass"]), chord(two, c["root"], quality, c["bass"]))
-                elif c["quality"] == "min" and c["bass"] is None and c["degree"] == (9 if c["key"]["mode"] == "major" else 0) and two_end - one == 8:
+                    continue
+                if c["quality"] == "min" and c["bass"] is None and c["degree"] == (9 if c["key"]["mode"] == "major" else 0) and two_end - one == 8:
                     propose("held", "Dura dos compases: una voz baja por semitonos (fundamental, séptima mayor, séptima, sexta).", two_end,
                             *(chord(one + 2 * n, c["root"], q) for n, q in enumerate(("min", "minmaj7", "min7", "min6"))))
+                    continue
+                colour = bolder(c, quality)
+                if colour:
+                    bold.append(two)
+                if colour and song.get("jazzBold"):
+                    voice = "quinta" if colour == "maj9#5" else "séptima"
+                    propose("held", f"Dura dos compases: el segundo cambia de color sobre la misma raíz. La {voice} sube medio tono y vuelve.", two_end,
+                            chord(two, c["root"], colour, c["bass"]), chord(two + (two_end - two) // 2, c["root"], quality, c["bass"]))
                 else:
                     sus = "sus4" if in_key(c["root"] + 5, c["key"]) else "sus2"
                     propose("held", f"Dura dos compases: el segundo se abre con {sus} y vuelve.", two_end,
@@ -254,7 +272,7 @@ def reharmonise(song: dict) -> dict:
     # The original stays under each change, so leaving one out gives back what was there.
     base = [{k: c[k] for k in ("beat", "root", "quality", "bass", "doubtful")} for c in parts]
     listed = [changes[beat] for beat in sorted(changes)]
-    return {"level": found["level"], "answers": answers(song, found), "base": base, "changes": listed}
+    return {"level": found["level"], "answers": answers(song, found), "base": base, "changes": listed, "bold": bold}
 
 
 def played(plan: dict, kept: list[int] = ()) -> list[dict]:
