@@ -26,7 +26,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Exportar texto:** guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app.
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
 - **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Para moverlos o quitarlos, usa "Tonalidad desde aquí" en el pulso donde cambia.
-- **Versión jazz:** responde cinco preguntas sobre los acordes de la canción y propone una rearmonización. Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. "Suena" toca los acordes solos o encima de la grabación. La app no oye la melodía, así que un acorde propuesto puede chocar con ella.
+- **Versión jazz:** responde cinco preguntas sobre los acordes de la canción y propone una rearmonización. Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. Con los volúmenes de "Música" y "Acordes" los oyes juntos o por separado; si en tu equipo los acordes entran tarde o pronto, corrígelo en "Entran". La app no oye la melodía, así que un acorde propuesto puede chocar con ella.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 
 ## Qué tan preciso es

@@ -394,7 +394,9 @@ def jazz(line, kept=(), **options):
     ("G . . . | . . . . | C . . .", "G7sus4 . . . | G9 . . . | Cmaj9 . . ."),
     ("C . . . | F . . . | C . . .", "Cmaj9 . C7 . | Fmaj9 . Fm6 . | Cmaj9 . . ."),  # subdominant cadence
     ("Am . . . | C . . .", "Am9 . G7 . | Cmaj9 . . ."),  # no dominant, no subdominant
-    ("C . . . | Bm . . . | E7 . Am .", "Cmaj9 . . . | Bm7 . B7 . | E7 . Am7 ."),  # F#7 would be far from the key
+    ("C . . . | Bm . . . | E7 . Am .", "Cmaj9 . . . | Bm7 . . . | E7 . Am7 ."),  # F#7 would be far from the key
+    ("Dm . . . | G . . . | Gm . . . | C . . .", "Dm9 . . . | G9 . . . | Gm7 . . . | Cmaj9 . . ."),  # no minor chord turns into a dominant
+    ("F . . . | G/F . . . | Fm . . . | C . . .", "Fmaj9 . . . | G7/F . . . | Fm6 . . . | Cmaj9 . . ."),  # the bass stays on F
     ("Em . . . | G . . . | C . . .", "Em7 . . . | Dm7 . G9 . | Cmaj9 . . ."),
 ])
 def test_jazz_version_answers_what_the_song_lacks(line, expected):

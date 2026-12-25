@@ -6,11 +6,37 @@ import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, putChor
 import { KeyOptions, readKey } from "./KeyOptions";
 import { Answers, Proposal } from "./Jazz";
 import { Sheet } from "./Sheet";
-import { playChord, silence, wake } from "./sound";
+import { follow, setChordLevel, setRecordingLevel, wake } from "./sound";
 import { useChart } from "./useChart";
 
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
-type Sound = "song" | "both" | "chords";
+/** How loud the recording and the chords sound, from 0 to 1. Each version remembers its own. */
+interface Levels { song: number; chords: number }
+const LEVELS = { original: { song: 1, chords: 0 }, jazz: { song: 0.5, chords: 0.6 } };
+
+function savedLevels(): typeof LEVELS {
+  try {
+    return { ...LEVELS, ...JSON.parse(localStorage.getItem("levels") ?? "{}") };
+  } catch {
+    return LEVELS;
+  }
+}
+
+/** Milliseconds the chords go ahead of the beat, for speakers or browsers that play them late. Kept on each device. */
+const EARLY = [150, 125, 100, 75, 50, 25, 0, -25, -50, -75, -100, -125, -150];
+
+function savedEarly(): number {
+  try {
+    const found = Number(localStorage.getItem("early"));
+    return EARLY.includes(found) ? found : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function remember(name: string, value: string) {
+  try { localStorage.setItem(name, value); } catch { /* private browsing: not remembered */ }
+}
 
 export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const { chart, edit, undo, canUndo, status, flush } = useChart(song, reload);
@@ -24,7 +50,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [error, setError] = useState("");
   const [jazz, setJazz] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
-  const [sound, setSound] = useState<Sound>("song");
+  const [allLevels, setAllLevels] = useState(savedLevels);
+  const levels: Levels = allLevels[jazz ? "jazz" : "original"];
+  const withChords = levels.chords > 0;
+  const [early, setEarly] = useState(savedEarly);
 
   const { beats, duration } = song;
   const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
@@ -71,7 +100,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }, [playing, loop, bars, beats, duration, seek]);
 
   useEffect(() => { if (media.current) media.current.playbackRate = speed; }, [speed]);
-  useEffect(() => { if (media.current) media.current.volume = sound === "both" ? 0.5 : 1; }, [sound]);
+  useEffect(() => {
+    setChordLevel(levels.chords);
+    if (media.current) setRecordingLevel(media.current, levels.song, withChords);
+  }, [levels.song, levels.chords, withChords]);
 
   // The server works on the saved chart, so ask again once a correction is stored.
   const saved = status === "saved";
@@ -82,20 +114,26 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     return () => { stale = true; };
   }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar]);
 
-  // Play each chord as the song reaches it.
-  const sounding = playing && sound !== "song" ? current : undefined;
-  const until = next && current ? beats[next.beat] : duration;
   useEffect(() => {
-    if (!sounding) return;
-    playChord(sounding, (until - beats[sounding.beat]) / speed);
-    return silence;
-  }, [sounding, until, beats, speed]);
+    const player = media.current;
+    if (!player || !playing || !withChords) return;
+    // In a repeated section nothing past its end may sound.
+    const last = loop ? beats[bars[Math.max(loop.from, loop.to)]?.last] ?? duration : duration;
+    const timed = shown.map((chord, i) => ({ chord, start: beats[chord.beat], end: Math.min(last, beats[shown[i + 1]?.beat] ?? duration) }));
+    return follow(player, timed.filter((c) => c.start < last - 0.02), speed, early / 1000);
+  }, [playing, withChords, shown, beats, bars, loop, duration, speed, early]);
 
   const showJazz = (on: boolean) => {
     setJazz(on);
     setPlan(null);
     setSelected(null);
-    setSound(on ? "both" : "song");
+  };
+
+  const setLevel = (which: keyof Levels, value: number) => {
+    wake();
+    const next = { ...allLevels, [jazz ? "jazz" : "original"]: { ...levels, [which]: value } };
+    setAllLevels(next);
+    remember("levels", JSON.stringify(next));
   };
 
   const toggle = useCallback(() => {
@@ -176,7 +214,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             <strong className="current" aria-label="Acorde actual">{current ? nameOf(current) : " "}</strong>
             <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
           </div>
-          <video ref={media} src={mediaUrl(song.id)} muted={sound === "chords"} preload="auto" className={song.video ? "" : "sound-only"} playsInline
+          <video ref={media} src={mediaUrl(song.id)} preload="auto" className={song.video ? "" : "sound-only"} playsInline
             onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
             onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; e.currentTarget.currentTime = wanted.current; }}
             onError={() => setError("No se pudo cargar el audio de esta canción.")} />
@@ -194,13 +232,19 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
               {SPEEDS.map((s) => <option key={s} value={s}>{Math.round(s * 100)} %</option>)}
             </select>
           </label>
-          <label>Suena
-            <select value={sound} onChange={(e) => setSound(e.target.value as Sound)}>
-              <option value="song">la canción</option>
-              <option value="both">la canción y los acordes</option>
-              <option value="chords">solo los acordes</option>
-            </select>
-          </label>
+          {([["song", "Música"], ["chords", "Acordes"]] as const).map(([which, name]) => (
+            <label key={which} className="level">{name}
+              <input type="range" aria-label={`Volumen: ${name.toLowerCase()}`} min={0} max={1} step={0.05} value={levels[which]}
+                onChange={(e) => setLevel(which, Number(e.target.value))} />
+            </label>
+          ))}
+          {withChords && (
+            <label>Entran
+              <select aria-label="Cuándo entran los acordes" value={early} onChange={(e) => { setEarly(Number(e.target.value)); remember("early", e.target.value); }}>
+                {EARLY.map((ms) => <option key={ms} value={ms}>{ms === 0 ? "a tiempo" : `${Math.abs(ms)} ms ${ms > 0 ? "antes" : "después"}`}</option>)}
+              </select>
+            </label>
+          )}
           <label className="check">
             <input type="checkbox" checked={loop !== null} onChange={(e) => {
               const here = lastAtOrBefore(bars, selected ?? beat, (b) => b.first);

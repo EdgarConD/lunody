@@ -225,6 +225,8 @@ def reharmonise(song: dict) -> dict:
         arrives = is_tonic(after)
         minor = after["quality"] in (*MINORS, "hdim7", "min9b5")
         here = seen_from(c, key)
+        # Em, E7, A would resolve before the song does: a minor chord already prepares the next one.
+        spoils = c["acts"] == fifth and c["quality"] in (*MINORS, "min9b5")
         if arrives and is_dominant(here):
             if split_in_two(before, c, after, bar):
                 second = "min7" if key["mode"] == "major" else "hdim7"
@@ -234,14 +236,15 @@ def reharmonise(song: dict) -> dict:
             if here["degree"] == 5 and c["quality"] in ("maj", "add9", "maj7", "maj9", "maj6") and c["bass"] is None and key["mode"] == "major":
                 propose("cadence", "Llega a la tónica desde el subdominante: pasa por su versión menor antes de resolver.", c["end"],
                         chord(tail, c["root"], "min6"))
-        elif arrives:
+        elif arrives and not spoils:
             propose("cadence", "Llegaba a la tónica sin dominante ni subdominante: aquí lo prepara su dominante.", c["end"],
                     chord(tail, fifth, "7b9" if minor else "7"))
-        elif (found["level"] != "complex" and not moved and c["end"] - last_added >= APART * bar and after["bass"] is None and not hangs(after)
-              and not (c["acts"] == fifth and acts_dominant) and after["quality"] not in ("dim", "dim7", "hdim7", "aug")
+        # A dominant already asks for its own chord, and a chord over another bass is part of a bass line: both stay as they are.
+        elif (found["level"] != "complex" and not moved and not spoils and not acts_dominant and c["bass"] is None and c["end"] - last_added >= APART * bar and after["bass"] is None and not hangs(after)
+              and after["quality"] not in ("dim", "dim7", "hdim7", "aug")
               and in_key(target, key) and (target - key["tonic"]) % 12 != 11
               and not split_in_two(c, after, parts[i + 2] if i + 2 < len(parts) else None, bar)):
-            if (target - c["root"]) % 12 == 2 and c["bass"] is None and not acts_dominant:
+            if (target - c["root"]) % 12 == 2:
                 propose("passing", "Los dos acordes están a un tono: un disminuido llena el paso del bajo.", c["end"],
                         chord(c["end"] - 1, c["root"] + 1, "dim7"))
             else:
