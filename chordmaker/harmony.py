@@ -31,8 +31,13 @@ QUALITIES = {
     "7#5": ("7#5", (0, 4, 8, 10)),
     "7#11": ("7#11", (0, 4, 7, 10, 6)),
     "13": ("13", (0, 4, 7, 10, 9)),
+    "min9b5": ("m9b5", (0, 3, 6, 10, 2)),
+    "maj7b5": ("maj7b5", (0, 4, 6, 11)),
+    "7#5b9": ("7#5b9", (0, 4, 8, 10, 1)),
 }
 LETTERS_ABOVE = (0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6)  # from the root to the note this many semitones above
+# Where that letter would be wrong: C7#11 has an F#, not a Gb. Charts also write Cmaj7b5/F#.
+OTHER_LETTERS = {("dim7", 9): 6, ("7#9", 3): 1, ("7#11", 6): 3, ("maj7b5", 6): 3}
 NO_CHORD = "N"
 KEY_CHANGE_COST = 10.0  # high enough to ignore passing chords borrowed from other keys
 
@@ -60,7 +65,7 @@ def root_name(root: int, quality: str, key: dict) -> str:
     degree = (root - key["tonic"] - (0 if key["mode"] == "major" else 3)) % 12
     if degree not in (1, 3, 6, 8, 10):
         return note_names(key["tonic"], key["mode"])[root]
-    leads_up = degree == 6 or degree in (1, 8) and quality in ("dim", "dim7", "hdim7")
+    leads_up = degree == 6 or degree in (1, 8) and quality in ("dim", "dim7", "hdim7", "min9b5")
     return (SHARPS if leads_up else FLATS)[root]
 
 
@@ -81,7 +86,7 @@ def chord_note(root_letter: str, root: int, note: int, quality: str) -> str | No
     if step not in QUALITIES[quality][1]:
         return None
     letters = "CDEFGAB"
-    place = 6 if step == 9 and quality == "dim7" else LETTERS_ABOVE[step]
+    place = OTHER_LETTERS.get((quality, step), LETTERS_ABOVE[step])
     letter = letters[(letters.index(root_letter) + place) % 7]
     return next((name for name in (letter, letter + "#", letter + "b") if name in (SHARPS[note], FLATS[note])), None)
 

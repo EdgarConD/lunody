@@ -305,6 +305,10 @@ def test_a_tie_between_suspended_and_dominant_is_suspended():
     (0, "major", 3, "dim7", None, "Ebdim7"),
     (6, "major", 11, "maj", 1, "B/Db"),
     (1, "major", 5, "7", 9, "F7/A"),
+    (6, "major", 8, "min9b5", 2, "Abm9b5/D"),
+    (7, "major", 0, "maj7b5", 6, "Cmaj7b5/F#"),
+    (7, "major", 4, "7#5b9", None, "E7#5b9"),
+    (7, "major", 2, "7#11", 8, "D7#11/G#"),
 ])
 def test_chords_are_spelled_as_in_sheet_music(tonic, mode, root, quality, bass, name):
     assert harmony.chord_name({"root": root, "quality": quality, "bass": bass}, {"tonic": tonic, "mode": mode}) == name

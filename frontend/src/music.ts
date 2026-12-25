@@ -38,12 +38,15 @@ export const QUALITIES: Record<string, [string, number[], string[]]> = {
   "7#5": ["7#5", [0, 4, 8, 10], ["aug7", "+7"]],
   "7#11": ["7#11", [0, 4, 7, 10, 6], []],
   "13": ["13", [0, 4, 7, 10, 9], []],
+  min9b5: ["m9b5", [0, 3, 6, 10, 2], ["min9b5", "-9b5", "ø9"]],
+  maj7b5: ["maj7b5", [0, 4, 6, 11], ["M7b5", "Maj7b5", "Δ7b5"]],
+  "7#5b9": ["7#5b9", [0, 4, 8, 10, 1], ["7b9#5", "aug7b9", "+7b9"]],
 };
 
 /** Menu order, from the most to the least common. */
 export const QUALITY_ORDER = [
   "maj", "min", "7", "maj7", "min7", "hdim7", "maj6", "min6", "sus4", "sus2", "dim", "dim7", "aug",
-  "9", "maj9", "min9", "13", "add9", "7sus4", "7b9", "7#9", "7#5", "7#11", "minmaj7",
+  "9", "maj9", "min9", "13", "add9", "7sus4", "7b9", "7#9", "7#5", "7#5b9", "7#11", "min9b5", "maj7b5", "minmaj7",
 ];
 
 export function noteNames({ tonic, mode }: Key): string[] {
@@ -66,18 +69,20 @@ export function putKey(keys: KeyChange[], beat: number, key: Key | null): KeyCha
 function rootName(root: number, quality: string, key: Key): string {
   const degree = (root - key.tonic - (key.mode === "major" ? 0 : 3) + 24) % 12;
   if (![1, 3, 6, 8, 10].includes(degree)) return noteNames(key)[root];
-  const leadsUp = degree === 6 || ([1, 8].includes(degree) && ["dim", "dim7", "hdim7"].includes(quality));
+  const leadsUp = degree === 6 || ([1, 8].includes(degree) && ["dim", "dim7", "hdim7", "min9b5"].includes(quality));
   return (leadsUp ? SHARPS : FLATS)[root];
 }
 
 /** Letters from the root to the note this many semitones above. */
 const LETTERS_ABOVE = [0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6];
+/** Where that letter would be wrong: C7#11 has an F#, not a Gb. Charts also write Cmaj7b5/F#. */
+const OTHER_LETTERS: Record<string, Record<number, number>> = { dim7: { 9: 6 }, "7#9": { 3: 1 }, "7#11": { 6: 3 }, maj7b5: { 6: 3 } };
 
 /** Spell a note by its place in the chord, so the third of D is F# in every key. */
 function chordNote(rootLetter: string, root: number, note: number, quality: string): string | undefined {
   const step = (note - root + 12) % 12;
   if (!QUALITIES[quality][1].includes(step)) return undefined;
-  const place = step === 9 && quality === "dim7" ? 6 : LETTERS_ABOVE[step];
+  const place = OTHER_LETTERS[quality]?.[step] ?? LETTERS_ABOVE[step];
   const letter = "CDEFGAB"[("CDEFGAB".indexOf(rootLetter) + place) % 7];
   return [letter, `${letter}#`, `${letter}b`].find((name) => name === SHARPS[note] || name === FLATS[note]);
 }

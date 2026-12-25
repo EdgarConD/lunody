@@ -22,6 +22,7 @@ test("the menu offers every chord type once", () => {
 test("reads the usual alternative spellings", () => {
   expect(parseChord("Bb-7")).toEqual({ root: 10, quality: "min7", bass: null });
   expect(parseChord("F♯ø")).toEqual({ root: 6, quality: "hdim7", bass: null });
+  expect(parseChord("E7b9#5")).toEqual({ root: 4, quality: "7#5b9", bass: null });
   expect(parseChord("CM7/C")).toEqual({ root: 0, quality: "maj7", bass: null });
   expect(parseChord("Cm7")).not.toEqual(parseChord("CM7"));
   expect(parseChord("N.C.")).toEqual({ root: null, quality: "N", bass: null });
@@ -45,6 +46,10 @@ test.each([
   [0, "major", 3, "dim7", null, "Ebdim7"],
   [6, "major", 11, "maj", 1, "B/Db"],
   [1, "major", 5, "7", 9, "F7/A"],
+  [6, "major", 8, "min9b5", 2, "Abm9b5/D"],
+  [7, "major", 0, "maj7b5", 6, "Cmaj7b5/F#"],
+  [7, "major", 4, "7#5b9", null, "E7#5b9"],
+  [7, "major", 2, "7#11", 8, "D7#11/G#"],
 ] as const)("in key %i %s, chord %i %s over %s is %s", (tonic, mode, root, quality, bass, name) => {
   expect(chordName({ root, quality, bass }, { tonic, mode })).toBe(name);
 });
