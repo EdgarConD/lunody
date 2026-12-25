@@ -17,6 +17,9 @@ FAMILIES = [[QUALITIES.index(q) for q in family] for family in FAMILIES]
 # BTC already finds most dominant sevenths. Without this, melody notes turned many plain major chords into them.
 FEWER_DOMINANTS = 0.8
 DOMINANTS = [root * KINDS + QUALITIES.index("7") for root in range(12)]
+# Both networks heard several suspended chords and still wrote the dominant they resolve to.
+MORE_SUSPENDED = 0.3
+SUSPENDED = [root * KINDS + QUALITIES.index("sus4") for root in range(12)]
 RANGES = [(0, 28), (24, 48), (36, 60), (48, 72), (60, 84)]  # overlapping registers, in semitones above C1
 
 
@@ -74,7 +77,9 @@ def in_style(fits: np.ndarray, known: np.ndarray) -> np.ndarray:
 
 
 def blend(one: np.ndarray, other: np.ndarray) -> np.ndarray:
-    return normalised(SHARE * one + (1 - SHARE) * other)
+    out = SHARE * one + (1 - SHARE) * other
+    out[:, SUSPENDED] += MORE_SUSPENDED
+    return normalised(out)
 
 
 def normalised(scores: np.ndarray) -> np.ndarray:

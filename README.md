@@ -36,7 +36,7 @@ Medido por pulso con 60 grabaciones de guitarra de [GuitarSet](https://zenodo.or
 |---|---|
 | Mayor | 95 % |
 | Menor | 91 % |
-| 7 | 69 % |
+| 7 | 68 % |
 | m7b5 | 61 % |
 | maj7 | 55 % |
 | m7 | 44 % |

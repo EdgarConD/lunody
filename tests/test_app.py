@@ -284,3 +284,11 @@ def test_a_bass_that_walks_for_one_beat_is_written():
         low[beat, note] = np.log(0.45)
     named = [harmony.chord_name(c, harmony.SHARPS) for c in analysis.chart(scores, low)]
     assert named == ["Bm", "Bm/A", "E/G#", "A"]
+
+
+def test_a_tie_between_suspended_and_dominant_is_suspended():
+    dominant, suspended = (8 * 14 + chords.QUALITIES.index(q) for q in ("7", "sus4"))
+    scores = np.full((2, 170), -8.0)
+    scores[0, [dominant, suspended]] = np.log([0.5, 0.4])
+    scores[1, [dominant, suspended]] = np.log([0.6, 0.2])
+    assert list(refine.blend(scores, scores).argmax(1)) == [suspended, dominant]
