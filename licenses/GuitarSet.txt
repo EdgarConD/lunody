@@ -1,0 +1,8 @@
+chordmaker/models/refiner.npz was trained in part with GuitarSet, whose recordings and annotations are not included here.
+
+GuitarSet: Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye and Juan P. Bello,
+"GuitarSet: A Dataset for Guitar Transcription", ISMIR 2018.
+https://zenodo.org/records/3371780
+Creative Commons Attribution 4.0 International: https://creativecommons.org/licenses/by/4.0/
+
+Changes: the recordings of players 00, 01 and 02 were turned into features and used to fit the weights.

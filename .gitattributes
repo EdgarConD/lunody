@@ -1,5 +1,6 @@
 * text=auto eol=lf
 *.bat text eol=crlf
+*.npz binary
 *.onnx binary
 *.ttf binary
 *.woff2 binary

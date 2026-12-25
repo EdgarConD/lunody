@@ -55,10 +55,12 @@ npm test && npm run build                   # la compila en chordmaker/web
 
 Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`).
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
+`tools/practice_songs.py` y `tools/train_refiner.py` vuelven a entrenar la red que afina el tipo de acorde.
 
 ## Créditos
 
 - Acordes: [BTC](https://github.com/jayg996/BTC-ISMIR19), Park et al., ISMIR 2019 (MIT).
+- Tipo de acorde (maj7, m7b5, dim, aug): red propia, entrenada con canciones generadas con el banco de sonidos FluidR3 (Frank Wen, MIT) y con [GuitarSet](https://zenodo.org/records/3371780), Xi et al., ISMIR 2018 (CC BY 4.0).
 - Pulso y compases: [Beat This!](https://github.com/CPJKU/beat_this), Foscarin et al., ISMIR 2024, convertido por [beat-this-rs](https://github.com/danigb/beat-this-rs) (MIT).
 - Tipografías: Archivo (OFL) y DejaVu.
 

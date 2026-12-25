@@ -9,6 +9,7 @@ from .audio import SAMPLE_RATE, decode, tuning_of
 from .beats import BeatTracker
 from .chords import ChordRecognizer, decode as decode_chords, favour_suspended, label, per_beat
 from .harmony import detect_keys
+from .refine import Refiner, blend
 
 # On annotated recordings, chords under this confidence were right about 40% of the time.
 DOUBTFUL = 0.5
@@ -22,7 +23,7 @@ _lock = Lock()
 def models():
     global _models
     if _models is None:
-        _models = BeatTracker(), ChordRecognizer()
+        _models = BeatTracker(), ChordRecognizer(), Refiner()
     return _models
 
 
@@ -30,11 +31,12 @@ def analyse(path: Path) -> dict:
     samples = decode(path)
     tuning = tuning_of(samples)
     with _lock:  # one song at a time keeps memory and processor use low
-        tracker, recognizer = models()
+        tracker, recognizer, refiner = models()
         beats, bars, per_bar = tracker.track(samples)
         scores = per_beat(recognizer.log_probs(samples, tuning), beats)
     loud = notes.loudness(samples, beats, tuning)
-    chords = chart(favour_suspended(scores, notes.suspended(loud)), notes.bass_log_probs(loud))
+    scores = blend(refiner(scores, loud), favour_suspended(scores, notes.suspended(loud)))
+    chords = chart(scores, notes.bass_log_probs(loud))
     return {
         "duration": round(len(samples) / SAMPLE_RATE, 3),
         "tempo": round(60 / float(np.median(np.diff(beats)))),

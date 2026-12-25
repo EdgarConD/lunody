@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, chords, harmony, notes, pdf, store, text
+from chordmaker import analysis, chords, harmony, notes, pdf, refine, store, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -244,3 +244,19 @@ def test_a_loud_fourth_turns_a_close_call_into_a_suspended_chord():
     assert named == ["Csus4"]
     loud[:, 40] = 1  # and E
     assert [c["quality"] for c in analysis.chart(chords.favour_suspended(scores, notes.suspended(loud)))] == ["maj"]
+
+
+def test_hears_the_seventh_and_the_flat_fifth(tmp_path):
+    d_half, g7, c_minor = (38, 53, 56, 60, 65), (43, 53, 59, 62, 65), (36, 51, 55, 58, 63)
+    path = tmp_path / "a.mp3"
+    encode(song_samples([d_half, g7, c_minor, c_minor] * 4), str(path))
+    found = [(c["root"], c["quality"]) for c in analysis.analyse(path)["chords"]]
+    assert found.count((2, "hdim7")) >= 3 and (7, "7") in found and (0, "min7") in found
+
+
+def test_second_opinion_only_moves_weight_between_chords():
+    rng = np.random.default_rng(0)
+    scores, loud = np.log(rng.dirichlet(np.ones(170), 6)), rng.random((6, 84))
+    out = refine.Refiner()(scores, loud)
+    assert np.allclose(np.exp(out).sum(1), 1)
+    assert np.allclose(out[:, 168:], scores[:, 168:])
