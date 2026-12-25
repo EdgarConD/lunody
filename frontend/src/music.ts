@@ -143,6 +143,37 @@ export function putChord(chords: Chord[], chord: Chord): Chord[] {
   return [...chords.filter((c) => c.beat !== chord.beat), chord].sort((a, b) => a.beat - b.beat);
 }
 
+type Named = Pick<Chord, "root" | "quality" | "bass">;
+
+/** A dominant without its third goes by three names: Absus4, Gb/Ab and Ebm7/Ab. */
+function suspendedNames(low: number): Named[] {
+  return [
+    { root: low, quality: "sus4", bass: null },
+    { root: (low + 10) % 12, quality: "maj", bass: low },
+    { root: (low + 7) % 12, quality: "min7", bass: low },
+  ];
+}
+
+/** Other names for what sounds, over the same bass note: Am7/C for C6, or Gb/Ab for Absus4. */
+export function otherNames({ root, quality, bass }: Named): Named[] {
+  if (root === null) return [];
+  const low = bass ?? root;
+  const notesOf = (r: number, q: string) => QUALITIES[q][1].map((step) => (r + step) % 12);
+  const sameNotes = (notes: number[]) => [...new Set(notes)].sort().join() === [...new Set([low, ...notesOf(root, quality)])].sort().join();
+  const isShown = (c: Named) => c.root === root && c.quality === quality;
+  const suspended = suspendedNames(low);
+  const names = suspended.some(isShown) ? suspended : [];
+  for (let r = 0; r < 12; r++) {
+    for (const q of QUALITY_ORDER) {
+      // Em/C is a poor name for Cmaj7, so only the root shown may leave the bass out of the chord, as in Ab/Gb.
+      if (sameNotes(r === root ? [low, ...notesOf(r, q)] : notesOf(r, q)) && !names.some((c) => c.root === r && c.quality === q)) {
+        names.push({ root: r, quality: q, bass: r === low ? null : low });
+      }
+    }
+  }
+  return names.filter((c) => !isShown(c));
+}
+
 /** Give every chord equal to `old` the new value. */
 export function replaceAll(chords: Chord[], old: Chord, next: Pick<Chord, "root" | "quality" | "bass">): Chord[] {
   return chords.map((c) => (same(c, old) ? { ...c, ...next, doubtful: false } : c));

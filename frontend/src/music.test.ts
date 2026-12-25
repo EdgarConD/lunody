@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, noteNames, parseChord, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, type Chord } from "./music";
+import { barsFrom, barsOf, chordName, keyAt, lastAtOrBefore, noteNames, otherNames, parseChord, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, type Chord } from "./music";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
 
@@ -27,6 +27,17 @@ test("reads the usual alternative spellings", () => {
   expect(parseChord("Cm7")).not.toEqual(parseChord("CM7"));
   expect(parseChord("N.C.")).toEqual({ root: null, quality: "N", bass: null });
   for (const wrong of ["", "H7", "Cfoo", "C/", "/E"]) expect(parseChord(wrong), wrong).toBeNull();
+});
+
+test("offers the other names of a chord over the same bass", () => {
+  const others = (text: string) => otherNames(parseChord(text)!).map((c) => chordName(c, { tonic: 1, mode: "major" }));
+  expect(others("Absus4").slice(0, 2)).toEqual(["Gb/Ab", "Ebm7/Ab"]);
+  expect(others("Gb/Ab").slice(0, 2)).toEqual(["Absus4", "Ebm7/Ab"]);
+  expect(others("Ebm7/Ab").slice(0, 2)).toEqual(["Absus4", "Gb/Ab"]);
+  expect(others("Ab7/Gb")).toContain("Ab/Gb");
+  expect(others("Ab6")).toEqual(["Fm7/Ab"]);
+  expect(others("Bdim7")).toHaveLength(3);
+  for (const plain of ["Db", "Ebm", "Ab7", "Db/F", "N.C."]) expect(others(plain), plain).toEqual([]);
 });
 
 test("names follow the key", () => {

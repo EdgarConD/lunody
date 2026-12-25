@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, parseChord, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Key, type KeyChange } from "./music";
+import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, otherNames, parseChord, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Key, type KeyChange } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
 import { playChord } from "./sound";
 
@@ -21,6 +21,7 @@ export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, o
   const typed = parseChord(text);
   const equal = written ? countEqual(chords, written) : 0;
   const name = chordName(shown, key);
+  const others = otherNames(shown);
 
   // On a touch screen this would open the keyboard over the sheet every time.
   useEffect(() => {
@@ -65,6 +66,14 @@ export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, o
         </label>
       )}
       <div className="choices">
+        {others.length > 0 && (
+          <fieldset aria-label="Otros nombres para este acorde">
+            <legend>O bien</legend>
+            {others.map((other) => (
+              <button key={chordName(other, key)} type="button" onClick={() => apply(other)}>{chordName(other, key)}</button>
+            ))}
+          </fieldset>
+        )}
         <fieldset>
           <legend>Nota</legend>
           {names.map((n, root) => (
