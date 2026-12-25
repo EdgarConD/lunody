@@ -5,7 +5,8 @@ from .audio import C1, SAMPLE_RATE
 
 HOP = 512
 NOTES = 84  # seven octaves from C1
-BASS_NOTES = 28  # up to D#3
+BASS_NOTES = 29  # up to E3
+HIGHEST_BASS = 0.3  # a piano alone may have nothing lower than E3; where a lower note sounds, that one is the bass
 BASS_BELOW = 15  # notes under D#2, which a guitar cannot reach
 PRESENT = 0.5
 SHARPNESS = 4
@@ -41,6 +42,9 @@ def bass_log_probs(loud: np.ndarray) -> np.ndarray | None:
     deep = loud[:, :BASS_NOTES]
     beside = np.maximum(np.pad(deep, ((0, 0), (1, 0)))[:, :-1], loud[:, 1: BASS_NOTES + 1])
     deep = np.where(beside > deep, np.maximum(deep - SPILL * beside, 0), deep)
+    spilled = loud[:, BASS_NOTES - 1] > 1.25 * loud[:, BASS_NOTES - 2]
+    deep[:, -1] *= HIGHEST_BASS
+    deep[spilled, -2] *= HIGHEST_BASS  # otherwise a clear E3 would be read as the Eb beside it
     low = np.zeros((len(loud), 12))
     for note in range(BASS_NOTES):
         low[:, note % 12] = np.maximum(low[:, note % 12], deep[:, note])

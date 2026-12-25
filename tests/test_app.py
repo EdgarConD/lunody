@@ -353,6 +353,15 @@ def test_a_suspended_chord_without_its_fifth_is_a_slash_chord():
     assert notes.name_slash_chords([d_sus], loud) == [d_sus]
 
 
+def test_a_low_note_of_the_piano_is_the_bass_when_nothing_is_lower():
+    loud = np.zeros((40, notes.NOTES))
+    loud[:36, [2, 26, 33, 36]] = 1  # D minor over a low D, so that the song has a bass
+    loud[36:, [28, 31, 36]] = 1  # C/E on E3, which spills into the notes beside it
+    loud[36:, [27, 29]] = 0.5
+    loud[39, 9] = 0.5  # a softer A1 underneath
+    assert list(notes.bass_log_probs(loud)[[0, 36, 39]].argmax(1)) == [2, 4, 9]
+
+
 def test_a_bass_that_joins_its_neighbours_by_step_counts_more():
     low = np.full((5, 12), np.log(0.05))
     for beat, note in enumerate((8, 6, 5, 9, 9)):  # Ab Gb F, then a leap to A
