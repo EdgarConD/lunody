@@ -192,11 +192,12 @@ def heard(job: tuple[int, bool]):
         midi.write(mid)
         subprocess.run(["fluidsynth", "-ni", "-q", "-r", str(SAMPLE_RATE), "-g", "0.5", "-F", wav, "-T", "wav", SOUNDFONT, mid],
                        check=True, capture_output=True)
-        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-y", "-i", wav, "-b:a", r.choice(("96k", "128k", "192k")), mp3],
-                       check=True)
+        subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-y", "-i", wav,
+                        "-b:a", r.choice(("96k", "128k", "192k")), mp3], check=True)
         samples = decode(Path(mp3))[:int((length + 0.2) * SAMPLE_RATE)]
     beats = [max(0, t + r.gauss(0, 0.02)) for t in beats]  # the app does not place beats perfectly either
-    return (per_beat(recognizer.log_probs(samples), beats).astype("float32"), notes.loudness(samples, beats).astype("float32"), truth)
+    scores, loud = per_beat(recognizer.log_probs(samples), beats), notes.loudness(samples, beats)
+    return scores.astype("float32"), loud.astype("float32"), truth
 
 
 if __name__ == "__main__":

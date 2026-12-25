@@ -13,6 +13,8 @@ UNKNOWN = 168
 WINDOW = 108  # frames the network sees at once: ten seconds
 FRAME = 10 / WINDOW
 CHANGE_COST = 1.0
+FOREIGN_NOTE_COST = 0.5  # for each chord note outside the key; at 2 it starts to erase real borrowed chords
+COLOURFUL = ("dim", "dim7", "aug")  # these leave the key on purpose
 # Cost of a bass other than the root: once when it starts, and again on every beat it lasts.
 # A passing bass often lasts one beat, and the third is by far the most common one.
 BASS_COSTS = {"third": (0.0, 1.0), "fifth": (0.5, 1.7), "seventh": (1.0, 1.4), "foreign": (2.0, 2.5)}
@@ -62,6 +64,20 @@ def favour_suspended(log_probs: np.ndarray, suspended: np.ndarray) -> np.ndarray
         out[:, root * 14 + QUALITIES.index("sus4")] += suspended[:, root]
         for quality in ("maj", "7"):
             out[:, root * 14 + QUALITIES.index(quality)] -= suspended[:, root]
+    return out - np.logaddexp.reduce(out, axis=1, keepdims=True)
+
+
+def favour_key(log_probs: np.ndarray, keys: list[dict]) -> np.ndarray:
+    """Between two chords that fit the sound equally well, prefer the one that stays in the key."""
+    out = log_probs.copy()
+    for key, end in zip(keys, [k["beat"] for k in keys[1:]] + [len(out)]):
+        # A minor key uses both its natural seventh and its leading note.
+        scale = (0, 2, 4, 5, 7, 9, 11) if key["mode"] == "major" else (0, 2, 3, 5, 7, 8, 10, 11)
+        for index in range(UNKNOWN):
+            root, quality = label(index)
+            if quality not in COLOURFUL:
+                foreign = sum((root + step - key["tonic"]) % 12 not in scale for step in SPELLING[quality][1])
+                out[key["beat"]:end, index] -= FOREIGN_NOTE_COST * foreign
     return out - np.logaddexp.reduce(out, axis=1, keepdims=True)
 
 

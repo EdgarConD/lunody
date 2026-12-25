@@ -260,3 +260,17 @@ def test_second_opinion_only_moves_weight_between_chords():
     out = refine.Refiner()(scores, loud)
     assert np.allclose(np.exp(out).sum(1), 1)
     assert np.allclose(out[:, 168:], scores[:, 168:])
+
+
+def test_the_key_settles_close_calls_but_keeps_borrowed_chords():
+    e_minor, e_major, c_sharp_dim = 4 * 14, 4 * 14 + 1, 14 + chords.QUALITIES.index("dim7")
+    scores = np.full((3, 170), -9.0)
+    scores[0, [e_minor, e_major]] = np.log([0.45, 0.5])
+    scores[1, [e_minor, e_major]] = np.log([0.1, 0.8])
+    scores[2, [c_sharp_dim, e_minor]] = np.log([0.6, 0.35])
+    in_c = chords.favour_key(scores, [{"beat": 0, "tonic": 0, "mode": "major"}])
+    assert list(in_c.argmax(1)) == [e_minor, e_major, c_sharp_dim]
+    assert np.allclose(np.exp(in_c).sum(1), 1)
+    # From the second beat on the key is E, where the major chord belongs.
+    then_in_e = chords.favour_key(scores, [{"beat": 0, "tonic": 0, "mode": "major"}, {"beat": 1, "tonic": 4, "mode": "major"}])
+    assert np.exp(then_in_e)[1, e_major] > 0.8

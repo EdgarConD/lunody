@@ -7,7 +7,7 @@ import numpy as np
 from . import notes
 from .audio import SAMPLE_RATE, decode, tuning_of
 from .beats import BeatTracker
-from .chords import ChordRecognizer, decode as decode_chords, favour_suspended, label, per_beat
+from .chords import ChordRecognizer, decode as decode_chords, favour_key, favour_suspended, label, per_beat
 from .harmony import detect_keys
 from .refine import Refiner, blend
 
@@ -36,7 +36,9 @@ def analyse(path: Path) -> dict:
         scores = per_beat(recognizer.log_probs(samples, tuning), beats)
     loud = notes.loudness(samples, beats, tuning)
     scores = blend(refiner(scores, loud), favour_suspended(scores, notes.suspended(loud)))
-    chords = chart(scores, notes.bass_log_probs(loud))
+    low = notes.bass_log_probs(loud)
+    keys = detect_keys(chart(scores, low), len(beats))
+    chords = chart(favour_key(scores, keys), low)
     return {
         "duration": round(len(samples) / SAMPLE_RATE, 3),
         "tempo": round(60 / float(np.median(np.diff(beats)))),
