@@ -15,7 +15,7 @@ FRAME = 10 / WINDOW
 CHANGE_COST = 1.0
 FOREIGN_NOTE_COST = 0.5  # for each chord note outside the key; at 2 it starts to erase real borrowed chords
 COLOURFUL = ("dim", "dim7", "aug")  # these leave the key on purpose
-NOT_MINOR = 2.0
+NOT_MINOR = 4.0
 BASS_CHANGE_COST = 0.3  # a bass that walks under a held chord, as in Bm Bm/A
 # Cost of a bass other than the root: once when it starts, and again on every beat it lasts.
 # A passing bass often lasts one beat, and the third is by far the most common one.
