@@ -1,0 +1,145 @@
+import io
+import subprocess
+
+import imageio_ffmpeg
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+
+from chordmaker import harmony, pdf
+from chordmaker.beats import group_bars, steady_beats
+from chordmaker.server import create_app
+
+FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
+RATE = 22050
+
+
+def song_samples(progression, beat=0.5):
+    """Four beats per chord: sustained notes plus a click, louder on the first beat of the bar."""
+    parts = []
+    t = np.arange(int(RATE * beat)) / RATE
+    for notes in progression:
+        for b in range(4):
+            tone = sum(np.sin(2 * np.pi * 440 * 2 ** ((n - 69) / 12) * h * t) / h ** 1.5 for n in notes for h in (1, 2, 3, 4))
+            click = np.random.default_rng(0).normal(size=len(t)) * np.exp(-t * 60) * (3 if b == 0 else 1)
+            parts.append(tone * np.exp(-t * 2) + click)
+    y = np.concatenate(parts)
+    return (y / np.abs(y).max() * 0.8).astype(np.float32)
+
+
+def encode(samples, *options, inputs=()):
+    cmd = [FFMPEG, "-v", "error", "-y", *inputs, "-f", "f32le", "-ar", str(RATE), "-ac", "1", "-i", "-", *options]
+    subprocess.run(cmd, input=samples.tobytes(), check=True)
+
+
+C, AM, F, G = (36, 48, 52, 55, 60), (33, 45, 48, 52, 57), (41, 53, 57, 60, 65), (43, 50, 55, 59, 62)
+
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    return TestClient(create_app(tmp_path_factory.mktemp("data")), base_url="http://localhost")
+
+
+@pytest.fixture(scope="module")
+def song(client, tmp_path_factory):
+    path = tmp_path_factory.mktemp("in") / "a.mp3"
+    encode(song_samples([C, AM, F, G] * 4), str(path))
+    response = client.post("/api/songs", files={"file": ("Canción ñ.mp3", path.read_bytes())})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def edits(song):
+    return {k: song[k] for k in ("title", "key", "beatsPerBar", "bars", "chords")}
+
+
+def test_finds_the_chords_beats_and_key(song):
+    names = harmony.note_names(**song["key"])
+    found = [harmony.chord_name(c, names) for c in song["chords"] if c["root"] is not None]
+    assert found[:8] == ["C", "Am", "F", "G"] * 2
+    assert abs(song["tempo"] - 120) <= 2
+    assert song["key"] == {"tonic": 0, "mode": "major"}
+    assert song["title"] == "Canción ñ" and song["video"] is False
+
+
+def test_edits_are_kept_and_exported(client, song):
+    changed = edits(song)
+    changed["title"] = "Otra"
+    changed["chords"][0] = {"beat": 0, "root": 10, "quality": "min7", "bass": 8, "doubtful": False}
+    url = f"/api/songs/{song['id']}"
+    assert client.put(url, json=changed).status_code == 200
+    again = client.get(url).json()
+    assert again["title"] == "Otra" and again["chords"][0]["bass"] == 8 and again["beats"] == song["beats"]
+    assert client.get("/api/songs").json()[0]["title"] == "Otra"
+    assert client.get(url + "/pdf").content.startswith(b"%PDF")
+
+
+@pytest.mark.parametrize("break_it", [
+    lambda e: e["chords"].reverse(),
+    lambda e: e["chords"][0].update(quality="nope"),
+    lambda e: e["chords"][0].update(root=None),
+    lambda e: e["chords"][-1].update(beat=99999),
+    lambda e: e.update(bars=[4, 4]),
+    lambda e: e.update(title=""),
+])
+def test_broken_edits_are_refused(client, song, break_it):
+    before = client.get(f"/api/songs/{song['id']}").json()
+    bad = edits(song)
+    bad["chords"] = [dict(c) for c in bad["chords"]]
+    break_it(bad)
+    assert client.put(f"/api/songs/{song['id']}", json=bad).status_code == 422
+    assert client.get(f"/api/songs/{song['id']}").json() == before
+
+
+def test_video_and_formats_browsers_cannot_play(client, tmp_path):
+    samples = song_samples([C, G] * 2)
+    picture = ("-f", "lavfi", "-i", "color=c=blue:s=64x64:r=5")
+    encode(samples, "-shortest", "-pix_fmt", "yuv420p", str(tmp_path / "v.mp4"), inputs=picture)
+    encode(samples, "-shortest", str(tmp_path / "v.avi"), inputs=picture)
+    video = client.post("/api/songs", files={"file": ("v.mp4", (tmp_path / "v.mp4").read_bytes())}).json()
+    assert video["video"] is True
+    other = client.post("/api/songs", files={"file": ("v.avi", (tmp_path / "v.avi").read_bytes())}).json()
+    assert other["video"] is False
+    part = client.get(f"/api/songs/{other['id']}/media", headers={"Range": "bytes=0-9"})
+    assert part.status_code == 206 and other["media"] == "media.m4a"
+
+
+def test_files_without_audio_leave_nothing_behind(client):
+    before = client.get("/api/songs").json()
+    response = client.post("/api/songs", files={"file": ("foto.jpg", b"not audio")})
+    assert response.status_code == 422 and "audio" in response.json()["detail"]
+    assert client.get("/api/songs").json() == before
+
+
+def test_other_websites_cannot_use_the_server(client, song):
+    assert client.delete(f"/api/songs/{song['id']}", headers={"Origin": "https://evil.example"}).status_code == 403
+    assert client.get("/api/songs", headers={"Host": "evil.example"}).status_code == 400
+    assert client.get("/api/songs/..%2f..%2fetc").status_code == 404
+
+
+def test_delete(client, tmp_path):
+    encode(song_samples([C, G]), str(tmp_path / "a.wav"))
+    added = client.post("/api/songs", files={"file": ("a.wav", (tmp_path / "a.wav").read_bytes())}).json()
+    assert client.delete(f"/api/songs/{added['id']}").status_code == 200
+    assert client.get(f"/api/songs/{added['id']}").status_code == 404
+
+
+def test_steady_pulse_ignores_a_jump_to_triplets():
+    logits = np.full(3000, -8.0)
+    logits[::30] = 4
+    logits[1200:1800:10] = 4
+    beats = steady_beats(logits)
+    assert set(np.diff(beats)) <= {29, 30, 31} and abs(len(beats) - 100) <= 1
+
+
+def test_bars_survive_a_missed_and_a_false_downbeat():
+    down = np.where(np.arange(48) % 3 == 1, 4.0, -6.0)
+    down[7], down[20] = -3, 2
+    assert group_bars(down) == (list(range(1, 48, 3)), 3)
+
+
+def test_pdf_handles_long_titles_and_crowded_bars():
+    song = {"title": "Título larguísimo " * 12, "key": {"tonic": 1, "mode": "major"}, "tempo": 90, "beatsPerBar": 4,
+            "beats": list(range(400)), "bars": list(range(2, 400, 4)),
+            "chords": [{"beat": b, "root": b % 12, "quality": "hdim7", "bass": (b + 3) % 12} for b in range(400)]}
+    assert pdf.render(song).count(b"/Type /Page\n") == 2

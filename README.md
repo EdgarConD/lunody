@@ -1,0 +1,55 @@
+# Chord Maker
+
+Abre un audio o un video, mira sus acordes sincronizados, corrígelos, tócalos encima y expórtalos en PDF.
+Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a internet.
+
+## Cómo abrirlo
+
+Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior. En Windows, marca "Add python.exe to PATH" al instalarlo.
+
+- **Windows:** doble clic en `iniciar.bat`.
+- **Mac o Linux:** `./iniciar.sh`
+
+La primera vez descarga lo que necesita. Después se abre solo en el navegador, en <http://127.0.0.1:8765>.
+Tus canciones y correcciones se guardan en la carpeta `Chord Maker` de tu usuario.
+
+## Cómo se usa
+
+- **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas. La barra espaciadora reproduce y pausa.
+- **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones.
+- **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
+- **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
+
+## Qué tan preciso es
+
+Medido con 180 grabaciones de guitarra de [GuitarSet](https://zenodo.org/records/3371780) (acordes tocados, tiempo acertado):
+
+| Medida | Acierto |
+|---|---|
+| Nota raíz | 83 % |
+| Mayor o menor | 89 % |
+| Incluyendo séptimas | 80 % |
+
+Con canciones completas y armonía de jazz acierta menos. No detecta inversiones ni tensiones: se añaden a mano.
+Usa una sola tonalidad por canción para escribir los nombres de los acordes.
+
+## Desarrollo
+
+```
+pip install -e ".[dev]"
+pytest
+python -m chordmaker --no-browser     # servidor
+cd frontend && npm install && npm run dev   # interfaz con recarga automática
+npm test && npm run build                   # la compila en chordmaker/web
+```
+
+Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`).
+`tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
+
+## Créditos
+
+- Acordes: [BTC](https://github.com/jayg996/BTC-ISMIR19), Park et al., ISMIR 2019 (MIT).
+- Pulso y compases: [Beat This!](https://github.com/CPJKU/beat_this), Foscarin et al., ISMIR 2024, convertido por [beat-this-rs](https://github.com/danigb/beat-this-rs) (MIT).
+- Tipografías: Archivo (OFL) y DejaVu.
+
+El código de Chord Maker tiene licencia MIT. Las licencias de lo demás están en `licenses/`.

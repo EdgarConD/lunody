@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chord-maker"
+version = "0.1.0"
+description = "Detecta los acordes de una canción, corrígelos, tócalos encima y expórtalos en PDF."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110",
+    "imageio-ffmpeg>=0.5",
+    "librosa>=0.10.2",
+    "numpy>=1.26",
+    "onnxruntime>=1.18",
+    "python-multipart>=0.0.9",
+    "reportlab>=4.1",
+    "uvicorn>=0.29",
+]
+
+[project.optional-dependencies]
+dev = ["httpx", "pytest"]
+
+[project.scripts]
+chordmaker = "chordmaker.__main__:main"
+
+[tool.setuptools]
+packages = ["chordmaker"]
+
+[tool.setuptools.package-data]
+chordmaker = ["models/*", "fonts/*", "web/**"]

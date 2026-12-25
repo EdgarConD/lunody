@@ -1,0 +1,153 @@
+"""Local web server: the API and the built interface."""
+import mimetypes
+import os
+import secrets
+import shutil
+import subprocess
+import time
+from pathlib import Path
+from typing import Literal
+from urllib.parse import urlsplit
+
+import imageio_ffmpeg
+from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, model_validator
+
+from . import pdf
+from .analysis import analyse
+from .audio import UnreadableMedia, has_video
+from .harmony import NO_CHORD, QUALITIES
+from .store import Store
+
+PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".webm"}
+# Windows can have these registered wrongly, and browsers then refuse to run the page or play the song.
+for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/mp4", ".m4a"), ("audio/flac", ".flac"),
+                     ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
+    mimetypes.add_type(kind, ending)
+LOCAL = ["127.0.0.1", "localhost"]
+Pitch = Field(ge=0, le=11)
+
+
+class Chord(BaseModel):
+    beat: int = Field(ge=0)
+    root: int | None = Field(ge=0, le=11)
+    quality: str
+    bass: int | None = Field(None, ge=0, le=11)
+    doubtful: bool = False
+
+    @model_validator(mode="after")
+    def known_quality(self):
+        if (self.root is None) != (self.quality == NO_CHORD) or (self.root is not None and self.quality not in QUALITIES):
+            raise ValueError("unknown chord")
+        return self
+
+
+class Key(BaseModel):
+    tonic: int = Pitch
+    mode: Literal["major", "minor"]
+
+
+class Edits(BaseModel):
+    """What a person can change; the audio analysis itself stays as it was."""
+    title: str = Field(min_length=1, max_length=200)
+    key: Key
+    beatsPerBar: int = Field(ge=2, le=7)
+    bars: list[int]
+    chords: list[Chord]
+
+
+def web_copy(source: Path) -> Path:
+    """Browsers cannot play every format, so keep an audio copy they can."""
+    target = source.with_name("media.m4a")
+    subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", "-y", "-i", str(source),
+                    "-map", "0:a:0", "-c:a", "aac", "-b:a", "192k", str(target)], check=True, capture_output=True)
+    source.unlink()
+    return target
+
+
+def create_app(data: Path) -> FastAPI:
+    app = FastAPI(title="Chord Maker", docs_url=None, redoc_url=None, openapi_url=None)
+    store = Store(data)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL)
+
+    @app.middleware("http")
+    async def same_origin(request: Request, call_next):
+        """Other websites open in the browser must not reach this server."""
+        origin = request.headers.get("origin")
+        if origin and urlsplit(origin).netloc != request.headers.get("host"):
+            return JSONResponse({"detail": "forbidden"}, 403)
+        return await call_next(request)
+
+    @app.exception_handler(KeyError)
+    async def missing(request, error):
+        return JSONResponse({"detail": "Esa canción ya no está guardada."}, 404)
+
+    @app.get("/api/songs")
+    def songs():
+        return store.list()
+
+    @app.post("/api/songs")
+    def add(file: UploadFile):
+        name = Path((file.filename or "Canción").replace("\\", "/")).name
+        song_id = secrets.token_hex(6)
+        folder = store.folder(song_id)
+        folder.mkdir()
+        media = folder / f"source{Path(name).suffix.lower()}"
+        try:
+            with media.open("wb") as out:
+                shutil.copyfileobj(file.file, out)
+            result = analyse(media)
+            if media.suffix not in PLAYABLE:
+                media = web_copy(media)
+            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(),
+                    "media": media.name, "video": has_video(media), **result}
+            store.save(song)
+            return song
+        except UnreadableMedia:
+            shutil.rmtree(folder)
+            raise HTTPException(422, "No se encontró audio en ese archivo. Prueba con un MP3, WAV, M4A o MP4.")
+        except BaseException:
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
+
+    @app.get("/api/songs/{song_id}")
+    def read(song_id: str):
+        return store.load(song_id)
+
+    @app.put("/api/songs/{song_id}")
+    def update(song_id: str, edits: Edits):
+        song = store.load(song_id)
+        total = len(song["beats"])
+        beats = [c.beat for c in edits.chords]
+        for order in (beats, edits.bars):
+            if order != sorted(set(order)) or any(not 0 <= b < total for b in order):
+                raise HTTPException(422, "Los acordes o los compases no están en orden.")
+        store.save({**song, **edits.model_dump()})
+        return {"saved": True}
+
+    @app.delete("/api/songs/{song_id}")
+    def delete(song_id: str):
+        store.delete(song_id)
+        return {"deleted": True}
+
+    @app.get("/api/songs/{song_id}/media")
+    def media(song_id: str):
+        song = store.load(song_id)
+        return FileResponse(store.folder(song_id) / song["media"])
+
+    @app.get("/api/songs/{song_id}/pdf")
+    def chart(song_id: str):
+        song = store.load(song_id)
+        return Response(pdf.render(song), media_type="application/pdf")
+
+    web = Path(__file__).parent / "web"
+    if web.is_dir():
+        app.mount("/", StaticFiles(directory=web, html=True))
+    return app
+
+
+def default_data() -> Path:
+    return Path(os.environ.get("CHORD_MAKER_DATA") or Path.home() / "Chord Maker")

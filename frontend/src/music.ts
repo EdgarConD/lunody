@@ -1,0 +1,120 @@
+export type Mode = "major" | "minor";
+export interface Key { tonic: number; mode: Mode }
+export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
+/** The part of a song a person can change. */
+export interface Chart { title: string; key: Key; beatsPerBar: number; bars: number[]; chords: Chord[] }
+export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[] }
+export interface Bar { first: number; last: number; number: number }
+
+const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const FLATS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const MIXED = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+
+/** quality: [symbol, semitones above the root, other ways to type it]. chordmaker/harmony.py repeats this table. */
+export const QUALITIES: Record<string, [string, number[], string[]]> = {
+  maj: ["", [0, 4, 7], ["maj", "M"]],
+  min: ["m", [0, 3, 7], ["min", "-"]],
+  "7": ["7", [0, 4, 7, 10], ["dom7"]],
+  maj7: ["maj7", [0, 4, 7, 11], ["M7", "Maj7", "Δ", "Δ7"]],
+  min7: ["m7", [0, 3, 7, 10], ["min7", "-7"]],
+  hdim7: ["m7b5", [0, 3, 6, 10], ["ø", "ø7", "min7b5", "-7b5"]],
+  dim: ["dim", [0, 3, 6], ["o", "°"]],
+  dim7: ["dim7", [0, 3, 6, 9], ["o7", "°7"]],
+  aug: ["aug", [0, 4, 8], ["+"]],
+  maj6: ["6", [0, 4, 7, 9], ["maj6"]],
+  min6: ["m6", [0, 3, 7, 9], ["min6", "-6"]],
+  minmaj7: ["m(maj7)", [0, 3, 7, 11], ["mmaj7", "mM7"]],
+  sus2: ["sus2", [0, 2, 7], []],
+  sus4: ["sus4", [0, 5, 7], ["sus"]],
+  "7sus4": ["7sus4", [0, 5, 7, 10], ["7sus"]],
+  "9": ["9", [0, 4, 7, 10, 2], []],
+  maj9: ["maj9", [0, 4, 7, 11, 2], ["M9"]],
+  min9: ["m9", [0, 3, 7, 10, 2], ["min9", "-9"]],
+  add9: ["add9", [0, 4, 7, 2], []],
+  "7b9": ["7b9", [0, 4, 7, 10, 1], []],
+  "7#9": ["7#9", [0, 4, 7, 10, 3], []],
+  "7#5": ["7#5", [0, 4, 8, 10], ["aug7", "+7"]],
+  "7#11": ["7#11", [0, 4, 7, 10, 6], []],
+  "13": ["13", [0, 4, 7, 10, 9], []],
+};
+
+/** Menu order, from the most to the least common. */
+export const QUALITY_ORDER = [
+  "maj", "min", "7", "maj7", "min7", "hdim7", "maj6", "min6", "sus4", "sus2", "dim", "dim7", "aug",
+  "9", "maj9", "min9", "13", "add9", "7sus4", "7b9", "7#9", "7#5", "7#11", "minmaj7",
+];
+
+export function noteNames({ tonic, mode }: Key): string[] {
+  const major = mode === "major" ? tonic : (tonic + 3) % 12;
+  if ([5, 10, 3, 8, 1, 6].includes(major)) return FLATS;
+  return [2, 9, 4, 11].includes(major) ? SHARPS : MIXED;
+}
+
+export function chordName(chord: Chord, names: string[]): string {
+  if (chord.root === null) return "N.C.";
+  const text = names[chord.root] + QUALITIES[chord.quality][0];
+  return chord.bass === null || chord.bass === chord.root ? text : `${text}/${names[chord.bass]}`;
+}
+
+export function keyName(key: Key): string {
+  return `${noteNames(key)[key.tonic]} ${key.mode === "major" ? "mayor" : "menor"}`;
+}
+
+function pitch(note: string): number | null {
+  const natural = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[note[0].toUpperCase()];
+  if (natural === undefined) return null;
+  return (natural + (note[1] === "#" ? 1 : note[1] === "b" ? 11 : 0)) % 12;
+}
+
+/** Read a typed chord such as "Bbm7/Ab". Returns null when it is not a chord we know. */
+export function parseChord(text: string): Pick<Chord, "root" | "quality" | "bass"> | null {
+  const clean = text.trim().replace(/♭/g, "b").replace(/♯/g, "#").replace(/\s+/g, "");
+  if (/^n\.?c?\.?$/i.test(clean)) return { root: null, quality: "N", bass: null };
+  const parts = /^([A-Ga-g][#b]?)(.*?)(?:\/([A-Ga-g][#b]?))?$/.exec(clean);
+  if (!parts) return null;
+  const quality = Object.keys(QUALITIES).find((q) => QUALITIES[q][0] === parts[2] || QUALITIES[q][2].includes(parts[2]));
+  const root = pitch(parts[1]);
+  if (quality === undefined || root === null) return null;
+  const bass = parts[3] ? pitch(parts[3]) : null;
+  return { root, quality, bass: bass === root ? null : bass };
+}
+
+export function barsOf(song: Pick<Song, "bars" | "beats" | "beatsPerBar">): Bar[] {
+  const starts = [...new Set([0, ...song.bars])].sort((a, b) => a - b);
+  const pickup = starts.length > 1 && starts[1] < song.beatsPerBar;
+  return starts.map((first, i) => ({ first, last: starts[i + 1] ?? song.beats.length, number: pickup ? i : i + 1 }));
+}
+
+/** Index of the last item that starts at or before `value`, or 0. */
+export function lastAtOrBefore<T>(items: T[], value: number, start: (item: T) => number): number {
+  let low = 0;
+  let high = items.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (start(items[middle]) <= value) low = middle;
+    else high = middle - 1;
+  }
+  return low;
+}
+
+const same = (a: Chord, b: Chord) => a.root === b.root && a.quality === b.quality && a.bass === b.bass;
+
+export function putChord(chords: Chord[], chord: Chord): Chord[] {
+  return [...chords.filter((c) => c.beat !== chord.beat), chord].sort((a, b) => a.beat - b.beat);
+}
+
+/** Give every chord equal to `old` the new value. */
+export function replaceAll(chords: Chord[], old: Chord, next: Pick<Chord, "root" | "quality" | "bass">): Chord[] {
+  return chords.map((c) => (same(c, old) ? { ...c, ...next, doubtful: false } : c));
+}
+
+export function countEqual(chords: Chord[], chord: Chord): number {
+  return chords.filter((c) => same(c, chord)).length;
+}
+
+/** Rebuild the bars from one beat to the end, leaving the earlier ones alone. */
+export function barsFrom(bars: number[], start: number, beatsPerBar: number, beats: number): number[] {
+  const rest = [];
+  for (let beat = start; beat < beats; beat += beatsPerBar) rest.push(beat);
+  return [...bars.filter((b) => b < start), ...rest];
+}
