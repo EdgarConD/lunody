@@ -1,5 +1,6 @@
-import { memo, useMemo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState } from "react";
 import { Dialog } from "./Dialog";
+import { Option } from "./Looks";
 import { chordsOver, counted, LANGUAGES, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, type Change, type Line, type Lyrics } from "./lyrics";
 import type { LyricsDesk } from "./useLyrics";
 
@@ -77,28 +78,23 @@ export const Wave = ({ beats, time, count }: { beats: number[]; time: number; co
   </span>
 );
 
-/** The part of the menu of the song about its lyrics. `children` is how the view of now shows them. */
-export function LyricsOptions({ desk, close, children }: { desk: LyricsDesk; close: () => void; children: ReactNode }) {
-  const { lyrics, shown, setShown, always, setAlways, setDialog } = desk;
+/** The part of the menu of the song about its lyrics. */
+export function LyricsOptions({ desk, close }: { desk: LyricsDesk; close: () => void }) {
+  const { lyrics, always, setAlways, setDialog } = desk;
   const some = Boolean(lyrics?.lines.length);
   const able = lyrics && !lyrics.models.placer.missing && !lyrics.models.writer.missing;
   return (
     <section>
       <h3>Letra</h3>
-      <button disabled={!lyrics || lyrics.status === "working"} onClick={() => { close(); setDialog(some ? "write" : "choose"); }}>{some ? "Corregir la letra" : "Obtener la letra"}</button>
-      {(some || !shown) && (
-        <label className="check">
-          <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />
-          Ver la letra
+      <Option name="Texto">
+        <button disabled={!lyrics || lyrics.status === "working"} onClick={() => { close(); setDialog(some ? "write" : "choose"); }}>{some ? "Corregir la letra" : "Obtener la letra"}</button>
+      </Option>
+      <Option name="Automática">
+        <label className="check" title={able || always ? undefined : "Primero obtén la letra de una canción: ahí se descarga lo que necesita"}>
+          <input type="checkbox" checked={always} disabled={!able && !always} onChange={(e) => setAlways(e.target.checked)} />
+          Escribirla al abrir cada canción (usa unos 3 GB de memoria)
         </label>
-      )}
-      {some && shown && children}
-      {(able || always) && (
-        <label className="check">
-          <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />
-          Escribirla sola en cada canción que abra (usa unos 3 GB de memoria)
-        </label>
-      )}
+      </Option>
     </section>
   );
 }

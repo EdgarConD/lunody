@@ -6,7 +6,7 @@ import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, type Chord, type Song, type SungNote } from "./music";
 import { savedChoice } from "./library";
-import { BARS, LOOKS, LYRIC_SIZES, PLACES, Segments, type Bars, type Look, type LyricSize, type Place } from "./Looks";
+import { BARS, LOOKS, LYRIC_SIZES, Option, PLACES, Segments, type Bars, type Look, type LyricSize, type Place } from "./Looks";
 import { lineAt, wordAt, type Line } from "./lyrics";
 import { LyricsDialogs, LyricsLine, LyricsOptions, LyricsRow } from "./LyricsRow";
 import { ExportChoice, type Format } from "./ExportChoice";
@@ -270,6 +270,14 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     if (next !== "name") chooseInstrument(next);
   };
 
+  const noLyrics = !lyrics.lyrics?.lines.length && lyrics.shown;
+  const showLyrics = <T extends string>(next: T | "none", name: string, choose: (next: T) => void) => {
+    lyrics.setShown(next !== "none");
+    if (next === "none") return;
+    choose(next);
+    remember(name, next);
+  };
+
   const chooseLook = (next: Look) => {
     setLook(next);
     remember("look", next);
@@ -399,7 +407,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                 if (!empty) edit({ title: e.target.value });
               }} />
             <span className={`status ${status}`} role="status">
-              {jazz && !plan && !noPlan && (status === "saved" || status === "saving") ? "Preparando la versión jazz" : status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
+              {jazz && !plan && !noPlan && (status === "saved" || status === "saving") ? "Preparando jazz" : status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
             </span>
             {/* Before the buttons, so it takes room from the title and they stay where they are. */}
             {canUndo && (
@@ -407,114 +415,6 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
               </button>
             )}
-            <div className="versions" role="group" aria-label="Versión">
-              <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
-              <button aria-pressed={jazz} onClick={() => showJazz(true)}>Jazz</button>
-            </div>
-            <Menu label="Opciones" text={<><span>Opciones</span><Sliders /></>} className="options">
-              {(close) => (
-                <>
-                  <section>
-                    <h3>Vista</h3>
-                    <Segments label="Vista" options={LOOKS} value={look} onChange={chooseLook} />
-                  </section>
-                  {sheet ? (
-                    <section>
-                      <h3>En cada compás</h3>
-                      <Segments label="En cada compás" options={BARS} value={show} onChange={chooseBars} />
-                      {show === "name" && <><h3>Diagrama de arriba</h3><InstrumentChoice instrument={instrument} onChange={chooseInstrument} /></>}
-                      <label className="check">
-                        <input type="checkbox" checked={showVoice} onChange={(e) => { setShowVoice(e.target.checked); remember("voice", e.target.checked ? "on" : "off"); }} />
-                        Ver las notas de la voz
-                      </label>
-                    </section>
-                  ) : (
-                    <section>
-                      <h3>Diagrama del acorde</h3>
-                      <InstrumentChoice instrument={instrument} onChange={chooseInstrument} />
-                      <h3>Voz de la canción</h3>
-                      <Segments label="Voz de la canción" options={{ on: "Con voz", off: "Sin voz" }} value={guide ? "on" : "off"} onChange={(next) => setGuide(next === "on")} />
-                      <small>{guide ? "Para cantar con el micrófono, mejor con audífonos: así no oye la canción." : "La primera vez en cada canción tarda unos segundos. Puede quedar algo de la voz."}</small>
-                    </section>
-                  )}
-                  <section>
-                    <h3>{jazz ? "Versión jazz" : "Acordes"}</h3>
-                    {jazz ? (
-                      <>
-                        <div className="line-of">
-                          <LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} />
-                          <button disabled={!plan} onClick={() => { close(); setAnalysing(true); }}>Análisis</button>
-                        </div>
-                        {plan && <Legend changed={changed.size} clashing={clashing.size} />}
-                      </>
-                    ) : (
-                      <>
-                        <button className="doubts" disabled={!doubtful} onClick={() => { close(); nextDoubt(); }}>
-                          {doubtful ? <><Sign of="?" /> Revisar dudosos ({doubtful})</> : "No quedan acordes dudosos"}
-                        </button>
-                        <label>Pulsos por compás
-                          <select value={chart.beatsPerBar} onChange={(e) => {
-                            const beatsPerBar = Number(e.target.value);
-                            const start = chart.bars[0] ?? 0;
-                            edit({ beatsPerBar, bars: barsFrom([], start % beatsPerBar, beatsPerBar, beats.length) });
-                          }}>
-                            {[2, 3, 4, 5, 6, 7].map((n) => <option key={n}>{n}</option>)}
-                          </select>
-                          <small>{song.tempo} BPM</small>
-                        </label>
-                      </>
-                    )}
-                  </section>
-                  <section>
-                    <h3>Practicar</h3>
-                    <label>Velocidad
-                      <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-                        {SPEEDS.map((s) => <option key={s} value={s}>{Math.round(s * 100)} %</option>)}
-                      </select>
-                    </label>
-                    <button aria-pressed={loop !== null} onClick={() => {
-                      close();
-                      const here = lastAtOrBefore(bars, selected ?? beat, (b) => b.first);
-                      setLoop(loop ? null : { from: here, to: Math.min(here + 3, bars.length - 1) });
-                    }}>{loop ? "Dejar de repetir" : "Repetir desde este compás"}</button>
-                  </section>
-                  <section className="sound">
-                    <h3>Sonido</h3>
-                    {([["song", "Música"], ["chords", "Acordes"]] as const).map(([which, name]) => (
-                      <label key={which}>{name}
-                        <input type="range" aria-label={`Volumen: ${name.toLowerCase()}`} min={0} max={1} step={0.05} value={levels[which]}
-                          onChange={(e) => setLevel(which, Number(e.target.value))} />
-                      </label>
-                    ))}
-                    <label>Suenan a
-                      <select aria-label="Con qué suenan los acordes" value={sound} onChange={(e) => chooseSound(e.target.value as Sound)}>
-                        {Object.entries(SOUNDS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                      </select>
-                    </label>
-                    {withChords && (
-                      <label>Entran
-                        <select aria-label="Cuándo entran los acordes" value={early} onChange={(e) => { setEarly(Number(e.target.value)); remember("chordsEarly", e.target.value); }}>
-                          {EARLY.map((ms) => <option key={ms} value={ms}>{ms === 0 ? "a tiempo" : `${Math.abs(ms)} ms ${ms > 0 ? "antes" : "después"}`}</option>)}
-                        </select>
-                      </label>
-                    )}
-                  </section>
-                  <LyricsOptions desk={lyrics} close={close}>
-                    {sheet ? <Segments label="Dónde va la letra" options={PLACES} value={place} onChange={(next) => { setPlace(next); remember("lyricsPlace", next); }} />
-                      : <Segments label="Tamaño de la letra" options={LYRIC_SIZES} value={size} onChange={(next) => { setSize(next); remember("lyricsSize", next); }} />}
-                  </LyricsOptions>
-                  <section>
-                    <h3>Apariencia</h3>
-                    <AppearanceChoice />
-                  </section>
-                  <section className="export">
-                    <h3>Exportar</h3>
-                    <ExportChoice sung={lyrics.lyrics && lyrics.lyrics.lines.length > 0} withLyrics={printLyrics} onLyrics={setPrintLyrics}
-                      onSave={(format, withLyrics) => { close(); void save(format, withLyrics); }} />
-                  </section>
-                </>
-              )}
-            </Menu>
           </div>
           <div className="transport">
             <button className={`play${waiting ? " waiting" : ""}`} aria-busy={waiting} onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}>
@@ -524,21 +424,115 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             <input type="range" aria-label="Posición en la canción" min={0} max={duration} step={0.1} value={time}
               onChange={(e) => seek(Number(e.target.value))} />
             <span className="time whole-time">{clock(duration)}</span>
-            <KeyMenu keys={chart.keys} by={transpose} onChange={(by) => edit({ transpose: by })} />
-            <button className="hide" onClick={() => { setSelected(null); setBare(true); }} aria-label="Ocultar el menú" title="Ocultar el menú"><Chevron to="up" /></button>
             {loop && (
-              <span className="loop">
-                <button aria-pressed="true" onClick={() => setLoop(null)} title="Dejar de repetir">Repetir</button>
+              <span className="loop" role="group" aria-label="Compases que se repiten">
+                <button onClick={() => setLoop(null)} aria-label="Dejar de repetir" title="Dejar de repetir">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3" /></svg>
+                </button>
                 {(["from", "to"] as const).map((end) => (
-                  <label key={end}>{end === "from" ? "del" : "al"}
-                    <select aria-label={end === "from" ? "Repetir desde el compás" : "Repetir hasta el compás"} value={Math.min(loop[end], bars.length - 1)}
-                      onChange={(e) => setLoop({ ...loop, [end]: Number(e.target.value) })}>
-                      {bars.map((b, i) => <option key={b.first} value={i}>{b.number}</option>)}
-                    </select>
-                  </label>
+                  <select key={end} aria-label={end === "from" ? "Repetir desde el compás" : "Repetir hasta el compás"} value={Math.min(loop[end], bars.length - 1)}
+                    onChange={(e) => setLoop({ ...loop, [end]: Number(e.target.value) })}>
+                    {bars.map((b, i) => <option key={b.first} value={i}>{b.number}</option>)}
+                  </select>
                 ))}
               </span>
             )}
+          </div>
+          <div className="tools">
+            <div className="versions" role="group" aria-label="Versión">
+              <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
+              <button aria-pressed={jazz} onClick={() => showJazz(true)}>Jazz</button>
+            </div>
+            <KeyMenu keys={chart.keys} by={transpose} onChange={(by) => edit({ transpose: by })} />
+            <Menu label="Opciones" text={<><span>Opciones</span><Sliders /></>} className="options">
+              {(close) => (
+                <>
+                  <section>
+                    <h3>Pantalla</h3>
+                    <Option name="Vista"><Segments label="Vista" options={LOOKS} value={look} onChange={chooseLook} /></Option>
+                    {/* The two views have the same lines, with what they share in the same place. */}
+                    {sheet
+                      ? <Option name="En cada compás"><Segments label="En cada compás" options={BARS} value={show} onChange={chooseBars} /></Option>
+                      : <Option name="Cantante"><Segments label="Cantante" options={{ on: "Con voz", off: "Sin voz" }} value={guide ? "on" : "off"} onChange={(next) => setGuide(next === "on")} /></Option>}
+                    <Option name={sheet ? "Diagrama arriba" : "Diagrama"}><InstrumentChoice instrument={instrument} disabled={sheet && show !== "name"} onChange={chooseInstrument} /></Option>
+                    <Option name="Letra">
+                      {sheet
+                        ? <Segments label="Dónde va la letra" options={{ ...PLACES, none: "Oculta" }} value={lyrics.shown ? place : "none"} disabled={noLyrics} onChange={(next) => showLyrics(next, "lyricsPlace", setPlace)} />
+                        : <Segments label="Tamaño de la letra" options={{ ...LYRIC_SIZES, none: "Oculta" }} value={lyrics.shown ? size : "none"} disabled={noLyrics} onChange={(next) => showLyrics(next, "lyricsSize", setSize)} />}
+                    </Option>
+                    {sheet ? (
+                      <Option name="Notas de la voz">
+                        <Segments label="Notas de la voz" options={{ on: "Arriba", off: "Ocultas" }} value={showVoice ? "on" : "off"} onChange={(next) => { setShowVoice(next === "on"); remember("voice", next); }} />
+                      </Option>
+                    ) : <p className="note">{guide ? "Si vas a cantar, usa audífonos: así el micrófono no oye la canción." : "La primera vez tarda unos segundos, y puede quedar algo de la voz."}</p>}
+                    <Option name="Apariencia"><AppearanceChoice /></Option>
+                  </section>
+                  <section>
+                    <h3>Sonido</h3>
+                    {([["song", "Música"], ["chords", "Acordes"]] as const).map(([which, name]) => (
+                      <Option key={which} name={name}>
+                        <input type="range" aria-label={`Volumen: ${name.toLowerCase()}`} min={0} max={1} step={0.05} value={levels[which]}
+                          onChange={(e) => setLevel(which, Number(e.target.value))} />
+                      </Option>
+                    ))}
+                    <Option name="Suenan a">
+                      <select aria-label="Con qué suenan los acordes" value={sound} disabled={!withChords} onChange={(e) => chooseSound(e.target.value as Sound)}>
+                        {Object.entries(SOUNDS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                      </select>
+                    </Option>
+                    <Option name="Entran">
+                      <select aria-label="Cuándo entran los acordes" value={early} disabled={!withChords} onChange={(e) => { setEarly(Number(e.target.value)); remember("chordsEarly", e.target.value); }}>
+                        {EARLY.map((ms) => <option key={ms} value={ms}>{ms === 0 ? "a tiempo" : `${Math.abs(ms)} ms ${ms > 0 ? "antes" : "después"}`}</option>)}
+                      </select>
+                    </Option>
+                    <Option name="Velocidad">
+                      <select aria-label="Velocidad" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+                        {SPEEDS.map((s) => <option key={s} value={s}>{Math.round(s * 100)} %</option>)}
+                      </select>
+                    </Option>
+                    <Option name="Repetir">
+                      <button aria-pressed={loop !== null} onClick={() => {
+                        close();
+                        const here = lastAtOrBefore(bars, selected ?? beat, (b) => b.first);
+                        setLoop(loop ? null : { from: here, to: Math.min(here + 3, bars.length - 1) });
+                      }}>{loop ? "Dejar de repetir" : "Desde este compás"}</button>
+                    </Option>
+                  </section>
+                  {jazz ? (
+                    <section>
+                      <h3>Versión jazz</h3>
+                      <Option name="Nivel"><LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} /></Option>
+                      <Option name="Cambios"><button disabled={!plan} onClick={() => { close(); setAnalysing(true); }}>Análisis</button></Option>
+                      <Option name="Marcas"><Legend changed={changed.size} clashing={clashing.size} /></Option>
+                    </section>
+                  ) : (
+                    <section>
+                      <h3>Acordes</h3>
+                      <Option name="Dudosos">
+                        <button disabled={!doubtful} onClick={() => { close(); nextDoubt(); }}>{doubtful ? <><Sign of="?" /> Revisar ({doubtful})</> : "No queda ninguno"}</button>
+                      </Option>
+                      <Option name="Pulsos por compás">
+                        <select aria-label="Pulsos por compás" value={chart.beatsPerBar} onChange={(e) => {
+                          const beatsPerBar = Number(e.target.value);
+                          const start = chart.bars[0] ?? 0;
+                          edit({ beatsPerBar, bars: barsFrom([], start % beatsPerBar, beatsPerBar, beats.length) });
+                        }}>
+                          {[2, 3, 4, 5, 6, 7].map((n) => <option key={n}>{n}</option>)}
+                        </select>
+                      </Option>
+                      <Option name="Tempo">{song.tempo} BPM</Option>
+                    </section>
+                  )}
+                  <LyricsOptions desk={lyrics} close={close} />
+                  <section className="export">
+                    <h3>Exportar</h3>
+                    <ExportChoice sung={lyrics.lyrics && lyrics.lyrics.lines.length > 0} withLyrics={printLyrics} onLyrics={setPrintLyrics}
+                      onSave={(format, withLyrics) => { close(); void save(format, withLyrics); }} />
+                  </section>
+                </>
+              )}
+            </Menu>
+            <button className="hide" onClick={() => { setSelected(null); setBare(true); }} aria-label="Ocultar el menú" title="Ocultar el menú"><Chevron to="up" /></button>
           </div>
         </div>
         {sheet && <div className="chords">

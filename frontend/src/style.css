@@ -320,9 +320,13 @@ dialog:has(.models) { width: min(46rem, calc(100vw - 2rem)); }
   display: grid; grid-template-columns: 20rem minmax(0, 1fr); column-gap: 1.2rem; row-gap: 0.45rem; align-items: center;
 }
 .stage:has(.panel) { z-index: 4; } /* over the editor */
-/* The menu is a single line where it fits, the same in every view. */
-.controls { grid-column: 1 / -1; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; min-width: 0; }
-.top { flex: 1 1 26rem; display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
+/* The menu is a single line where it fits, the same in every view: the song, the player and what changes the sheet. */
+.controls {
+  grid-column: 1 / -1; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; min-width: 0;
+  margin-inline: calc(1rem - max(1rem, calc(50vw - 38rem))); /* from side to side, also where the sheet is narrower */
+}
+.top { flex: 1 1 17rem; display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
+.tools { flex: none; display: flex; align-items: center; gap: 0.8rem; }
 .back, .hide, .floating button:not(.play) { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 4px; color: inherit; }
 .back { margin-inline: -0.7rem -0.5rem; }
 .hide { margin-right: -0.7rem; }
@@ -330,7 +334,7 @@ dialog:has(.models) { width: min(46rem, calc(100vw - 2rem)); }
 .chevron { width: 1.6rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .title { flex: 1 1 8rem; min-width: 0; padding: 0.3rem 0.4rem; border: 1px solid transparent; border-radius: 4px; background: none; font-weight: 650; text-overflow: ellipsis; }
 .title:hover, .title:focus { border-color: var(--petrol-light); }
-.status { flex: none; color: var(--petrol-light); }
+.status { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--petrol-light); }
 .stage > .error { grid-column: 1 / -1; }
 .status:empty { display: none; }
 .status.failed, .status.conflict { color: var(--amber); font-weight: 700; }
@@ -379,7 +383,7 @@ video { height: 6.7rem; max-width: 14rem; background: black; border-radius: 4px;
 .climb i b { position: absolute; z-index: 2; left: 0; top: -0.55rem; width: 2.3rem; color: var(--on-petrol); font-size: 0.85rem; font-style: normal; font-weight: 600; font-stretch: 75%; line-height: 1rem; text-align: center; }
 .lane { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 @media (hover: hover) { .run span:hover { filter: brightness(1.15); } }
-.transport { flex: 1 1 26rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; min-width: 0; }
+.transport { flex: 2 1 24rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; min-width: 0; }
 .transport > input { flex: 1 1 5rem; min-width: 5rem; }
 input[type="range"] { accent-color: var(--amber); }
 .time { font-variant-numeric: tabular-nums; }
@@ -390,8 +394,9 @@ button, a, select, .beat { touch-action: manipulation; }
 .play.waiting { position: relative; }
 .play.waiting::after { content: ""; position: absolute; inset: -5px; border: 3px solid var(--amber); border-top-color: transparent; border-radius: 50%; animation: turn 0.9s linear infinite; }
 @keyframes turn { to { rotate: 1turn; } }
-.loop { display: inline-flex; align-items: center; gap: 0.5rem; }
-.loop button[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--on-amber); font-weight: 650; }
+.loop { display: inline-flex; align-items: center; gap: 0.3rem; }
+.loop button { display: grid; place-items: center; padding: 0.4rem 0.5rem; background: var(--amber); border-color: var(--amber); color: var(--on-amber); }
+.loop svg { width: 1.45rem; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 
 /* The lyrics, or how they are coming, take a line of their own under all the rest. */
 .lyrics { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.4rem 1rem; min-width: 0; height: 3.3rem; margin: 0; }
@@ -491,22 +496,30 @@ dialog .note { margin: 0; color: var(--soft); font-size: 0.95rem; }
 .appearance .panel button { display: flex; gap: 0.8rem; padding: 0.7rem 0.8rem; border: 0; text-align: left; }
 .appearance .panel button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
 .appearance .panel button[aria-pressed="false"]:hover { background: var(--mist); }
-/* All that is not needed while playing, by what it is for. */
-.options .panel { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 1.1rem 2rem; width: min(43rem, calc(100vw - 2rem)); max-height: calc(100dvh - 4.5rem); padding: 1.1rem 1.3rem 1.3rem; overflow-y: auto; overscroll-behavior: contain; }
-.options section { display: grid; justify-items: start; gap: 0.5rem; }
-.options h3 { margin: 0; color: var(--soft); font-size: 0.95rem; font-weight: 650; line-height: 1.2; }
-.options button { border-color: var(--edge); }
-.options button:hover { border-color: var(--accent); }
-.options button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.options .opener { border-color: currentColor; }
-.options small { color: var(--soft); font-size: 0.95rem; }
-.line-of { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* All that is not needed while playing. Each line is as tall as the others and all the controls start and end together, so that nothing moves when one changes. */
+.options .panel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2.4rem; width: min(58rem, calc(100vw - 2rem)); max-height: calc(100dvh - 4.5rem); padding: 1.1rem 1.4rem 1.3rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.options section { display: grid; align-content: start; gap: 0.3rem; min-width: 0; }
+.options h3 { margin: 0 0 0.2rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--line); font-size: 1.05rem; font-weight: 700; font-stretch: 85%; line-height: 1.2; }
+.options .panel button { border-color: var(--edge); }
+.options .panel button:hover:enabled { border-color: var(--accent); }
+.options .panel button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.option { display: grid; grid-template-columns: 7.6rem minmax(0, 1fr); align-items: center; gap: 0.8rem; min-height: 2.75rem; }
+.option > span { color: var(--soft); line-height: 1.15; }
+.option > div > :is(button, select, input) { width: 100%; margin: 0; }
+.option input[type="range"] { display: block; height: 2rem; }
+.option .legend { gap: 0; font-size: 0.95rem; line-height: 1.3; }
+.option .check { align-items: flex-start; gap: 0.6rem; font-size: 0.95rem; line-height: 1.3; }
+.option .check input { flex: none; margin: 0.1rem 0 0; }
+.option select:disabled { opacity: 0.45; }
+.options .note { display: grid; align-content: center; height: 2.75rem; margin: 0; color: var(--soft); font-size: 0.95rem; line-height: 1.25; }
+.options .export { grid-column: 1 / -1; }
+.formats { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-top: 0.3rem; }
+.formats button { min-width: 6rem; }
+.formats .check { margin-inline: 0.2rem; }
 .segments { display: flex; }
-.segments button { border-radius: 0; margin-left: -1px; }
+.segments button { flex: 1 1 auto; min-width: 0; padding-inline: 0.5rem; white-space: nowrap; border-radius: 0; margin-left: -1px; }
 .segments button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
 .segments button:last-child { border-radius: 0 4px 4px 0; }
-.sound label { display: grid; grid-template-columns: 4.5rem minmax(0, 13rem); justify-self: stretch; }
-.sound input[type="range"] { width: 100%; margin: 0; height: 2rem; }
 dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .analysis h3 { margin: 0 0 0.3rem; font-size: 1.05rem; }
 .analysis summary { width: fit-content; padding: 0.2rem 0; color: var(--accent); cursor: pointer; }
@@ -609,7 +622,6 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .wants span, .wants small { color: var(--soft); }
 .wants small { grid-column: 2 / -1; font-size: 0.95rem; line-height: 1.35; }
 
-.doubts { font-weight: 650; }
 .legend { display: grid; gap: 0.2rem; margin: 0; }
 .legend b { font-weight: 650; }
 .sheet {
@@ -643,7 +655,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   background: var(--soft); color: var(--paper); font-size: 0.62em; font-weight: 800; font-stretch: 100%; line-height: 1;
 }
 .sign.clash { background: var(--clash); color: var(--on-clash); }
-:is(.legend, .doubts, .doubt, small) .sign { margin: 0 0.15em 0 0; vertical-align: 0; font-size: 0.85em; }
+:is(.legend, .option, .doubt, small) .sign { margin: 0 0.15em 0 0; vertical-align: 0; font-size: 0.85em; }
 /* Under the name, how to play it. It stays gray until its bar comes, so the eye goes to the one to play now. */
 :is(.shows-piano, .shows-guitar) .bar { height: calc(3.5rem + var(--drawn)); }
 :is(.shows-piano, .shows-guitar) .bar .chord { top: 0.35rem; }
@@ -705,25 +717,21 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .stage button, .home button, .home select, .shelf input, dialog input, .stage select { min-height: 2.75rem; }
   .undo, .appearance .opener, .more .opener { min-width: 2.75rem; justify-content: center; }
   .or { display: none; }
-  .transport > input, .sound input[type="range"] { height: 2.75rem; }
+  .transport > input, .option input[type="range"] { height: 2.75rem; }
   .stage .check, .proposal button { min-height: 2.75rem; }
 }
 /* So that the repeated section fits in the line of the player. */
-@media (max-width: 1250px) {
-  .transport:has(.loop select) { column-gap: 0.5rem; }
-  .loop { gap: 0.3rem; }
-}
 @media (min-width: 1100px) {
-  .controls:has(.loop) { align-items: flex-start; } /* the bars that repeat go under the player */
-  .options .panel { left: 0; right: auto; width: 40rem; } /* its button is in the middle of the screen */
+  .controls:has(.loop) .top { flex-basis: 11rem; }
+  .transport { flex-wrap: nowrap; }
 }
 /* An upright tablet, or a small one, has no room for the player beside the chord. */
 @media (max-width: 1099px) {
-  .top, .transport { flex-basis: 100%; }
+  .top { flex-basis: 12rem; }
+  .transport { order: 1; flex-basis: 100%; }
   .top { column-gap: 0.5rem; }
   .title { flex-basis: 3rem; }
   .transport { column-gap: 0.5rem; }
-  .transport:has(.loop select) > input { flex-basis: 4rem; min-width: 4rem; }
   .stage { grid-template-columns: 14rem minmax(0, 1fr); }
   .with-video { grid-template-columns: 14rem minmax(0, 1fr) auto; }
   .chords { display: block; }
@@ -748,6 +756,10 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 }
 /* Without room for a column beside the notes, the chord goes to the other end of the line of the voice. */
 @media (max-width: 900px) {
+  .options { position: static; } /* so that the panel takes the width of the page, not what is left of its button */
+  .options .panel { top: 3rem; right: 0; column-gap: 1.6rem; padding-inline: 1.1rem; }
+  .option { grid-template-columns: 6rem minmax(0, 1fr); gap: 0.6rem; }
+  .segments button { padding-inline: 0.3rem; font-stretch: 80%; }
   .voice-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .voice-view .side { flex-direction: row; align-items: center; justify-content: space-between; padding-block: 0.4rem 0.7rem; }
   .voice-view .held { grid-template-columns: auto auto; align-items: center; gap: 1rem; margin: 0; }
@@ -798,21 +810,23 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .lyrics:has([role="alert"]) { flex-wrap: wrap; height: auto; }
   .lyrics [role="alert"] { flex-basis: 100%; }
   /* Two lines: the song above and the player below, with the options as a drawing. */
-  .top, .transport { display: contents; }
+  .top, .transport, .tools { display: contents; }
   .controls { gap: 0.3rem 0.5rem; }
   .controls::before { content: ""; order: 1; flex-basis: 100%; }
   .title { flex-basis: 3rem; }
   .transport > * { order: 2; }
-  .transport > .key { order: 3; }
+  .tools > .key { order: 3; }
   .options { order: 4; }
-  .transport > .hide { order: 5; margin-left: -0.3rem; }
+  .tools > .hide { order: 5; margin-left: -0.3rem; }
   .transport > .loop { order: 6; }
   .status.saved { display: none; }
   .options .opener { padding-inline: 0.6rem; }
   .options .opener > :not(.sliders), .whole-time { display: none; }
   .opener .sliders { display: block; }
   .line { --beside: 2.6rem; } /* the wave too */
-  .stage .options .panel { grid-template-columns: minmax(0, 1fr); left: 0; right: 0; width: auto; max-width: none; max-height: calc(100dvh - 7.5rem); }
+  .stage .options .panel { grid-template-columns: minmax(0, 1fr); padding-inline: 1rem; top: auto; left: 0; right: 0; width: auto; max-width: none; max-height: calc(100dvh - 7.5rem); }
+  .option { grid-template-columns: 5rem minmax(0, 1fr); }
+  .segments button { padding-inline: 0.2rem; }
   .stage .menu { position: static; }
   .stage .panel { right: 0; }
   .stage, .with-video { grid-template-columns: 8.5rem minmax(0, 1fr); }

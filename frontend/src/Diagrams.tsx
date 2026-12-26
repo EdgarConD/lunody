@@ -19,8 +19,8 @@ export function savedInstrument(): Instrument {
   }
 }
 
-export const InstrumentChoice = ({ instrument, onChange }: { instrument: Instrument; onChange: (instrument: Instrument) => void }) => (
-  <Segments label="Diagrama del acorde" options={CHOICES} value={instrument} onChange={onChange} />
+export const InstrumentChoice = ({ instrument, disabled, onChange }: { instrument: Instrument; disabled?: boolean; onChange: (instrument: Instrument) => void }) => (
+  <Segments label="Diagrama del acorde" options={CHOICES} value={instrument} disabled={disabled} onChange={onChange} />
 );
 
 interface Props { instrument: "piano" | "guitar"; current: Chord | undefined; next: Chord | undefined; keys: KeyChange[] }

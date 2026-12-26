@@ -6,21 +6,26 @@ export type Look = keyof typeof LOOKS;
 export const BARS = { name: "Nombre", piano: "Piano", guitar: "Guitarra" };
 export type Bars = keyof typeof BARS;
 /** Where the sheet has the lyrics, and how large the voice has them. */
-export const PLACES = { bars: "En los compases", above: "Arriba" };
+export const PLACES = { bars: "En compases", above: "Arriba" };
 export type Place = keyof typeof PLACES;
-export const LYRIC_SIZES = { small: "Normal", large: "Grande", huge: "Muy grande" };
+export const LYRIC_SIZES = { small: "Normal", large: "Grande", huge: "Enorme" };
 export type LyricSize = keyof typeof LYRIC_SIZES;
 
-interface Props<T extends string> { label: string; options: Record<T, string>; value: T; onChange: (value: T) => void }
+interface Props<T extends string> { label: string; options: Record<T, string>; value: T; disabled?: boolean; onChange: (value: T) => void }
 
 /** A few options side by side, one of them chosen. */
-export function Segments<T extends string>({ label, options, value, onChange }: Props<T>) {
+export function Segments<T extends string>({ label, options, value, disabled, onChange }: Props<T>) {
   return (
     <div className="segments" role="group" aria-label={label}>
-      {(Object.entries(options) as [T, string][]).map(([one, name]) => <button key={one} aria-pressed={one === value} onClick={() => onChange(one)}>{name}</button>)}
+      {(Object.entries(options) as [T, string][]).map(([one, name]) => <button key={one} aria-pressed={one === value} disabled={disabled} onClick={() => onChange(one)}>{name}</button>)}
     </div>
   );
 }
+
+/** A line of the options: what it is and, beside it, how to change it. What cannot be changed now stays in its place, turned off, so that nothing moves. */
+export const Option = ({ name, children }: { name: string; children: ReactNode }) => (
+  <div className="option"><span>{name}</span><div>{children}</div></div>
+);
 
 /** What a view shows in place of something the song does not have yet. */
 export const Missing = ({ title, children }: { title: string; children: ReactNode }) => (

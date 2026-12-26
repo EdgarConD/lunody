@@ -13,17 +13,14 @@ interface Props {
 export function ExportChoice({ sung, withLyrics, onLyrics, onSave }: Props) {
   const carried = withLyrics && sung !== false;
   return (
-    <>
-      <div className="line-of">
-        {FORMATS.map(([format, name, use]) => (
-          <button key={format} title={use} onClick={() => onSave(format, format === "pdf" && carried)}>{name}</button>
-        ))}
-      </div>
-      <label className="check">
+    <div className="formats">
+      {FORMATS.map(([format, name, use]) => (
+        <button key={format} title={use} onClick={() => onSave(format, format === "pdf" && carried)}>{name}</button>
+      ))}
+      <label className="check" title={sung === false ? "Esta canción todavía no tiene letra" : undefined}>
         <input type="checkbox" checked={carried} disabled={sung === false} onChange={(e) => onLyrics(e.target.checked)} />
         PDF con la letra
       </label>
-      {sung === false && <small>Esta canción todavía no tiene letra.</small>}
-    </>
+    </div>
   );
 }
