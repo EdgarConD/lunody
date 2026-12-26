@@ -1,4 +1,4 @@
-"""Song titles in many scripts: picks, for each character, a bundled font that has it.
+"""Song titles and lyrics in many scripts: picks, for each character, a bundled font that has it.
 
 Arabic, Hebrew, Thai and the scripts of India are missing: they need their letters joined, stacked
 or reordered, and drawString only sets one after another from left to right.
@@ -12,15 +12,16 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 
 FONTS = Path(__file__).parent / "fonts"
-LATIN = "DejaVuSans-Bold"  # also Cyrillic and Greek
-KOREAN, JAPANESE, TRADITIONAL, SIMPLIFIED = (f"NotoSans{name}-Bold" for name in ("KR", "JP", "TC", "SC"))
+HEAVY, LIGHT = "DejaVuSans-Bold", "DejaVuSans"  # also Cyrillic and Greek
+KOREAN, JAPANESE, TRADITIONAL, SIMPLIFIED = EAST_ASIAN = tuple(f"NotoSans{name}-Regular" for name in ("KR", "JP", "TC", "SC"))
+OUTLINE = 0.04  # of the size: the line around East Asian letters that makes them bold, instead of four more fonts
 
 Runs = list[tuple[str, str]]  # (font, text)
 
 
 @lru_cache(maxsize=None)
 def load(font: str) -> TTFont:
-    """The East Asian fonts are large, so each one is read the first time a title needs it."""
+    """The East Asian fonts are large, so each one is read the first time it is needed."""
     pdfmetrics.registerFont(TTFont(font, str(FONTS / f"{font}.ttf")))
     return pdfmetrics.getFont(font)
 
@@ -59,15 +60,23 @@ def han_font(text: str) -> str:
     return SIMPLIFIED
 
 
-def runs(text: str) -> Runs:
-    """The text cut into stretches of one font. Emoji and other signs no font has are left out."""
+def writes(text: str) -> bool:
+    """Whether the letters come out right. A rare Chinese character may still be missing."""
+    return all(unicodedata.bidirectional(c) not in ("R", "AL") and (unicodedata.category(c)[0] != "L" or is_han(c) or any(has(f, c) for f in (LIGHT, *EAST_ASIAN)))
+               for c in set(unicodedata.normalize("NFC", text)))
+
+
+def runs(text: str, bold: bool = True, whole: str | None = None) -> Runs:
+    """The text cut into stretches of one font. Emoji and other signs no font has are left out.
+    For a word of a longer text, the whole one tells if it is Chinese or Japanese."""
     text = unicodedata.normalize("NFC", text)  # file names from a Mac spell é and 한 in pieces
-    fonts = list(dict.fromkeys((LATIN, han_font(text), KOREAN, JAPANESE, TRADITIONAL, SIMPLIFIED)))
+    latin = HEAVY if bold else LIGHT
+    fonts = list(dict.fromkeys((latin, han_font(whole or text), *EAST_ASIAN)))
     found = []
     for character in text:
         font = next((f for f in fonts if has(f, character)), None)
         if font is None and unicodedata.category(character)[0] in "LN":
-            font = LATIN  # it draws an empty box, so a missing letter is noticed
+            font = latin  # it draws an empty box, so a missing letter is noticed
         after_space = not found or found[-1][1] == " "
         if font and not (character == " " and after_space):
             found.append((font, character))
@@ -81,7 +90,7 @@ def width(pieces: Runs, size: float) -> float:
 def shorten(pieces: Runs, size: float, room: float) -> Runs:
     if width(pieces, size) <= room + 0.1:
         return pieces
-    end = [(LATIN, "…")]
+    end = [(HEAVY, "…")]
     while pieces and width(pieces + end, size) > room:
         font, text = pieces[-1]
         pieces = pieces[:-1] + ([(font, text[:-1])] if len(text) > 1 else [])
@@ -90,8 +99,11 @@ def shorten(pieces: Runs, size: float, room: float) -> Runs:
     return pieces + end
 
 
-def draw(page, x: float, y: float, pieces: Runs, size: float) -> None:
+def draw(page, x: float, y: float, pieces: Runs, size: float, bold: bool = True) -> None:
+    page.saveState()
+    page.setLineWidth(size * OUTLINE)
     for font, text in pieces:
         page.setFont(font, size)
-        page.drawString(x, y, text)
+        page.drawString(x, y, text, mode=2 if bold and font in EAST_ASIAN else 0)
         x += width([(font, text)], size)
+    page.restoreState()

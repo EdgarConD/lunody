@@ -5,7 +5,7 @@ import type { Lyrics } from "./lyrics";
 const LOOK = 1000; // milliseconds between looks while the program works
 
 /** What the person wants done with lyrics, kept on each device. */
-function useSwitch(name: string, otherwise: boolean): [boolean, (on: boolean) => void] {
+export function useSwitch(name: string, otherwise: boolean): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(() => {
     try {
       return (localStorage.getItem(name) ?? (otherwise ? "on" : "off")) === "on";

@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, audio, chords, harmony, languages, lettering, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, store, text, transpose, weights, writer
+from chordmaker import analysis, audio, chords, harmony, languages, lettering, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, store, text, transpose, underlay, weights, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -182,13 +182,13 @@ def test_pdf_handles_long_titles_and_crowded_bars():
 
 
 @pytest.mark.parametrize("title, fonts", [
-    ("그 후로 오랫동안", {"NotoSansKR-Bold"}),
-    (unicodedata.normalize("NFD", "손승연 é"), {"NotoSansKR-Bold", "DejaVuSans-Bold"}),
-    ("听妈妈的话「现场」", {"NotoSansSC-Bold"}),
-    ("一千年以後 太原站現場版", {"NotoSansTC-Bold"}),
-    ("東京事変", {"NotoSansJP-Bold"}),
-    ("直 ヒカル", {"NotoSansJP-Bold"}),
-    ("朱镕基", {"NotoSansSC-Bold"}),
+    ("그 후로 오랫동안", {"NotoSansKR-Regular"}),
+    (unicodedata.normalize("NFD", "손승연 é"), {"NotoSansKR-Regular", "DejaVuSans-Bold"}),
+    ("听妈妈的话「现场」", {"NotoSansSC-Regular"}),
+    ("一千年以後 太原站現場版", {"NotoSansTC-Regular"}),
+    ("東京事変", {"NotoSansJP-Regular"}),
+    ("直 ヒカル", {"NotoSansJP-Regular"}),
+    ("朱镕基", {"NotoSansSC-Regular"}),
     ("Группа крови Ελλάδα Diễm Xưa", {"DejaVuSans-Bold"}),
 ])
 def test_titles_find_a_font_with_their_letters(title, fonts):
@@ -196,6 +196,69 @@ def test_titles_find_a_font_with_their_letters(title, fonts):
     assert "".join(text for _, text in runs) == unicodedata.normalize("NFC", title)
     assert {font for font, text in runs if text.strip()} == fonts
     assert all(lettering.has(font, c) for font, text in runs for c in text)
+
+
+@pytest.mark.parametrize("text, right", [("Hasta que me olvides", True), ("널 잊지 못해", True), ("后来 𠮷", True), ("Кино 7", True),
+                                         ("انت عمري", False), ("תודה", False), ("รักแท้", False), ("तुम ही हो", False)])
+def test_scripts_that_would_come_out_wrong_are_known(text, right):
+    assert lettering.writes(text) is right
+
+
+def lead_sheet(bars, chord_every=4):
+    beats = bars * 4
+    return {"title": "T", "keys": [{"beat": 0, "tonic": 0, "mode": "major"}], "tempo": 60, "beatsPerBar": 4, "beats": [1.0 + b for b in range(beats)],
+            "bars": list(range(0, beats, 4)), "chords": [{"beat": b, "root": 0, "quality": "maj", "bass": None} for b in range(0, beats, chord_every)]}
+
+
+def test_words_go_under_the_beat_where_they_are_sung():
+    song = lead_sheet(8)
+    # Before the first beat, a little before the second one, halfway through the third, and after the last.
+    words = underlay.words([[[0.2, 0.9, "Oh "], [1.9, 2.4, "sí"]], [[3.5, 4, "ven"]], [[90, 91, "ya"]]], song["beats"])
+    assert [word.beat for word in words] == [0, 1, 2.5, 31.99]
+    assert [word.first for word in words] == [True, False, True, True]
+    first, last = pdf.rows_of(harmony.numbered_bars(song), words, {}, 4)
+    step = first.bars[0].left[1]
+    assert first.spots == pytest.approx([first.bars[0].x + 6 + step * at for at in (0, 1, 2.5)])
+    assert last.spots[0] + lettering.width(last.words[0].pieces, last.size) <= pdf.WIDTH - pdf.MARGIN + 0.1
+
+
+@pytest.mark.parametrize("sung, columns", [("sol ", 4), ("voces ", 2), ("larguísimamente ", 1)])
+def test_bars_get_wider_where_the_words_do_not_fit(sung, columns):
+    song = lead_sheet(8)
+    lines = [[[1 + i / 2, 1.5 + i / 2, sung] for i in range(32)]]  # two words in each beat of the first four bars
+    rows = pdf.rows_of(harmony.numbered_bars(song), underlay.words(lines, song["beats"]), {}, 4)
+    assert [len(row.bars) for row in rows] == [columns] * (4 // columns) + [4]
+    assert [bar.number for row in rows for bar in row.bars] == list(range(1, 9))
+    assert sum(len(row.words) for row in rows) == 32
+    for row in rows:
+        ends = [x + lettering.width(word.pieces, row.size) for x, word in zip(row.spots, row.words)]
+        assert all(end <= x + 0.1 for end, x in zip(ends, row.spots[1:]))
+        assert not row.words or row.spots[0] >= pdf.MARGIN - 0.1 and ends[-1] <= pdf.WIDTH - pdf.MARGIN + 0.1
+
+
+def test_a_bar_with_far_too_many_words_still_keeps_them_all():
+    song = lead_sheet(1)
+    words = underlay.words([[[1 + i / 50, 1 + i / 50, "palabra "] for i in range(60)]], song["beats"])
+    (row,) = pdf.rows_of(harmony.numbered_bars(song), words, {}, 4)
+    assert len(row.spots) == 60 and row.size < underlay.SIZE
+    assert pdf.render(song, [[[1, 2, "palabra "]] * 60]).startswith(b"%PDF")
+
+
+def test_the_pdf_carries_the_lyrics_if_asked(client, song):
+    url, kept = f"/api/songs/{song['id']}", client.app.state.store.folder(song["id"]) / lyrics.LYRICS
+    before = kept.read_text("utf-8") if kept.is_file() else None
+    try:
+        kept.unlink(missing_ok=True)
+        assert "no tiene letra" in client.get(url + "/pdf?lyrics=true").json()["detail"]
+        kept.write_text(json.dumps({"lines": [[[1, 2, "널 "], [2, 3, "잊지"]]]}), "utf-8")
+        for version in ("original", "jazz"):
+            plain, sung = (client.get(f"{url}/pdf?version={version}{more}").content for more in ("", "&lyrics=true"))
+            assert b"NotoSansKR" in sung and b"NotoSansKR" not in plain
+        kept.write_text(json.dumps({"lines": [[[1, 2, "عمري"]]]}), "utf-8")
+        assert "alfabeto" in client.get(url + "/pdf?lyrics=true").json()["detail"]
+        assert client.get(url + "/pdf").status_code == 200
+    finally:
+        kept.unlink(missing_ok=True) if before is None else kept.write_text(before, "utf-8")
 
 
 def test_titles_leave_out_emoji_and_fit_the_page():

@@ -1,10 +1,10 @@
-"""Rebuild the fonts the PDF uses for titles in Chinese, Japanese and Korean.
+"""Rebuild the fonts the PDF uses for titles and lyrics in Chinese, Japanese and Korean.
 
     pip install fonttools
     python tools/export_fonts.py
 
-Downloads Noto Sans from the Google Fonts repository, keeps the bold weight and only the characters
-each font is there for, and writes chordmaker/fonts/NotoSans*-Bold.ttf.
+Downloads Noto Sans from the Google Fonts repository, keeps the regular weight and only the characters
+each font is there for, and writes chordmaker/fonts/NotoSans*-Regular.ttf.
 """
 import io
 import urllib.request
@@ -51,8 +51,8 @@ def export(name: str, url: str, wanted) -> None:
     cut = subset.Subsetter(options)
     cut.populate(unicodes=[code for code in font.getBestCmap() if wanted(code)])
     cut.subset(font)
-    font = instancer.instantiateVariableFont(font, {"wght": 700}, updateFontNames=True)
-    path = OUT / f"{name}-Bold.ttf"
+    font = instancer.instantiateVariableFont(font, {"wght": 400}, updateFontNames=True)
+    path = OUT / f"{name}-Regular.ttf"
     font.save(path)
     print(f"{path.name}: {len(font.getBestCmap())} characters, {path.stat().st_size / 1e6:.1f} MB")
 

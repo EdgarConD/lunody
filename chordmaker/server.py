@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import __version__, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose
+from . import __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose
 from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -257,13 +257,18 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         return Response(recordings.part(store.folder(song_id) / song["media"], rate, start, frames, semitones), media_type="application/octet-stream")
 
     @app.get("/api/songs/{song_id}/pdf")
-    def chart(song_id: str, version: Literal["original", "jazz"] = "original"):
+    def chart(song_id: str, version: Literal["original", "jazz"] = "original", with_lyrics: Annotated[bool, Query(alias="lyrics")] = False):
+        lines = lyrics.kept(store.folder(song_id)).get("lines", []) if with_lyrics else []
+        if with_lyrics and not lines:
+            raise HTTPException(422, "Esta canción todavía no tiene letra. Escríbela o pégala, o exporta el PDF sin ella.")
+        if not lettering.writes("".join(text for line in lines for *_, text in line)):
+            raise HTTPException(422, "El PDF todavía no puede escribir la letra en este alfabeto. Expórtalo sin ella.")
         if version == "original":
             song = transpose.moved(store.load(song_id))
         else:
             song, notes = in_new_key(song_id)
             song = reharmony.jazz_song(song, reharmony.reharmonise(song, notes))
-        return Response(pdf.render(song), media_type="application/pdf")
+        return Response(pdf.render(song, lines), media_type="application/pdf")
 
     @app.get("/api/songs/{song_id}/text")
     def plain(song_id: str, version: Literal["original", "jazz"] = "original"):

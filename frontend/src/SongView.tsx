@@ -6,6 +6,7 @@ import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
 import { LyricsOptions, LyricsRow } from "./LyricsRow";
+import { ExportChoice, type Format } from "./ExportChoice";
 import { KeyMenu } from "./KeyMenu";
 import { Analysis, Legend, LevelChoice, Proposal } from "./Jazz";
 import { Menu } from "./Menu";
@@ -15,7 +16,7 @@ import { Player } from "./player";
 import { follow, playChord, setChordLevel, setRecordingLevel, setSound, wake } from "./sound";
 import { SOUNDS, type Sound } from "./sounds";
 import { useChart } from "./useChart";
-import { useLyrics } from "./useLyrics";
+import { useLyrics, useSwitch } from "./useLyrics";
 import { Voice } from "./Voice";
 
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
@@ -88,6 +89,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [unheard, setUnheard] = useState(false);
   const [showVoice, setShowVoice] = useState(savedVoice);
   const lyrics = useLyrics(song.id);
+  const [printLyrics, setPrintLyrics] = useSwitch("printLyrics", false);
   const [instrument, setInstrument] = useState(savedInstrument);
   const [levels, setLevels] = useState(savedLevels);
   const withChords = levels.chords > 0;
@@ -296,13 +298,13 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     return () => window.removeEventListener("keydown", press);
   }, [undo, toggle, select, selected, beat, beats.length, halves]);
 
-  async function save(format: "pdf" | "text" | "midi") {
+  async function save(format: Format, withLyrics: boolean) {
     setError("");
     try {
       await flush();
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(await (format === "midi" ? getMidi(song.id) : getExport(song.id, format, jazz ? "jazz" : "original")));
-      const name = `${format === "midi" ? "voz" : `acordes${jazz ? " jazz" : ""}`}${transpose ? ` en ${keyName(chart.keys[0])}` : ""}`;
+      link.href = URL.createObjectURL(await (format === "midi" ? getMidi(song.id) : getExport(song.id, format, jazz ? "jazz" : "original", withLyrics)));
+      const name = `${format === "midi" ? "voz" : `acordes${jazz ? " jazz" : ""}${withLyrics ? " y letra" : ""}`}${transpose ? ` en ${keyName(chart.keys[0])}` : ""}`;
       const contents = `${name}.${{ pdf: "pdf", text: "txt", midi: "mid" }[format]}`;
       link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - ${contents}`;
       link.click();
@@ -410,11 +412,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                 </section>
                 <section className="export">
                   <h3>Exportar</h3>
-                  <div className="line-of">
-                    {([["pdf", "PDF", "Para leer o imprimir"], ["text", "Texto", "Para editar en el Bloc de notas"], ["midi", "MIDI", "La melodía de la voz"]] as const).map(([format, name, use]) => (
-                      <button key={format} title={use} onClick={() => { close(); void save(format); }}>{name}</button>
-                    ))}
-                  </div>
+                  <ExportChoice sung={lyrics.lyrics && lyrics.lyrics.lines.length > 0} withLyrics={printLyrics} onLyrics={setPrintLyrics}
+                    onSave={(format, withLyrics) => { close(); void save(format, withLyrics); }} />
                 </section>
               </>
             )}

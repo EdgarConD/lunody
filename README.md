@@ -41,7 +41,8 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Exportar MIDI:** guarda la melodía de la voz en un `.mid`. Las notas conservan su duración y su momento en la grabación, y las barras de compás son las de la hoja, así que se puede abrir en un editor de partituras o junto al audio en un programa de grabación.
 - **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones. "Quizá" ofrece los acordes más probables según lo que se oye en ese tramo, y "O bien", otros nombres para las mismas notas, como `Gb/Ab` en lugar de `Absus4`.
 - **Dos acordes en un pulso:** escribe los dos juntos, `Bb/D Eb`, o pulsa "Partir el pulso en dos" y añade el segundo. En el texto exportado van entre corchetes, `[Bb/D Eb]`.
-- **Exportar:** elige PDF o texto; sale la versión que estás viendo, la original o la jazz. El texto guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app. En el PDF, el título puede estar en chino, japonés, coreano, cirílico o griego; en árabe, hebreo, tailandés o hindi todavía no sale bien, y los emojis se omiten.
+- **Exportar:** elige PDF o texto; sale la versión que estás viendo, la original o la jazz. El texto guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app. En el PDF, el título y la letra pueden estar en chino, japonés, coreano, cirílico o griego. En árabe, hebreo, tailandés o hindi el título todavía no sale bien y la letra no se puede incluir. Los emojis se omiten.
+- **PDF con la letra:** marca "PDF con la letra" en "Opciones", junto a "Exportar", si la canción ya tiene letra. Cada palabra va debajo del pulso en que se canta. Donde no caben en cuatro compases por línea, esa parte se escribe en dos líneas o más.
 - **Acordes dudosos:** los que el modelo no tiene claros llevan un `?`, como en el texto exportado. Se revisan uno por uno en Original, con "Revisar dudosos" en "Opciones".
 - **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Si se equivocó, toca el primer pulso y corrígela en "Tonalidad desde aquí"; eso cambia los nombres de las notas, no la música. Para mover o quitar un cambio, usa lo mismo en el pulso donde cambia.
 - **Versión jazz:** se cambia arriba, entre "Original" y "Jazz", también mientras suena y sin perder el punto. Propone una rearmonización a partir de los acordes de la canción; lo que encontró en ellos está en "Análisis". Con los volúmenes de "Música" y "Acordes", en "Sonido", los oyes juntos o por separado; si en tu equipo los acordes entran tarde o pronto, corrígelo en "Entran".
@@ -110,7 +111,7 @@ La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
 `tools/export_sounds.py` vuelve a preparar los sonidos de los acordes.
-`tools/export_fonts.py` vuelve a recortar las tipografías de los títulos en chino, japonés y coreano.
+`tools/export_fonts.py` vuelve a recortar las tipografías de los títulos y las letras en chino, japonés y coreano.
 `tools/practice_songs.py` y `tools/train_refiner.py` vuelven a entrenar la red que afina el tipo de acorde.
 
 ## Créditos
@@ -122,6 +123,6 @@ La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py
 - Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
 - Letra: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), convertido por [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Momento de cada palabra: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), convertido por [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). Se descargan aparte.
 - Sonidos de los acordes: el piano de cola es [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), de Alexander Holm (CC BY 3.0); los demás salen del banco FluidR3, de Frank Wen (MIT).
-- Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada a la negrita y a los caracteres necesarios.
+- Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada al peso normal y a los caracteres necesarios.
 
 El código de Chord Maker tiene licencia MIT. Las licencias de lo demás están en `licenses/`.

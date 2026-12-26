@@ -55,8 +55,8 @@ export const mediaUrl = (id: string) => `/api/songs/${id}/media`;
 /** Samples of the recording: stereo, 16 bits, from one frame on, moved some semitones. */
 export const soundUrl = (id: string, rate: number, start: number, frames: number, semitones: number) =>
   `/api/songs/${id}/sound?rate=${rate}&start=${start}&frames=${frames}&semitones=${semitones}`;
-export const getExport = (id: string, format: "pdf" | "text", version: "original" | "jazz"): Promise<Blob> =>
-  call(`/${id}/${format}?version=${version}`).then((r) => r.blob());
+export const getExport = (id: string, format: "pdf" | "text", version: "original" | "jazz", lyrics = false): Promise<Blob> =>
+  call(`/${id}/${format}?version=${version}${lyrics ? "&lyrics=true" : ""}`).then((r) => r.blob());
 
 export function addSong(file: File): Promise<Song> {
   const body = new FormData();

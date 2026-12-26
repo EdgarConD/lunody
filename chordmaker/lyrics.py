@@ -170,6 +170,12 @@ def tidy(line: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]
     return [*line[:-1], (last[0], last[1], text)]
 
 
+def kept(folder: Path) -> dict:
+    """The lyrics of the song in that folder, or nothing if nobody asked for them yet."""
+    path = folder / LYRICS
+    return json.loads(path.read_text("utf-8")) if path.is_file() else {}
+
+
 class Stopped(Exception):
     """The person does not want it any more."""
 
@@ -282,8 +288,7 @@ class Desk:
         return {"source": "written", "language": self.saved(song_id).get("language"), "lines": lit(out)}
 
     def saved(self, song_id: str) -> dict:
-        path = self.store.folder(song_id) / LYRICS
-        return json.loads(path.read_text("utf-8")) if path.is_file() else {}
+        return kept(self.store.folder(song_id))
 
     def state(self, song_id: str) -> dict:
         self.store.load(song_id)
