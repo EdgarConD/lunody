@@ -7,6 +7,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
+from . import lettering
 from .harmony import chord_name, key_name, key_at, numbered_bars
 
 FONTS = Path(__file__).parent / "fonts"
@@ -21,16 +22,9 @@ LINE = 50
 STAFF = 30
 
 
-def fit(text: str, font: str, size: float, room: float, smallest: float = 5) -> float:
-    return max(smallest, min(size, size * room / max(1, pdfmetrics.stringWidth(text, font, size))))
-
-
-def shorten(text: str, font: str, size: float, room: float) -> str:
-    if pdfmetrics.stringWidth(text, font, size) <= room + 0.1:
-        return text
-    while text and pdfmetrics.stringWidth(text + "…", font, size) > room:
-        text = text[:-1]
-    return text.rstrip() + "…"
+def fit(width: float, size: float, room: float, smallest: float = 5) -> float:
+    """The size for a text that is this wide at the given one."""
+    return max(smallest, min(size, size * room / max(1, width)))
 
 
 def render(song: dict) -> bytes:
@@ -41,9 +35,9 @@ def render(song: dict) -> bytes:
     at = {c["beat"]: chord_name(c, key_at(keys, c["beat"])) for c in song["chords"]}
     room = WIDTH - 2 * MARGIN
 
-    size = fit(song["title"], "Bold", 20, room, smallest=12)
-    page.setFont("Bold", size)
-    page.drawString(MARGIN, HEIGHT - 62, shorten(song["title"], "Bold", size, room))
+    title = lettering.runs(song["title"])
+    size = fit(lettering.width(title, 20), 20, room, smallest=9)
+    lettering.draw(page, MARGIN, HEIGHT - 62, lettering.shorten(title, size, room), size)
     page.setFont("Text", 10)
     page.drawString(MARGIN, HEIGHT - 82, f"Tonalidad: {key_name(keys[0])}     "
                                          f"Tempo: {song['tempo']}     Compás: {song['beatsPerBar']}/4")
@@ -81,7 +75,7 @@ def render(song: dict) -> bytes:
         left = {part: i * step for i, part in enumerate(parts)}
         found = [p for p in parts if p < last and p in at]
         for here, end in zip(found, [left[p] for p in found[1:]] + [width - 10]):
-            size = fit(at[here], "Chord", 17, end - left[here] - 3)
+            size = fit(pdfmetrics.stringWidth(at[here], "Chord", 17), 17, end - left[here] - 3)
             page.setFont("Chord", size)
             page.drawString(x + 6 + left[here], y + 12, at[here])
         if not found:  # the previous chord carries on

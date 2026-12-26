@@ -25,7 +25,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Notas de la voz:** mientras suena la canción ves la nota que canta la voz, con su octava (`A4` es el la de 440 Hz), y las que vienen después. La primera vez que abres una canción tarda unos segundos en escucharlas, también en las que ya tenías guardadas. Se escriben según la tonalidad y los acordes, así que cambian si los corriges. Se ocultan en "Sonido".
 - **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones. "Quizá" ofrece los acordes más probables según lo que se oye en ese tramo, y "O bien", otros nombres para las mismas notas, como `Gb/Ab` en lugar de `Absus4`.
 - **Dos acordes en un pulso:** escribe los dos juntos, `Bb/D Eb`, o pulsa "Partir el pulso en dos" y añade el segundo. En el texto exportado van entre corchetes, `[Bb/D Eb]`.
-- **Exportar:** elige PDF o texto; sale la versión que estás viendo, la original o la jazz. El texto guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app.
+- **Exportar:** elige PDF o texto; sale la versión que estás viendo, la original o la jazz. El texto guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app. En el PDF, el título puede estar en chino, japonés, coreano, cirílico o griego; en árabe, hebreo, tailandés o hindi todavía no sale bien, y los emojis se omiten.
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
 - **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Para moverlos o quitarlos, usa "Tonalidad desde aquí" en el pulso donde cambia.
 - **Versión jazz:** se cambia arriba, entre "Original" y "Jazz", también mientras suena y sin perder el punto. Propone una rearmonización a partir de los acordes de la canción; lo que encontró en ellos está en "Análisis". Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. Con los volúmenes de "Música" y "Acordes", en "Sonido", los oyes juntos o por separado; si en tu equipo los acordes entran tarde o pronto, corrígelo en "Entran". Compara cada propuesta con lo que canta la voz: si la voz sostiene la raíz, propone la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`), y los demás acordes que pueden chocar salen sobre fondo rojo.
@@ -70,6 +70,7 @@ Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScrip
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
+`tools/export_fonts.py` vuelve a recortar las tipografías de los títulos en chino, japonés y coreano.
 `tools/practice_songs.py` y `tools/train_refiner.py` vuelven a entrenar la red que afina el tipo de acorde.
 
 ## Créditos
@@ -79,6 +80,6 @@ La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py
 - Pulso y compases: [Beat This!](https://github.com/CPJKU/beat_this), Foscarin et al., ISMIR 2024, convertido por [beat-this-rs](https://github.com/danigb/beat-this-rs) (MIT).
 - Voz separada de la música: [Spleeter](https://github.com/deezer/spleeter), Hennequin et al., [JOSS 2020](https://doi.org/10.21105/joss.02154) (MIT), convertido por [sherpa-onnx](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems).
 - Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
-- Tipografías: Archivo (OFL) y DejaVu.
+- Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada a la negrita y a los caracteres necesarios.
 
 El código de Chord Maker tiene licencia MIT. Las licencias de lo demás están en `licenses/`.

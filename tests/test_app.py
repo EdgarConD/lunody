@@ -1,13 +1,14 @@
 import io
 import json
 import subprocess
+import unicodedata
 
 import imageio_ffmpeg
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, chords, harmony, melody, notes, pdf, refine, reharmony, store, text
+from chordmaker import analysis, chords, harmony, lettering, melody, notes, pdf, refine, reharmony, store, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -160,6 +161,31 @@ def test_pdf_handles_long_titles_and_crowded_bars():
             "beats": list(range(400)), "bars": list(range(2, 400, 4)),
             "chords": [{"beat": b, "root": b % 12, "quality": "hdim7", "bass": (b + 3) % 12} for b in range(400)]}
     assert pdf.render(song).count(b"/Type /Page\n") == 2
+
+
+@pytest.mark.parametrize("title, fonts", [
+    ("그 후로 오랫동안", {"NotoSansKR-Bold"}),
+    (unicodedata.normalize("NFD", "손승연 é"), {"NotoSansKR-Bold", "DejaVuSans-Bold"}),
+    ("听妈妈的话「现场」", {"NotoSansSC-Bold"}),
+    ("一千年以後 太原站現場版", {"NotoSansTC-Bold"}),
+    ("東京事変", {"NotoSansJP-Bold"}),
+    ("直 ヒカル", {"NotoSansJP-Bold"}),
+    ("朱镕基", {"NotoSansSC-Bold"}),
+    ("Группа крови Ελλάδα Diễm Xưa", {"DejaVuSans-Bold"}),
+])
+def test_titles_find_a_font_with_their_letters(title, fonts):
+    runs = lettering.runs(title)
+    assert "".join(text for _, text in runs) == unicodedata.normalize("NFC", title)
+    assert {font for font, text in runs if text.strip()} == fonts
+    assert all(lettering.has(font, c) for font, text in runs for c in text)
+
+
+def test_titles_leave_out_emoji_and_fit_the_page():
+    assert lettering.runs("🎵 Imagine 🎵 Live") == [("DejaVuSans-Bold", "Imagine Live")]
+    long = lettering.runs("그 후로 JJ Lin 오랫동안 " * 20)
+    short = lettering.shorten(long, 12, 400)
+    assert short[-1][1].endswith("…") and 370 < lettering.width(short, 12) <= 400
+    assert lettering.shorten(short, 12, 400.1) == short
 
 
 def test_text_has_one_slot_per_beat():
