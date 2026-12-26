@@ -21,46 +21,35 @@ const inSight = (elements: Iterable<HTMLElement>) => [...elements].filter((one) 
   return bottom > 0 && top < innerHeight;
 });
 
-/** The cover of a song in the library, if it can be seen. */
-const coverOf = (id: string): HTMLElement | undefined => inSight(document.querySelectorAll<HTMLElement>(`[data-song="${CSS.escape(id)}"] .frame`))[0];
+const pageNow = () => document.querySelector<HTMLElement>("#root > *");
 
-/** A copy of a cover goes over the page from one place to another, on a block with the color of the header. The picture keeps its shape at the left while the block gets wider or narrower. Into a song it fades there, and out of it the picture comes up. */
-function fly(picture: Node, from: DOMRect, to: DOMRect, opens: boolean) {
-  document.querySelector(".flight")?.remove();
-  const block = document.createElement("div");
-  block.className = "flight";
-  block.append(picture);
-  document.body.append(block);
-  const at = ({ left, top, width, height }: DOMRect, radius: number): Keyframe => ({ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, borderRadius: `${radius}px` });
-  const [small, large] = [6, 0];
-  const move = block.animate([at(from, opens ? small : large), at(to, opens ? large : small)], { duration: 360, easing: "cubic-bezier(0.3, 0.8, 0.2, 1)", fill: "forwards" });
-  if (opens) block.animate([{ opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 360, fill: "forwards" });
-  else (picture as Element).firstElementChild?.animate([{ opacity: 0 }, { opacity: 1, offset: 0.7 }, {}], { duration: 360 });
-  move.finished.then(() => block.remove(), () => undefined);
+/** A copy of a page to look at. A copy forgets what was chosen in each list, and would ask for its video again. */
+function stillOf(page: HTMLElement) {
+  const still = page.cloneNode(true) as HTMLElement;
+  const lists = page.querySelectorAll("select");
+  still.querySelectorAll("select").forEach((one, i) => { one.selectedIndex = lists[i].selectedIndex; });
+  still.querySelectorAll("video").forEach((one) => { one.removeAttribute("src"); one.load(); });
+  return still;
 }
 
-/** From the library to a song, or back: the cover becomes the header of the song. `top` is how far down the new page starts. */
-export function travel(id: string, opens: boolean, update: () => void, top: number) {
-  const still = calm() || document.hidden;
-  const header = () => document.querySelector(".stage");
-  const old = still ? undefined : opens ? coverOf(id) : header();
-  const from = old?.getBoundingClientRect();
-  const picture = opens && old?.cloneNode(true);
+/** From the library to a song, or back: one page fades into the other and nothing moves. A still copy of the page that goes is over the one that comes, which can be used at once. `top` is how far down the new page starts. */
+export function travel(update: () => void, top: number) {
+  document.querySelector(".gone")?.remove();
+  const old = calm() || document.hidden ? null : pageNow();
+  const gone = document.createElement("div");
+  const down = scrollY;
+  if (old) gone.append(stillOf(old));
   travelling = true;
   try { flushSync(update); } finally { travelling = false; }
   scrollTo(0, top);
-  if (still) return;
-  if (opens) {
-    const stage = header();
-    if (stage && from && picture) fly(picture, from, stage.getBoundingClientRect(), true);
-    else play(stage, { transform: "translateY(-100%)" });
-    return;
-  }
-  play(document.querySelector(".library"), { opacity: 0 }, 0, 260);
-  const cover = coverOf(id);
-  if (!from || !cover) return;
-  fly(cover.cloneNode(true), from, cover.getBoundingClientRect(), false);
-  cover.animate([{ visibility: "hidden" }, { visibility: "hidden" }], 360); // it is in the air
+  if (!old) return;
+  // What each part does on its own when it appears would be too much here.
+  for (const one of pageNow()?.getAnimations({ subtree: true }) ?? []) if (one.effect?.getComputedTiming().iterations !== Infinity) one.finish();
+  gone.className = "gone";
+  gone.inert = true;
+  document.body.append(gone);
+  gone.scrollTop = down;
+  gone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease-in-out", fill: "forwards" }).finished.then(() => gone.remove(), () => undefined);
 }
 
 interface Spot { left: number; top: number; width: number }
@@ -156,7 +145,7 @@ export function useTurns(sheet: RefObject<HTMLElement | null>, names: Map<number
     if (calm()) return;
     const all = [...sheet.current!.children] as HTMLElement[];
     const seen = inSight(all);
-    if (!before) return seen.forEach((bar, i) => play(bar, { opacity: 0, transform: "translateY(0.9rem)" }, turnAt(i, 0)));
+    if (!before) return travelling ? undefined : seen.forEach((bar, i) => play(bar, { opacity: 0, transform: "translateY(0.9rem)" }, turnAt(i, 0)));
     const changed = rewritten(before, names);
     if (!changed.size) return;
     const start = all.indexOf(seen.includes(all[here]) ? all[here] : seen[0]);

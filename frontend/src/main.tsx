@@ -23,7 +23,7 @@ function App() {
     shown.current = next;
     if (before?.id === next?.id) return setSong(next);
     if (!before) place.current = scrollY;
-    travel((next ?? before)!.id, next !== null, () => setSong(next), next ? 0 : place.current);
+    travel(() => setSong(next), next ? 0 : place.current);
   }, []);
 
   const latest = useRef(0);

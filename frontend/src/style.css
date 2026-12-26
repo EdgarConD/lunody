@@ -719,11 +719,9 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .row button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 /* What moves, besides what motion.ts measures. Nothing here changes where things are, or when they can be used. */
-/* The cover of a song on its way to the header, or back. */
-.flight { position: fixed; z-index: 6; overflow: hidden; background: var(--petrol); pointer-events: none; }
-.flight .frame { height: 100%; margin: 0; border-radius: 0; }
-.flight .cover { width: auto; height: 100%; border-radius: 0; } /* square all the way: only the color behind it gets as wide as the header */
-.flight .staff { display: none; }
+/* The page that goes, still, while the other one comes. */
+.gone { position: fixed; inset: 0; z-index: 10; overflow: hidden; background: var(--mist); pointer-events: none; }
+.gone * { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: no-preference) {
   button, .title { transition: background-color 0.15s, border-color 0.15s, color 0.15s, scale 0.15s; }
   button:active:enabled { scale: 0.95; }
