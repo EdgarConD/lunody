@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { AddLinks, Added } from "./AddLinks";
 import { choose, dropped, fromFile, fromLink, queue, savedWants, saveWants, type Wants } from "./adding";
 import { dropTask, getAddresses, listSongs, lookForCovers, redetect, stopLyrics, type SongSummary } from "./api";
@@ -6,6 +6,7 @@ import { Appearance } from "./Appearance";
 import { Brand } from "./Brand";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { Models } from "./Models";
+import { calm, GREETING, useShelf } from "./motion";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
 import { useWork } from "./useWork";
@@ -17,8 +18,11 @@ export { clock } from "./library";
 
 const ICONS: Record<View, string> = { cards: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", rows: "M4 5h3v3H4zM9 5h11v3H9zM4 10.5h3v3H4zM9 10.5h11v3H9zM4 16h3v3H4zM9 16h11v3H9z" };
 
+/** The songs as they were last seen, to show them at once on coming back from one. */
+let seen: SongSummary[] | null = null;
+
 export function Home({ notice }: { notice: string }) {
-  const [songs, setSongs] = useState<SongSummary[] | null>(null);
+  const [songs, setSongs] = useState(seen);
   const [linking, setLinking] = useState(false);
   const [listing, setListing] = useState(false);
   const [{ wants, always }, setAnswer] = useState(savedWants);
@@ -32,6 +36,9 @@ export function Home({ notice }: { notice: string }) {
   const [view, setView] = useState(() => savedChoice<View>("view", VIEWS, "cards"));
   const [asked, setAsked] = useState<{ id: string; action: Action } | null>(null);
   const [fresh, setFresh] = useState<string[]>([]);
+  /** The song that was added on its own and opens in a moment. */
+  const [opening, setOpening] = useState<string | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
   const adding = useSyncExternalStore(queue.subscribe, queue.read);
@@ -39,6 +46,8 @@ export function Home({ notice }: { notice: string }) {
   const fail = useCallback((reason: Error) => setError(reason.message), []);
   const refresh = useCallback(() => listSongs().then(setSongs, fail), [fail]);
 
+  useEffect(() => { seen = songs; }, [songs]);
+  useShelf(list, songs && songs.filter((s) => !s.listening).map((s) => s.id), view);
   useEffect(() => { getAddresses().then(setAddresses, () => undefined); }, []);
   useEffect(() => {
     listSongs().then((found) => {
@@ -51,7 +60,7 @@ export function Home({ notice }: { notice: string }) {
 
   const shown = useMemo(() => ordered((songs ?? []).filter((s) => matches(s, search)), order), [songs, search, order]);
 
-  // Each song shows as soon as it is ready. A song added on its own opens, unless the person went to another meanwhile.
+  // Each song shows as soon as it is ready. A song added on its own opens after it is seen among the others, unless the person went to another meanwhile.
   const { now, added, total } = adding;
   useEffect(() => {
     if (!now) return;
@@ -59,15 +68,22 @@ export function Home({ notice }: { notice: string }) {
     return () => clearTimeout(soon);
   }, [now, look]);
   const before = useRef(now);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const finished = before.current && !now;
     before.current = now;
     if (!added.length) return;
-    if (finished && total === 1) {
+    if (finished) look(); // so it is not both ready and in line
+    if (finished && total === 1) setOpening(added[0].id);
+    void refresh();
+  }, [now, added, total, refresh, look]);
+  useEffect(() => {
+    if (!opening) return;
+    const soon = setTimeout(() => { location.hash = opening; }, calm() ? 0 : GREETING);
+    return () => {
+      clearTimeout(soon);
       queue.clear();
-      location.hash = added[0].id;
-    } else void refresh();
-  }, [now, added, total, refresh]);
+    };
+  }, [opening]);
 
   function add(files: File[]) {
     if (!files.length) return;
@@ -143,7 +159,7 @@ export function Home({ notice }: { notice: string }) {
   const problem = (
     <>
       {(error || notice) && <p className="error" role="alert">{error || notice}</p>}
-      <Added result={adding} close={queue.clear} />
+      {!opening && <Added result={adding} close={queue.clear} />}
       <WorkList items={queued(adding, tasks, songs ?? [])} drop={takeOut} dropFiles={queue.stop} />
     </>
   );
@@ -210,7 +226,7 @@ export function Home({ notice }: { notice: string }) {
           </div>
         </div>
         {problem}
-        <ul className={view}>
+        <ul className={view} ref={list}>
           {!search.trim() && <li className="card add">{drop}</li>}
           {view === "rows" && shown.length > 0 && (
             <li className="columns">

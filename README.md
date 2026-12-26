@@ -65,6 +65,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Jazz y la voz:** cada opción se compara con lo que canta la voz. Si la voz sostiene la raíz, recomienda la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`). Los acordes que pueden chocar llevan un `!`. Una nota corta que sigue por grado no cuenta como choque.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 - **Modelos instalados:** el botón "Modelos", en la pantalla de canciones, muestra cada modelo que usa la app: para qué sirve, cuánto ocupa, si ya está descargado, en qué carpeta está, quién lo hizo y su licencia.
+- **Animaciones:** al abrir una canción su portada se convierte en el encabezado, y al volver regresa a su lugar. Cuando una canción está lista, su portada se dibuja de principio a fin; si la añadiste sola, se abre un segundo después. Al pasar a Jazz giran solo los acordes que cambian, empezando por el compás que suena. Ninguna retrasa la música ni los botones. Si en Windows o en el iPad pediste menos movimiento, la app no las usa.
 - **Claro u oscuro:** se elige con el botón del círculo a medio llenar, en la pantalla de canciones, o en "Opciones" dentro de una. "Como el dispositivo" sigue lo que uses en Windows o en el iPad. Cada dispositivo recuerda lo suyo. El PDF sale siempre en blanco, para imprimirlo.
 
 ## Qué tan preciso es

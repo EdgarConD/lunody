@@ -60,7 +60,7 @@ function Ready({ title, parts }: { title: string; parts: Part[] }) {
 export function SongCard({ song, parts, fresh, ask, fail }: Props) {
   const title = shortTitle(song);
   return (
-    <li className={`card${song.listening ? " listening" : ""}`}>
+    <li className={`card${song.listening ? " listening" : ""}`} data-song={song.id}>
       <div className="frame">
         <Cover song={song} />
         {song.listening && <div className="staff" aria-hidden="true"><i /><i /><i /><i /></div>}

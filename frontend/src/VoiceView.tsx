@@ -35,7 +35,7 @@ export function VoiceView({ player, notes, hearing, hear, time, duration, speed,
         {ready && <Sung notes={notes} time={time} />}
         {ready && <Microphone singer={singer} name={singer.note === null ? "–" : sungName(singer.note, undefined, key)} />}
         <div className={`held ${instrument}`}>
-          <strong aria-label="Acorde actual">{current ? chordName(current, key) : "\u00a0"}</strong>
+          <strong key={current && chordName(current, key)} aria-label="Acorde actual">{current ? chordName(current, key) : "\u00a0"}</strong>
           {instrument !== "none" && <Diagram instrument={instrument} chord={current} musicalKey={key} tight />}
         </div>
       </div>

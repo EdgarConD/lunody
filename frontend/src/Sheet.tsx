@@ -2,6 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "rea
 import { Diagram } from "./Diagrams";
 import type { Bars } from "./Looks";
 import { wordsUnder, type Line, type Word } from "./lyrics";
+import { useTurns } from "./motion";
 import { chordName, keyAt, keyName, lastAtOrBefore, placesIn, type Bar, type Chord, type KeyChange } from "./music";
 import { Sign } from "./Sign";
 import { LEAST, placeOf, shares, smallest, spans, type Stretch } from "./spacing";
@@ -20,8 +21,10 @@ const NONE = { from: 0, words: [] };
 export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, playing, doubts, changed, clashing, onSelect, show, lines, beats, word, onSeek }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const byBeat = useMemo(() => new Map(chords.map((c) => [c.beat, c])), [chords]);
+  const names = useMemo(() => new Map(chords.map((c) => [c.beat, chordName(c, keyAt(keys, c.beat))])), [chords, keys]);
   const under = useMemo(() => (lines.length ? wordsUnder(bars, beats, lines) : null), [bars, beats, lines]);
   const here = bars.findIndex((b) => beat >= b.first && beat < b.last);
+  useTurns(list, names, here);
   const target = selected === null ? here : bars.findIndex((b) => selected >= b.first && selected < b.last);
 
   const [{ line, width, screen }, setRoom] = useState<{ line: number; width: number; screen: "large" | "small" }>({ line: 4, width: 0, screen: "large" });
@@ -119,7 +122,7 @@ const BarView = memo(function BarView({ span, ends, bar, byBeat, keys, slots, be
           // Doubts are settled in the original, so only there they are marked.
           const sign = doubts && chord?.doubtful ? "?" : clashing.has(b) ? "!" : null;
           return (
-            <button key={b} className={`beat${half ? " half" : ""}${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}
+            <button key={b} data-beat={b} className={`beat${half ? " half" : ""}${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}
               aria-label={`Compás ${bar.number}, pulso ${Math.floor(b) - bar.first + 1}${half ? " y medio" : ""}: ${name ? name + (sign === "?" ? ", por revisar" : "") + (changed.has(b) ? ", cambiado" : "") + (sign === "!" ? ", puede chocar con la voz" : "") : "sin cambio"}`}>
               {name && <span className="chord" style={{ "--room": upTo(end) - upTo(i), "--letters": name.length + (sign ? 1.4 : 0) } as React.CSSProperties}>
                 <span className={changed.has(b) ? "changed" : ""}>{name}</span>{sign && <Sign of={sign} />}

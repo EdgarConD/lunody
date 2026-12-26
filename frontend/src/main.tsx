@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { getSong } from "./api";
 import { Guard, SameVersion } from "./Guard";
 import { Home } from "./Home";
+import { travel } from "./motion";
 import type { Song } from "./music";
 import { SongView } from "./SongView";
 import "./style.css";
@@ -12,20 +13,31 @@ function App() {
   const [song, setSong] = useState<Song | null>(null);
   const [error, setError] = useState("");
 
+  const shown = useRef<Song | null>(null);
+  const place = useRef(0); // how far down the library was
+  const show = useCallback((next: Song | null) => {
+    const before = shown.current;
+    shown.current = next;
+    if (before?.id === next?.id) return setSong(next);
+    if (!before) place.current = scrollY;
+    travel((next ?? before)!.id, next !== null, () => setSong(next), next ? 0 : place.current);
+  }, []);
+
   const latest = useRef(0);
   const follow = useCallback(() => {
     const id = location.hash.slice(1);
     const mine = ++latest.current; // whoever went to another song, or back, before this one came does not want it any more
     setError("");
-    if (!id) return setSong(null);
-    getSong(id).then((song) => { if (mine === latest.current) setSong(song); }, (reason: Error) => {
+    if (!id) return show(null);
+    getSong(id).then((song) => { if (mine === latest.current) show(song); }, (reason: Error) => {
       if (mine !== latest.current) return;
       setError(reason.message);
-      setSong(null);
+      show(null);
     });
-  }, []);
+  }, [show]);
 
   useEffect(() => {
+    history.scrollRestoration = "manual"; // the page decides, because it changes later than the address
     follow();
     window.addEventListener("hashchange", follow);
     return () => window.removeEventListener("hashchange", follow);

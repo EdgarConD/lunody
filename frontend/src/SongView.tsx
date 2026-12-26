@@ -15,6 +15,7 @@ import { Analysis, Legend, LevelChoice, Proposal } from "./Jazz";
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
 import { Sign } from "./Sign";
+import { useFold, useRise } from "./motion";
 import { Player } from "./player";
 import { follow, playChord, setChordLevel, setRecordingLevel, setSound, wake } from "./sound";
 import { SOUNDS, type Sound } from "./sounds";
@@ -292,6 +293,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     watch.observe(stage.current!);
     return () => watch.disconnect();
   }, []);
+  const menu = useRef<HTMLDivElement>(null);
+  useFold(menu, bare);
+  useRise(page, selected !== null);
 
   const toggle = useCallback(() => {
     if (!player) return;
@@ -383,6 +387,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     }
   }
 
+  const preparing = jazz && !plan && !noPlan && (status === "saved" || status === "saving");
   const sheet = look === "chords";
   // With the drawings in the bars, there is no need for another one above.
   const above = sheet && show === "name" && instrument !== "none" ? instrument : null;
@@ -397,7 +402,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         </div>
       )}
       <header ref={stage} className={`stage${sheet ? "" : " slim"}${filmed ? " with-video" : ""}${above ? ` with-diagrams ${above}` : ""}`}>
-        <div className="controls">
+        <div className="controls" ref={menu}>
           <div className="top">
             <a href="#" className="back" aria-label="Volver a tus canciones" title="Volver a tus canciones"><Chevron to="left" /></a>
             <input className="title" aria-label="Título" value={title ?? chart.title} maxLength={200} onBlur={() => setTitle(null)}
@@ -407,7 +412,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                 if (!empty) edit({ title: e.target.value });
               }} />
             <span className={`status ${status}`} role="status">
-              {jazz && !plan && !noPlan && (status === "saved" || status === "saving") ? "Preparando jazz" : status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
+              {preparing ? "Preparando jazz" : status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
             </span>
             {/* Before the buttons, so it takes room from the title and they stay where they are. */}
             {canUndo && (
@@ -439,7 +444,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             )}
           </div>
           <div className="tools">
-            <div className="versions" role="group" aria-label="Versión">
+            <div className={`versions${preparing ? " preparing" : ""}`} role="group" aria-label="Versión">
               <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
               <button aria-pressed={jazz} onClick={() => showJazz(true)}>Jazz</button>
             </div>
@@ -536,7 +541,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           </div>
         </div>
         {sheet && <div className="chords">
-          <strong className="current" aria-label="Acorde actual" style={{ "--letters": current ? nameOf(current).length : 1, "--beside": next ? nameOf(next).length : 0 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
+          <strong key={current && nameOf(current)} className="current" aria-label="Acorde actual" style={{ "--letters": current ? nameOf(current).length : 1, "--beside": next ? nameOf(next).length : 0 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
           <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
         </div>}
         {above && <Diagrams instrument={above} current={current} next={next} keys={chart.keys} />}
@@ -592,7 +597,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 }
 
 const PlayMark = ({ playing }: { playing: boolean }) => (
-  <svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /></svg>
+  <svg key={String(playing)} viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /></svg>
 );
 
 const ARROWS = { left: "M15 4.5L7.5 12l7.5 7.5", up: "M4.5 15.5L12 8l7.5 7.5", down: "M4.5 8.5L12 16l7.5-7.5" };
