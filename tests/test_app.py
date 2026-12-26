@@ -867,6 +867,37 @@ def test_a_note_that_fades_stays_in_its_octave():
     assert set(heard(held, 2 * leap, rest)) == {70, 82}  # louder: it was sung up there
 
 
+def test_a_held_note_stays_in_one_piece():
+    window = np.hanning(melody.SPECTRUM)
+
+    def heard(sound):
+        partials = np.abs(np.fft.rfft(np.lib.stride_tricks.sliding_window_view(sound, melody.SPECTRUM)[::melody.STEP] * window))[:, :melody.HEARD]
+        pitch = np.full(len(partials), 74.0)
+        pitch[60:100] = 62  # what the network hears for a moment
+        return melody.without_detours(pitch, partials)
+
+    held = harmonics(74, 2, [0.01, 0.3, 0.1, 0.1])
+    assert set(heard(held)) == {74}
+    there, low = np.arange(len(held)) // melody.STEP, harmonics(62, 2, [0.3, 0.1, 0.2, 0.05, 0.1])
+    assert set(heard(np.where((there > 60) & (there < 106), low, held))) == {62, 74}  # the voice did go down
+
+
+def test_the_choir_left_after_the_singer_is_not_a_note():
+    rate = melody.RATE
+    singer, choir = harmonics(74, 1, [0.2, 0.2]), harmonics(65, 0.5, [0.04, 0.03])
+    middle, sides = np.concatenate([singer, choir, np.zeros(rate)]), np.concatenate([0 * singer, choir, np.zeros(rate)])
+    loud = np.concatenate([np.zeros(100), np.full(50, -14.0), np.full(100, -90.0)])
+    notes = [[0.0, 0.5, 74, 0.0], [0.5, 1.0, 74, 0.0], [1.0, 1.5, 65, 0.0]]
+    assert melody.without_leftovers(notes, loud, middle + sides, middle - sides) == notes[:2]
+    assert melody.without_leftovers(notes, loud, middle, middle) == notes  # it comes from the middle: the singer ends softly
+
+
+def test_a_held_note_a_little_out_of_tune_is_not_cut():
+    song = {**written("C . . . | F . . ."), "beats": [b * 0.5 for b in range(8)], "duration": 4.0}
+    heard = [[0.0, 1.0, 64, 0.0], [1.0, 1.3, 63, 0.4], [1.3, 2.0, 64, 0.0]]
+    assert melody.tidy(heard, song) == [{"start": 0.0, "end": 2.0, "note": 64}]
+
+
 def test_a_note_that_only_shares_harmonics_is_a_ghost():
     window = np.hanning(melody.SPECTRUM)
     heard = harmonics(77, 1, [0.02, 0.3, 0.15, 0.05]) + harmonics(70, 1, [0.05, 0.02])
@@ -948,11 +979,11 @@ def test_every_quality_knows_what_can_be_sung_over_it():
 def test_a_song_nobody_sings_has_no_melody_and_its_chart_stays(client, song):
     folder = client.app.state.store.folder(song["id"])
     chart = (folder / "song.json").read_bytes()
-    (folder / "voice-2.json").unlink(missing_ok=True)
-    for old in ("melody.json", "voice.json"):
+    (folder / "voice-3.json").unlink(missing_ok=True)
+    for old in ("melody.json", "voice.json", "voice-2.json"):
         (folder / old).write_text("[[0, 1, 58, 0]]")  # what an older version heard
     assert client.get(f"/api/songs/{song['id']}/melody").json() == []
-    assert (folder / "voice-2.json").is_file() and not (folder / "melody.json").exists() and not (folder / "voice.json").exists() and (folder / "song.json").read_bytes() == chart
+    assert (folder / "voice-3.json").is_file() and not (folder / "melody.json").exists() and not (folder / "voice.json").exists() and (folder / "song.json").read_bytes() == chart
     assert "No se oye a nadie" in client.get(f"/api/songs/{song['id']}/reharmony").json()["answers"][5]["answer"]
 
 
@@ -1029,7 +1060,7 @@ def test_a_song_nobody_sings_has_no_midi(client, song):
 
 
 def test_the_melody_is_exported(client, song):
-    kept = client.app.state.store.folder(song["id"]) / "voice-2.json"
+    kept = client.app.state.store.folder(song["id"]) / "voice-3.json"
     kept.write_text("[[1.0, 1.5, 69, 0.0]]", "utf-8")
     answer = client.get(f"/api/songs/{song['id']}/midi")
     assert answer.headers["content-type"] == "audio/midi" and bytes((0x90, 69, midi.LOUDNESS)) in answer.content
@@ -1237,10 +1268,10 @@ def test_each_song_tells_what_there_is_of_it(client, short):
     assert now() == ("none", "none")
     (folder / "voice.json").write_text("[[0, 1, 58, 0]]")  # from an older version, so it will be heard again
     assert now() == ("none", "none")
-    (folder / "voice-2.json").write_text("[]")
+    (folder / "voice-3.json").write_text("[]")
     (folder / lyrics.LYRICS).write_text('{"source": "heard", "lines": []}')
     assert now() == ("silent", "silent")
-    (folder / "voice-2.json").write_text("[[0, 1, 58, 0]]")
+    (folder / "voice-3.json").write_text("[[0, 1, 58, 0]]")
     (folder / lyrics.LYRICS).write_text('{"source": "written", "lines": []}')  # a person took them out
     assert now() == ("ready", "none")
     (folder / lyrics.LYRICS).write_text('{"source": "written", "lines": [[[0, 1, "la"]]]}')
@@ -1285,7 +1316,7 @@ def test_the_jazz_version_is_the_same_one_in_every_key(by, level):
 
 def test_a_moved_song_keeps_its_original(client, song):
     url = f"/api/songs/{song['id']}"
-    kept = client.app.state.store.folder(song["id"]) / "voice-2.json"
+    kept = client.app.state.store.folder(song["id"]) / "voice-3.json"
     kept.write_text("[[1.0, 1.5, 69, 0.0]]", "utf-8")
     before = client.get(url).json()
     assert before["transpose"] == 0

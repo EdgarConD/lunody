@@ -32,6 +32,10 @@ GHOSTS, GHOST = {2: 0.97, 3: 0.8, 5: 0.8}, 2.0
 # At the end of a phrase the fundamental dies first, and the last of a Bb4 sounds like a Bb5 to the network.
 TAIL, TAIL_FALLS, AFTER = 0.5, -3.0, 0.1  # seconds it lasts at most, dB it falls in them, and seconds without voice that follow
 ODD = -26.0  # dB of the odd harmonics under the even ones: with less, the voice did go up an octave
+# A held note goes on while its harmonics do, whatever the network hears on top of it for a moment.
+HELD, DETOUR, WEAKER = 0.3, 1.0, 6.0  # seconds it was held before and the interruption lasts at most, and dB its harmonics can lose
+# When the singer stops the choir is left: a softer note, wider in the stereo than the usual ones of the song.
+SOFTER, WIDER, LAST, JOINED = 8.0, 8.0, 0.3, 0.2  # dB, dB, and seconds of silence after it and at most before it
 CENTRED = 0.5  # share of the voice in the middle of the stereo; with less, the singer is not there
 
 # Tuned on the training half of Vocadito, solo voices with annotated notes, mixed with music.
@@ -40,7 +44,7 @@ QUIET = -25.0  # dB under the loudest singing: breaths and leftovers of the musi
 BURIED = -14.0  # dB under the whole recording: what is left where nobody sings
 SMOOTHING = 9  # frames
 CHANGE_COST, SEMITONE_OFF, FAR, SILENCE = 8.0, 0.9, 3.0, 1.2
-DIP = 4.0  # dB: the voice falls this much between two syllables on the same note
+DIP = 6.0  # dB: the voice falls this much between two syllables on the same note
 SHORTEST = 0.08  # seconds
 NEARBY, WILD, LONG = 3.0, 11, 0.6  # a note this many semitones from those around it is a mistake, unless it is long
 COMPANY, TOGETHER = 4, 0.3  # or others this near in pitch last this long in all: then the voice did leap
@@ -78,7 +82,7 @@ def listen(path: Path) -> list[list[float]]:
     loud = level(voice, 640)
     loud = 20 * np.log10(loud / (np.percentile(loud, 99) + 1e-9) + 1e-6)
     pitch[(over_mix <= BURIED) | (loud <= QUIET) | (sure <= HARDLY) & (loud < FADED)] = np.nan
-    notes = without_wild(cut(pitch, loud))
+    notes = without_leftovers(without_wild(cut(pitch, loud)), loud, left, right)
     sung = sum(end - start for start, end, *_ in notes)
     return notes if sung >= HARDLY_SINGS * stereo.shape[1] / STEREO_RATE else []
 
@@ -157,7 +161,8 @@ def follow(voice: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     cents = np.where(sure, (CENTS[around] * weight).sum(1) / np.maximum(weight.sum(1), 1e-9), CENTS[step])
     most = likely.max(1)
     pitch = np.where(most > SURE, 69 + 12 * np.log2(10 * 2 ** (cents / 1200) / 440), np.nan)
-    return without_flips(pitch, most, np.concatenate(shapes)), most
+    partials = np.concatenate(shapes)
+    return without_detours(without_flips(pitch, most, partials), partials), most
 
 
 def without_flips(pitch: np.ndarray, sure: np.ndarray, partials: np.ndarray) -> np.ndarray:
@@ -179,6 +184,34 @@ def without_flips(pitch: np.ndarray, sure: np.ndarray, partials: np.ndarray) -> 
                      for group in ((1, 3, 5, 7), (2, 4, 6)))
         if 10 * np.log10((odd + 1e-12) / (even + 1e-12)) >= ODD:
             pitch[start:end] -= 12
+    return pitch
+
+
+def without_detours(pitch: np.ndarray, partials: np.ndarray) -> np.ndarray:
+    """Held notes in one piece, where the pitch leaves one and comes back but its harmonics never stopped."""
+    pitch = pitch.copy()
+    before = round(HELD / FRAME)
+    for start in np.flatnonzero(np.abs(np.diff(pitch)) >= 1.5) + 1:
+        held = pitch[max(0, start - before):start]
+        note = np.median(held)
+        if len(held) < before or not np.all(np.abs(held - note) < 1.5) or abs(pitch[start] - note) < 2:
+            continue
+        back = np.flatnonzero(np.abs(pitch[start:start + round(DETOUR / FRAME)] - note) < 1)
+        if not len(back):
+            continue
+        end = start + int(back[0])
+        hertz = 440 * 2 ** ((note - 69) / 12) * np.arange(1, 7)
+        places = np.round(hertz[hertz < 5300] * SPECTRUM / RATE).astype(int)[:, None] + np.arange(-2, 3)
+
+        def heard(first: int, last: int) -> tuple[np.ndarray, float]:
+            """The strength of each harmonic of the note, and how much of the voice they are."""
+            each = (partials[first:last][:, places].max(2) ** 2).mean(0)
+            return 10 * np.log10(each + 1e-12), each.sum() / ((partials[first:last] ** 2).sum(1).mean() + 1e-12)
+
+        (was, part), (now, still) = heard(start - before, start), heard(start, end)
+        strong = was > was.max() - 20
+        if strong.sum() >= 2 and strong[::2].any() and np.all(now[strong] > was[strong] - WEAKER) and still > part / 2:
+            pitch[start:end] = note
     return pitch
 
 
@@ -292,6 +325,35 @@ def without_wild(notes: list[list[float]]) -> list[list[float]]:
     return notes
 
 
+def without_leftovers(notes: list[list[float]], loud: np.ndarray, left: np.ndarray, right: np.ndarray) -> list[list[float]]:
+    """The notes without those of a choir that goes on when the singer stops."""
+    import librosa
+
+    if not notes:
+        return notes
+    middle, sides = (np.abs(librosa.stft(y, n_fft=2048, hop_length=512)) ** 2 for y in ((left + right) / 2, (left - right) / 2))
+
+    def width(start: float, end: float, note: int) -> float:
+        hertz = 440 * 2 ** ((note - 69) / 12) * np.arange(1, 7)
+        bins = (np.round(hertz[hertz < 5300] * 2048 / RATE).astype(int)[:, None] + [-1, 0, 1]).ravel()
+        frames = slice(int(start * RATE / 512), int(end * RATE / 512) + 1)
+        return 10 * np.log10((sides[bins, frames].sum() + 1e-9) / (middle[bins, frames].sum() + 1e-9))
+
+    widths = [width(*n[:3]) for n in notes]
+    usual_width = np.median(widths)
+    level = [loud[int(n[0] / FRAME):int(n[1] / FRAME)].mean() for n in notes]
+    kept = []
+    for i, n in enumerate(notes):
+        first = i
+        while first and notes[first][0] - notes[first - 1][1] < JOINED and n[0] - notes[first - 1][1] < 2:
+            first -= 1
+        last = i == len(notes) - 1 or notes[i + 1][0] - n[1] >= LAST
+        choir = widths[i] > max(usual_width + WIDER, -10)  # under that there is no choir at the sides
+        if not (first < i and last and choir and level[i] < max(level[first:i]) - SOFTER):
+            kept.append(n)
+    return kept
+
+
 def neighbours(notes: list[list[float]], i: int) -> list[list[float]]:
     start, end = notes[i][:2]
     return [n for j, n in enumerate(notes) if j != i and n[1] > start - NEARBY and n[0] < end + NEARBY]
@@ -356,6 +418,13 @@ def tidy(notes: list[list[float]], song: dict) -> list[dict]:
             other = note + (1 if lean > 0 else -1)
             if abs(lean) > LEANING and not foreign(start, end, other):
                 out[i][2] = other
+                if before and before[2] == other:  # it was that same note, a little out of tune
+                    before[1] = end
+                    del out[i]
+                    i -= 1
+                if after and after[2] == other:
+                    out[i][1] = after[1]
+                    del out[i + 1]
         i += 1
     return [{"start": start, "end": end, "note": note} for start, end, note, _ in out]
 

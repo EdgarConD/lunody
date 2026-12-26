@@ -7,7 +7,7 @@ const SHORT = 0.22; // seconds; the name does not fit in a shorter note
 const REST = 1.5; // seconds a note stays in view after the voice stops
 const SPAN = 14; // semitones that fit in view
 const AHEAD = 3; // seconds of what comes that are kept in view
-const LINE = 0.25; // where the fixed line is, from the left; style.css repeats it
+const LINE = 0.25, MARGIN = 2.9; // where the fixed line is, as a share of the width and at least these rem; style.css repeats them
 const REACH = 0.12; // seconds around a note that still count as touching it, because short ones are narrow
 
 interface Props { notes: SungNote[] | null; failed: boolean; time: number; beats: number[]; chords: Chord[]; keys: KeyChange[]; onSeek: (time: number) => void }
@@ -41,7 +41,7 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
   const touch = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
-    const at = time + (event.clientX - box.left - box.width * LINE) / (SECOND * rem);
+    const at = time + (event.clientX - box.left - Math.max(box.width * LINE, MARGIN * rem)) / (SECOND * rem);
     touched.current = noteNear(named, at, REACH)?.start ?? at;
   };
   const press = (event: KeyboardEvent) => {
@@ -61,7 +61,7 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
         aria-valuemin={0} aria-valuemax={named.length} aria-valuenow={started ? named.indexOf(last) + 1 : 0} aria-valuetext={`${last.name} en ${clock(last.start)}`}
         onPointerDown={touch} onClick={() => onSeek(touched.current)} onKeyDown={press}>
         <div className="climb" style={{ "--floor": floors[at] / SPAN } as React.CSSProperties}>
-          <Ruler tonic={key.tonic} mode={key.mode} />
+          <Ruler tonic={key.tonic} mode={key.mode} floor={floors[at]} />
           <div className="run" style={{ transform: `translateX(${-time * SECOND}rem)` }}>
             <Notes notes={named} now={sings ? last.start : null} />
           </div>
@@ -71,18 +71,18 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
   );
 }
 
-/** A line for each note of the key, with the name of the first and the fifth. */
-const Ruler = memo(function Ruler({ tonic, mode }: Pick<KeyChange, "tonic" | "mode">) {
+/** Two lines in each octave with their names in a margin: the first note of the key and the fifth. */
+const Ruler = memo(function Ruler({ tonic, mode, floor }: Pick<KeyChange, "tonic" | "mode"> & { floor: number }) {
   return rulerOf({ tonic, mode }).map(({ note, name }) => (
-    <i key={note} className={name ? "named" : ""} aria-hidden="true" style={{ "--height": note / SPAN } as React.CSSProperties}>{name && <b>{name}</b>}</i>
+    <i key={note} className={note < floor || note > floor + SPAN ? "out" : ""} aria-hidden="true" style={{ "--height": note / SPAN } as React.CSSProperties}><b>{name}</b></i>
   ));
 });
 
 const Notes = memo(function Notes({ notes, now }: { notes: (SungNote & { name: string })[]; now: number | null }) {
-  return notes.map(({ start, end, note, name }) => (
+  return notes.map(({ start, end, note, name }, i) => (
     <span key={start} className={start === now ? "singing" : ""}
       style={{ left: `${start * SECOND}rem`, width: `${(end - start) * SECOND}rem`, "--height": note / SPAN } as React.CSSProperties}>
-      <b>{end - start >= SHORT && name}</b>
+      <b>{end - start >= SHORT && (name !== notes[i - 1]?.name || start - notes[i - 1].end > REST) && name}</b>
     </span>
   ));
 });

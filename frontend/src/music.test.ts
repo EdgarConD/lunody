@@ -218,9 +218,7 @@ test("the view of the voice follows a leap, and stays still while the notes fit"
   expect(viewFloors([], 14, 3)).toEqual([]);
 });
 
-test("the lines behind the voice are the notes of the key, and two of them are named", () => {
+test("the lines behind the voice are the first and the fifth note of the key", () => {
   const lines = rulerOf({ tonic: 10, mode: "major" }); // Bb
-  expect(lines.filter(({ note }) => note >= 58 && note < 70).map(({ note }) => note)).toEqual([58, 60, 62, 63, 65, 67, 69]);
-  expect(lines.filter(({ note, name }) => name && note >= 58 && note < 72).map(({ name }) => name)).toEqual(["Bb3", "F4", "Bb4"]);
-  expect(rulerOf({ tonic: 9, mode: "minor" }).some(({ note }) => note % 12 === 1)).toBe(false);
+  expect(lines.filter(({ note }) => note >= 58 && note < 72)).toEqual([{ note: 58, name: "Bb3" }, { note: 65, name: "F4" }, { note: 70, name: "Bb4" }]);
 });

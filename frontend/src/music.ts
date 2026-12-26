@@ -36,13 +36,10 @@ export function viewFloors(notes: SungNote[], span: number, ahead: number): numb
     return floor = Math.max(high - span, Math.min(low, floor));
   });
 }
-/** The notes of the key from C2 to C7, where the view of the voice draws its lines. The first and the fifth carry their name. */
-export function rulerOf(key: Key): { note: number; name: string | null }[] {
-  const steps = key.mode === "major" ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10];
-  return Array.from({ length: 61 }, (_, i) => 36 + i).flatMap((note) => {
-    const step = (note - key.tonic + 12) % 12;
-    return steps.includes(step) ? { note, name: step === 0 || step === 7 ? sungName(note, undefined, key) : null } : [];
-  });
+/** The first and the fifth note of the key from C2 to C7, where the view of the voice draws its lines. */
+export function rulerOf(key: Key): { note: number; name: string }[] {
+  return Array.from({ length: 61 }, (_, i) => 36 + i).filter((note) => [0, 7].includes((note - key.tonic + 12) % 12))
+    .map((note) => ({ note, name: sungName(note, undefined, key) }));
 }
 /** One way of writing a place of the jazz version: its chords, up to the beat where they stop, and what to expect from them. `clash` is there when the voice may rub against some. */
 export interface Option {

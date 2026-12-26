@@ -32,8 +32,8 @@ PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".
 for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/mp4", ".m4a"), ("audio/flac", ".flac"),
                      ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
     mimetypes.add_type(kind, ending)
-MELODY = "voice-2.json"  # the notes the voice sings, as they were heard
-OLD_MELODIES = ("melody.json", "voice.json")  # as older versions heard them: they are listened to again
+MELODY = "voice-3.json"  # the notes the voice sings, as they were heard
+OLD_MELODIES = ("melody.json", "voice.json", "voice-2.json")  # as older versions heard them: they are listened to again
 Pitch = Field(ge=0, le=11)
 Semitones = Annotated[int, Field(ge=-transpose.FURTHEST, le=transpose.FURTHEST)]
 # A chord can also start halfway through a beat, as 74.5. Whole beats stay whole numbers, because they index lists.

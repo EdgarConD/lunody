@@ -335,25 +335,24 @@ video { height: 6.7rem; max-width: 14rem; background: black; border-radius: 4px;
 .sung span { color: var(--petrol-light); font-size: 0.85rem; line-height: 1.1; }
 .sung strong { font-size: 2.3rem; line-height: 1.05; font-weight: 750; font-stretch: 80%; color: var(--amber); }
 .sung.resting strong { color: var(--petrol-light); }
-.lane { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--petrol-dark); border-radius: 4px; }
-.lane::after { content: ""; position: absolute; inset: 0 auto 0 25%; width: 2px; background: var(--amber); }
-.climb { --step: 1.25rem; --bar: 0.45rem; position: absolute; inset: 0.2rem 0; transform: translateY(calc(var(--floor) * (100% - var(--step)))); transition: transform 0.35s ease-out; }
-.run { position: absolute; inset: 0 auto 0 25%; will-change: transform; }
+.lane { --line: max(25%, 2.9rem); position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--petrol-dark); border-radius: 4px; }
+.lane::after { content: ""; position: absolute; inset: 0 auto 0 var(--line); width: 2px; background: var(--amber); }
+.climb { --step: 1.4rem; --bar: 0.55rem; position: absolute; z-index: 1; inset: 0.2rem 0; transform: translateY(calc(var(--floor) * (100% - var(--step)))); transition: transform 0.35s ease-out; }
+.run { position: absolute; inset: 0 auto 0 var(--line); will-change: transform; }
 .run span {
   position: absolute; bottom: calc(var(--height) * (100% - var(--step))); height: var(--step); overflow: hidden; border-right: 1px solid var(--petrol-dark);
   color: var(--on-petrol); font-size: 0.85rem; font-stretch: 75%; line-height: calc(var(--step) - var(--bar)); white-space: nowrap;
 }
-.run b { font-weight: 650; }
+.run b { display: inline-block; padding-right: 0.2rem; background: var(--petrol-dark); font-weight: 650; } /* so no line crosses the name */
+.run b:empty { display: none; }
 .run span::after { content: ""; position: absolute; inset: auto 0 0; height: var(--bar); border-radius: 3px; background: var(--petrol-light); }
 .run .singing { color: var(--amber); }
 .run .singing::after { background: var(--amber); }
-/* One line for each note of the key, at the middle of the bar of that note. */
-.climb i { position: absolute; inset: auto 0 calc(var(--height) * (100% - var(--step)) + var(--bar) / 2); border-top: 1px solid color-mix(in srgb, var(--petrol-light) 22%, var(--petrol-dark)); }
-.climb .named { border-color: color-mix(in srgb, var(--petrol-light) 55%, var(--petrol-dark)); }
-.climb i b {
-  position: absolute; z-index: 1; left: 0; top: -0.5rem; padding: 0 0.3rem; background: var(--petrol-dark); color: var(--petrol-light);
-  font-size: 0.75rem; font-style: normal; font-weight: 600; font-stretch: 75%; line-height: 1rem;
-}
+/* Each line is at the middle of the bar of its note, and the notes pass under the margin with the names. */
+.climb::before { content: ""; position: absolute; z-index: 1; left: 0; bottom: 0; width: 2.3rem; height: 60rem; background: var(--petrol); border: solid var(--petrol-dark); border-width: 0 2px 0 1px; }
+.climb i { position: absolute; inset: auto 0 calc(var(--height) * (100% - var(--step)) + var(--bar) / 2); border-top: 1px solid color-mix(in srgb, var(--petrol-light) 38%, var(--petrol-dark)); transition: opacity 0.35s; }
+.climb .out { opacity: 0; } /* its name would be cut by the edge */
+.climb i b { position: absolute; z-index: 2; left: 0; top: -0.55rem; width: 2.3rem; color: var(--on-petrol); font-size: 0.85rem; font-style: normal; font-weight: 600; font-stretch: 75%; line-height: 1rem; text-align: center; }
 .lane { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 @media (hover: hover) { .run span:hover { filter: brightness(1.15); } }
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; min-width: 0; }
@@ -677,6 +676,6 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .badge.working, .listening .staff i, .play.waiting::after { animation: none; }
-  .climb, .line { transition: none; }
+  .climb, .climb i, .line { transition: none; }
   .wave i:not(.on) { height: 0.4rem; }
 }
