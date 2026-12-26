@@ -103,7 +103,7 @@ export function room(...models: Model[]): string {
   return missing < size ? `${sizeOf(size)}: faltan ${sizeOf(missing)} por descargar` : `${sizeOf(size)}, se descargan una sola vez`;
 }
 
-export function progress({ step, part = 0, size = 0 }: Lyrics): string {
+export function progress({ step, part = 0, size = 0 }: Pick<Lyrics, "step" | "part" | "size">): string {
   const done = `${Math.round(part * 100)} %`;
   switch (step) {
     case "download": return `Descargando ${sizeOf(size)}: ${done}. Solo pasa una vez, y mientras puedes usar la app.`;

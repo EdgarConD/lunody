@@ -299,9 +299,9 @@ class Desk:
                            for name, (_, _, files) in weights.FOLDERS.items()}}
 
 
-def routes(store: Store, sung: Callable[[dict], list[dict]]) -> APIRouter:
+def routes(desk: Desk) -> APIRouter:
     router = APIRouter(prefix="/api/songs")
-    desk = Desk(store, sung)
+    store = desk.store
 
     @router.get("/{song_id}/lyrics")
     def read(song_id: str):

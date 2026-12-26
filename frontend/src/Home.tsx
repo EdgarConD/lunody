@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { AddLinks, Added } from "./AddLinks";
 import { choose, dropped, fromFile, fromLink, queue } from "./adding";
-import { getAddresses, listSongs, lookForCovers, redetect, type SongSummary } from "./api";
+import { dropTask, getAddresses, listSongs, lookForCovers, redetect, stopLyrics, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { Models } from "./Models";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
+import { useWork } from "./useWork";
+import { partsOf, queued, type Item } from "./work";
+import { WorkList } from "./WorkList";
 
 export { clock } from "./library";
 
@@ -39,18 +42,17 @@ export function Home({ notice }: { notice: string }) {
     }, fail);
   }, [fail]);
 
-  // A song can also be listening because another device asked for it.
-  const listening = songs?.some((s) => s.listening) ?? false;
-  useEffect(() => {
-    if (!listening) return;
-    const timer = setInterval(() => void listSongs().then(setSongs, () => undefined), 3000);
-    return () => clearInterval(timer);
-  }, [listening]);
+  const { tasks, look } = useWork(useCallback(() => void listSongs().then(setSongs, () => undefined), []));
 
   const shown = useMemo(() => ordered((songs ?? []).filter((s) => matches(s, search)), order), [songs, search, order]);
 
   // Each song shows as soon as it is ready. A song added on its own opens, unless the person went to another meanwhile.
   const { now, added, total } = adding;
+  useEffect(() => {
+    if (!now) return;
+    const soon = setTimeout(look, 400); // the program knows by then if it has to wait
+    return () => clearTimeout(soon);
+  }, [now, look]);
   const before = useRef(now);
   useEffect(() => {
     const finished = before.current && !now;
@@ -84,7 +86,12 @@ export function Home({ notice }: { notice: string }) {
     setAsked(null);
     setError("");
     setSongs((all) => all && all.map((s) => (s.id === id ? { ...s, listening: true } : s)));
-    redetect(id).then(() => setFresh((all) => [...all, id]), fail).finally(() => void refresh());
+    redetect(id).then((done) => { if (done) setFresh((all) => [...all, id]); }, fail).finally(() => void refresh());
+  }
+
+  function takeOut({ file, task, lyrics }: Item) {
+    if (file) queue.remove(file);
+    else (task ? dropTask(task) : stopLyrics(lyrics!)).then(look, fail);
   }
 
   const dropping = {
@@ -93,26 +100,14 @@ export function Home({ notice }: { notice: string }) {
     onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); void dropped(e.dataTransfer).then(add); },
   };
   const drop = (
-    <div className={`drop${over ? " over" : ""}${now ? " working" : ""}`}>
+    <div className={`drop${over ? " over" : ""}`}>
       <div className="staff" aria-hidden="true"><i /><i /><i /><i /></div>
-      {now ? (
-        <>
-          <p role="status">
-            {total > 1 && <strong>{adding.done + 1} de {total}. </strong>}
-            {now.link ? "Descargando y buscando los acordes de " : "Buscando los acordes de "}<b>{now.name}</b>.{total > 1 ? "" : " Suele tardar menos de un minuto."}
-          </p>
-          {total > adding.done + 1 && <button onClick={queue.stop}>Terminar con esta</button>}
-        </>
-      ) : (
-        <>
-          <button className="primary" onClick={() => input.current?.click()}>Elegir archivos</button>
-          <p className="other">
-            {"webkitdirectory" in HTMLInputElement.prototype && <button onClick={() => folder.current?.click()}>Carpeta</button>}
-            <button onClick={() => setLinking(true)}>Enlace</button>
-          </p>
-          <p className="or">o suéltalos aquí</p>
-        </>
-      )}
+      <button className="primary" onClick={() => input.current?.click()}>Elegir archivos</button>
+      <p className="other">
+        {"webkitdirectory" in HTMLInputElement.prototype && <button onClick={() => folder.current?.click()}>Carpeta</button>}
+        <button onClick={() => setLinking(true)}>Enlace</button>
+      </p>
+      <p className="or">o suéltalos aquí</p>
       <input ref={input} type="file" accept="audio/*,video/*,.mkv,.flac,.opus" multiple hidden
         onChange={(e) => { add([...e.target.files ?? []]); e.target.value = ""; }} />
       <input ref={folder} type="file" webkitdirectory="" hidden
@@ -127,6 +122,7 @@ export function Home({ notice }: { notice: string }) {
     <>
       {(error || notice) && <p className="error" role="alert">{error || notice}</p>}
       <Added result={adding} close={queue.clear} />
+      <WorkList items={queued(adding, tasks, songs ?? [])} drop={takeOut} dropFiles={queue.stop} />
     </>
   );
   const corner = <div className="corner"><button onClick={() => setListing(true)}>Modelos</button><Appearance /></div>;
@@ -189,10 +185,11 @@ export function Home({ notice }: { notice: string }) {
             <li className="columns">
               <span aria-hidden="true">#</span>
               {COLUMNS.map((one) => <button key={one} aria-label={`Ordenar por ${ORDERS[one].toLowerCase()}`} aria-pressed={one === order} onClick={() => sortBy(one)}>{ORDERS[one]}</button>)}
+              <span aria-hidden="true">Listo</span>
             </li>
           )}
           {shown.map((s) => (
-            <SongCard key={s.id} song={s} fresh={fresh.includes(s.id)} ask={(action) => { setError(""); setAsked({ id: s.id, action }); }} fail={setError} />
+            <SongCard key={s.id} song={s} parts={partsOf(s, tasks)} fresh={fresh.includes(s.id)} ask={(action) => { setError(""); setAsked({ id: s.id, action }); }} fail={setError} />
           ))}
         </ul>
         {shown.length === 0 && <p className="none">Ninguna canción coincide con "{search.trim()}". <button onClick={() => setSearch("")}>Ver todas</button></p>}

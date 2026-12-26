@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, audio, chords, harmony, languages, lettering, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, store, text, transpose, underlay, weights, writer
+from chordmaker import analysis, audio, chords, harmony, languages, lettering, library, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, store, text, transpose, underlay, weights, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1041,6 +1041,14 @@ def upload(client, path, name=None):
     return response.json()
 
 
+def until(true):
+    for _ in range(500):
+        if true():
+            return
+        time.sleep(0.02)
+    raise AssertionError("it never happened")
+
+
 def listed(client, song_id):
     return next(s for s in client.get("/api/songs").json() if s["id"] == song_id)
 
@@ -1140,6 +1148,83 @@ def test_a_song_that_cannot_be_heard_again_keeps_its_chords(client, short):
     before = client.get(url).json()
     assert client.post(url + "/redetect").status_code == 422
     assert client.get(url).json() == before and client.get(url + "/earlier").json() == [] and listed(client, song["id"])["listening"] is False
+
+
+def test_songs_find_their_chords_one_at_a_time_and_one_that_waits_can_be_taken_out():
+    desk, done, free = work.Work(), [], Event()
+
+    def hear(name):
+        try:
+            with desk.listed("chords", song=name) as task:
+                desk.turn(task)
+                assert [t["song"] for t in desk.now() if t["status"] == "working"] == [name]
+                free.wait(10)
+                done.append(name)
+        except work.Dropped:
+            done.append(f"no {name}")
+
+    threads = []
+    for name in "abc":
+        threads.append(Thread(target=hear, args=(name,)))
+        threads[-1].start()
+        until(lambda: len(desk.line) == len(threads))
+    first, second, _ = desk.now()
+    assert [t["status"] for t in desk.now()] == ["working", "waiting", "waiting"] and desk.rehearing() == {"a", "b", "c"}
+    assert not desk.drop(first["id"]) and desk.drop(second["id"]) and not desk.drop(second["id"])
+    until(lambda: done == ["no b"])
+    free.set()
+    for thread in threads:
+        thread.join(10)
+    assert done == ["no b", "a", "c"] and desk.now() == [] == desk.line
+
+
+def test_the_home_screen_knows_what_is_going_on(client, short, monkeypatch):
+    started, free = Event(), Event()
+    whole = library.analyse
+
+    def slowly(*given):
+        started.set()
+        free.wait(20)
+        return whole(*given)
+
+    song = upload(client, short / "plain.mp3")
+    url = f"/api/songs/{song['id']}"
+    monkeypatch.setattr(library, "analyse", slowly)
+    answers = []
+    again = Thread(target=lambda: answers.append(client.post(url + "/redetect").json()))
+    more = Thread(target=lambda: answers.append(client.post("/api/songs", files={"file": ("Otra.mp3", (short / "plain.mp3").read_bytes())}).json()))
+    again.start()
+    assert started.wait(10)
+    more.start()
+    until(lambda: [t["status"] for t in client.get("/api/work").json()] == ["working", "waiting"])
+    hearing, adding = client.get("/api/work").json()
+    assert (hearing["kind"], hearing["song"]) == ("chords", song["id"]) and listed(client, song["id"])["listening"]
+    assert (adding["song"], adding["name"], adding["asked"]) == (None, "Otra", "Otra.mp3")
+    assert client.post(url + "/redetect").status_code == 409
+    songs = len(list(client.app.state.store.root.iterdir()))
+    assert client.delete(f"/api/work/{adding['id']}").json() == {"dropped": True}
+    more.join(10)
+    assert "cola" in answers[0]["detail"] and len(list(client.app.state.store.root.iterdir())) == songs - 1
+    free.set()
+    again.join(20)
+    assert answers[1] == {"redetected": True} and client.get("/api/work").json() == [] and not listed(client, song["id"])["listening"]
+
+
+def test_each_song_tells_what_there_is_of_it(client, short):
+    song = upload(client, short / "plain.mp3")
+    folder = client.app.state.store.folder(song["id"])
+    now = lambda: tuple(listed(client, song["id"])[k] for k in ("voice", "lyrics"))
+    assert now() == ("none", "none")
+    (folder / "melody.json").write_text("[[0, 1, 58, 0]]")  # from an older version, so it will be heard again
+    assert now() == ("none", "none")
+    (folder / "voice.json").write_text("[]")
+    (folder / lyrics.LYRICS).write_text('{"source": "heard", "lines": []}')
+    assert now() == ("silent", "silent")
+    (folder / "voice.json").write_text("[[0, 1, 58, 0]]")
+    (folder / lyrics.LYRICS).write_text('{"source": "written", "lines": []}')  # a person took them out
+    assert now() == ("ready", "none")
+    (folder / lyrics.LYRICS).write_text('{"source": "written", "lines": [[[0, 1, "la"]]]}')
+    assert now() == ("ready", "written")
 
 
 def test_the_shape_of_a_song_is_told_from_its_first_key():

@@ -1,4 +1,4 @@
-import { addLink, addSong, Unreachable, type SongSummary } from "./api";
+import { addLink, addSong, Conflict, Unreachable, type SongSummary } from "./api";
 import type { Song } from "./music";
 
 /** Something to add: a file, or a link to one. */
@@ -7,6 +7,8 @@ export interface Refused { name: string; reason: string; link?: string }
 export interface Adding {
   /** The one being added now, or null when nothing is. */
   now: Wanted | null;
+  /** The ones that come after it. */
+  waiting: Wanted[];
   /** How many of this batch are finished, well or badly, and how many it has. */
   done: number; total: number;
   added: Song[]; refused: Refused[];
@@ -17,12 +19,11 @@ export interface Adding {
 }
 
 const MEDIA = /\.(mp3|m4a|m4b|aac|wav|flac|ogg|oga|opus|wma|aiff?|caf|ape|wv|amr|mp4|m4v|mov|mkv|webm|avi|wmv|mpe?g|flv|3gp|ts|mts)$/i;
-const NOTHING: Adding = { now: null, done: 0, total: 0, added: [], refused: [], known: 0, halted: "" };
+const NOTHING: Adding = { now: null, waiting: [], done: 0, total: 0, added: [], refused: [], known: 0, halted: "" };
 
 /** Adds songs one after another, because each one takes all the processor. It belongs to the page and not to the home screen, so it goes on while a song is open. */
 export class Queue {
   state = NOTHING;
-  private waiting: Wanted[] = [];
   private listeners = new Set<() => void>();
 
   subscribe = (listener: () => void) => {
@@ -39,34 +40,40 @@ export class Queue {
   /** While others are being added, these join them. */
   add(wanted: Wanted[], known = 0) {
     const busy = this.state.now !== null;
-    this.waiting.push(...wanted);
-    this.set({ ...(busy ? {} : NOTHING), known: (busy ? this.state.known : 0) + known, total: (busy ? this.state.total : 0) + wanted.length });
+    this.set({ ...(busy ? {} : NOTHING), waiting: [...this.state.waiting, ...wanted], known: (busy ? this.state.known : 0) + known, total: (busy ? this.state.total : 0) + wanted.length });
     if (!busy) void this.run();
   }
 
   /** What is being added or waits for its turn. */
-  pending = () => coming([...(this.state.now ? [this.state.now] : []), ...this.waiting]);
+  pending = () => coming([...(this.state.now ? [this.state.now] : []), ...this.state.waiting]);
 
   /** Leaves out the ones that have not started. */
-  stop = () => {
-    this.set({ total: this.state.total - this.waiting.length });
-    this.waiting = [];
+  stop = () => this.set({ total: this.state.total - this.state.waiting.length, waiting: [] });
+
+  /** Leaves out one that has not started. */
+  remove = (one: Wanted) => {
+    const waiting = this.state.waiting.filter((other) => other !== one);
+    this.set({ waiting, total: this.state.total - this.state.waiting.length + waiting.length });
   };
 
   /** Forgets how the last batch went, once the person has seen it. */
   clear = () => { if (!this.state.now) this.set(NOTHING); };
 
   private async run() {
-    for (let now = this.waiting.shift(); now; now = this.waiting.shift()) {
-      this.set({ now });
+    while (this.state.waiting.length) {
+      const [now, ...waiting] = this.state.waiting;
+      this.set({ now, waiting });
       try {
         const song = await now.send();
         this.set({ added: [...this.state.added, song] });
       } catch (reason) {
         const { message } = reason as Error;
-        if (reason instanceof Unreachable && this.waiting.length) { // the rest would fail the same way
-          this.set({ halted: `${message} Quedaron ${this.waiting.length + 1} sin añadir.` });
-          this.waiting = [];
+        if (reason instanceof Conflict) { // the person took it out while it waited in the program
+          this.set({ total: this.state.total - 1 });
+          continue;
+        }
+        if (reason instanceof Unreachable && this.state.waiting.length) { // the rest would fail the same way
+          this.set({ halted: `${message} Quedaron ${this.state.waiting.length + 1} sin añadir.`, waiting: [] });
         } else this.set({ refused: [...this.state.refused, { name: now.name, link: now.link, reason: message }] });
       }
       this.set({ done: this.state.done + 1 });

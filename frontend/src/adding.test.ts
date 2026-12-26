@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { choose, dropped, linksIn, Queue, type Wanted } from "./adding";
-import { Unreachable } from "./api";
+import { Conflict, Unreachable } from "./api";
 import type { Song } from "./music";
 
 const file = (path: string, size = 10, type = "") => ({ name: path.split("/").at(-1)!, webkitRelativePath: path.includes("/") ? path : "", size, type }) as File;
@@ -47,6 +47,23 @@ test("it can end with the song it is on", async () => {
   expect(queue.state.total).toBe(1);
   await idle(queue);
   expect(queue.state.added).toHaveLength(1);
+});
+
+test("one that waits can be taken out without touching the rest", async () => {
+  const queue = new Queue(), out = wanted("b");
+  queue.add([wanted("a"), out, wanted("c")]);
+  queue.remove(out);
+  queue.remove(out);
+  expect(queue.state).toMatchObject({ total: 2, waiting: [{ name: "c" }] });
+  await idle(queue);
+  expect(queue.state).toMatchObject({ done: 2, added: [{ id: "a" }, { id: "c" }] });
+});
+
+test("one taken out while the program had it in line does not count as a failure", async () => {
+  const queue = new Queue();
+  queue.add([wanted("a", async () => { throw new Conflict("out"); }), wanted("b")]);
+  await idle(queue);
+  expect(queue.state).toMatchObject({ done: 1, total: 1, refused: [], added: [{ id: "b" }] });
 });
 
 test("if the program stops answering, the rest are not tried one by one", async () => {

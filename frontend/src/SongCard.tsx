@@ -1,38 +1,63 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { getExport, type SongSummary } from "./api";
+import { Badge } from "./Badge";
 import { Cover } from "./Cover";
 import { clock, shortTitle } from "./library";
 import { Menu } from "./Menu";
 import { keyName } from "./music";
+import { singsWords, type Part } from "./work";
 
 export type Action = "details" | "redetect" | "earlier" | "delete";
-interface Props { song: SongSummary; fresh: boolean; ask: (action: Action) => void; fail: (message: string) => void }
+interface Props { song: SongSummary; parts: Part[]; fresh: boolean; ask: (action: Action) => void; fail: (message: string) => void }
 
-async function download(song: SongSummary, format: "pdf" | "text") {
+type Export = "pdf" | "sung" | "text"; // `sung` is the PDF with the lyrics
+const NAMES: Record<Export, string> = { pdf: "acordes.pdf", sung: "acordes y letra.pdf", text: "acordes.txt" };
+
+async function download(song: SongSummary, what: Export) {
   const link = document.createElement("a");
-  link.href = URL.createObjectURL(await getExport(song.id, format, "original"));
-  link.download = `${song.title.replace(/[\\/:*?"<>|]/g, "_")} - acordes.${format === "pdf" ? "pdf" : "txt"}`;
+  link.href = URL.createObjectURL(await getExport(song.id, what === "text" ? "text" : "pdf", "original", what === "sung"));
+  link.download = `${song.title.replace(/[\\/:*?"<>|]/g, "_")} - ${NAMES[what]}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
+/** What a menu of the last row shows opens below the edge of the screen, so the page moves to it. */
+function InSight({ className, children }: { className: string; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { box.current?.scrollIntoView({ block: "nearest" }); }, []);
+  return <div className={className} ref={box}>{children}</div>;
+}
+
 /** What can be done with a song without opening it. */
-function Actions({ song, pick }: { song: SongSummary; pick: (action: Action | "pdf" | "text") => void }) {
-  const list = useRef<HTMLDivElement>(null);
-  useEffect(() => { list.current?.scrollIntoView({ block: "nearest" }); }, []); // the last row opens below the edge of the screen
+function Actions({ song, pick }: { song: SongSummary; pick: (action: Action | Export) => void }) {
   return (
-    <div className="actions" ref={list}>
+    <InSight className="actions">
       <button onClick={() => pick("pdf")}>Exportar PDF</button>
+      <button disabled={!singsWords(song)} onClick={() => pick("sung")}>Exportar PDF con letra{!singsWords(song) && <small>Todavía no tiene letra</small>}</button>
       <button onClick={() => pick("text")}>Exportar texto</button>
       <button onClick={() => pick("details")}>Editar información</button>
       <button onClick={() => pick("redetect")}>Volver a detectar</button>
       {song.earlier > 0 && <button onClick={() => pick("earlier")}>Versiones anteriores</button>}
       <button className="danger" onClick={() => pick("delete")}>Borrar</button>
-    </div>
+    </InSight>
   );
 }
 
-export function SongCard({ song, fresh, ask, fail }: Props) {
+/** What is ready of the song, at a glance. Touching it says it in words. */
+function Ready({ title, parts }: { title: string; parts: Part[] }) {
+  return (
+    <Menu label={`Qué está listo de ${title}: ${parts.filter((one) => one.state === "ready").map((one) => one.name.toLowerCase()).join(", ") || "nada"}`} className="ready-parts"
+      icon={parts.map(({ kind, state }) => <Badge key={kind} kind={kind} state={state} />)}>
+      {() => (
+        <InSight className="parts">
+          {parts.map(({ kind, name, state, says }) => <p key={kind}><Badge kind={kind} state={state} /><span><b>{name}</b>{says}</span></p>)}
+        </InSight>
+      )}
+    </Menu>
+  );
+}
+
+export function SongCard({ song, parts, fresh, ask, fail }: Props) {
   const title = shortTitle(song);
   return (
     <li className={`card${song.listening ? " listening" : ""}`}>
@@ -47,16 +72,17 @@ export function SongCard({ song, fresh, ask, fail }: Props) {
           {(close) => (
             <Actions song={song} pick={(action) => {
               close();
-              if (action === "pdf" || action === "text") download(song, action).catch((reason: Error) => fail(reason.message));
+              if (action === "pdf" || action === "sung" || action === "text") download(song, action).catch((reason: Error) => fail(reason.message));
               else ask(action);
             }} />
           )}
         </Menu>
       )}
-      {song.listening ? <p role="status">Buscando otra vez sus acordes</p> : (
+      {song.listening ? <p role="status">{parts[0].state === "working" ? parts[0].says : "Buscando otra vez sus acordes"}</p> : (
         <>
           {song.artist && <p className="artist">{song.artist}</p>}
           <p className="data"><span className="key">{keyName(song.key)}</span><span className="tempo">{song.tempo} bpm</span><span className="duration">{clock(song.duration)}</span></p>
+          <Ready title={title} parts={parts} />
           {fresh && <p className="fresh" role="status">Acordes nuevos. <button onClick={() => ask("earlier")}>Ver los de antes</button></p>}
         </>
       )}

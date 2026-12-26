@@ -1,4 +1,4 @@
-import type { Lyrics } from "./lyrics";
+import type { Lyrics, Step } from "./lyrics";
 import type { Chart, Key, Named, Plan, Song, SungNote } from "./music";
 
 export interface SongSummary {
@@ -13,8 +13,17 @@ export interface SongSummary {
   corrected: number | null;
   /** How many earlier versions can be brought back. */
   earlier: number;
-  /** Its chords are being detected again. */
+  /** Its chords are being detected again, or wait for it. */
   listening: boolean;
+  /** The notes of the voice. `silent` is when nobody sings. */
+  voice: "ready" | "silent" | "none";
+  /** Who wrote the lyrics, or why there are none. */
+  lyrics: "heard" | "written" | "silent" | "failed" | "none";
+}
+/** Something the program is doing or has in line. Without a song, it is adding one: `asked` is the file or the link it comes from. */
+export interface Task {
+  id: string; kind: "chords" | "voice" | "lyrics"; status: "bringing" | "waiting" | "working"; song: string | null;
+  name?: string; asked?: string; step?: Step; part?: number; size?: number;
 }
 /** A version from before the chords were detected again. `moment` is when it was set aside, in milliseconds, and names it. */
 export interface Earlier { moment: number; corrected: number | null }
@@ -88,10 +97,14 @@ export function changeCover(id: string, picture: File) {
 }
 export const describeSong = (id: string, title: string, artist: string) =>
   call(`/${id}/details`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, artist }) });
-/** Hears the song again. It takes as long as adding it. The version it replaces is kept. */
-export const redetect = (id: string) => call(`/${id}/redetect`, { method: "POST" });
+/** Hears the song again. It takes as long as adding it. The version it replaces is kept. False if it was taken out of the queue before. */
+export const redetect = (id: string): Promise<boolean> => call(`/${id}/redetect`, { method: "POST" }).then((r) => r.json()).then((body) => body.redetected);
 export const getEarlier = (id: string): Promise<Earlier[]> => call(`/${id}/earlier`).then((r) => r.json());
 export const bringBack = (id: string, moment: number) => call(`/${id}/earlier/${moment}`, { method: "POST" });
+
+export const getWork = (): Promise<Task[]> => fetch("/api/work").then((r) => { if (!r.ok) throw new Error(); return r.json(); });
+/** Takes out something that waits. */
+export const dropTask = (id: string) => fetch(`/api/work/${id}`, { method: "DELETE" });
 
 const json = (method: string, body: object): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export const getLyrics = (id: string): Promise<Lyrics> => call(`/${id}/lyrics`).then((r) => r.json());

@@ -1,6 +1,7 @@
 """What the home screen does with a saved song: its cover and details, hearing its chords again, and going back."""
 import secrets
 import time
+from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
 from typing import Annotated
@@ -12,6 +13,7 @@ from pydantic import BaseModel, StringConstraints
 from .analysis import analyse
 from .audio import UnreadableMedia, artist_of, cover_of
 from .store import Store, corrected, swap
+from .work import Dropped, Work
 
 HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
 COVER = "cover.jpg"
@@ -38,10 +40,9 @@ def keep_cover(folder: Path, source: Path, duration: float = 0) -> int:
     return round(time.time() * 1000)
 
 
-def routes(store: Store, writing: Lock) -> APIRouter:
+def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str], dict]) -> APIRouter:
     router = APIRouter(prefix="/api/songs")
     looking = Lock()
-    listening: set[str] = set()
 
     def change(song_id: str, **fields) -> None:
         with writing:
@@ -49,7 +50,8 @@ def routes(store: Store, writing: Lock) -> APIRouter:
 
     @router.get("")
     def songs():
-        return [{**song, "listening": song["id"] in listening} for song in store.list()]
+        listening = work.rehearing()
+        return [{**song, **heard_so_far(song["id"]), "listening": song["id"] in listening} for song in store.list()]
 
     @router.post("/covers")
     def look():
@@ -108,11 +110,19 @@ def routes(store: Store, writing: Lock) -> APIRouter:
     @router.post("/{song_id}/redetect")
     def redetect(song_id: str):
         """Hears the song again and replaces its chords. The version it had is set aside first."""
-        song = store.load(song_id)
-        if song_id in listening:
+        store.load(song_id)
+        if song_id in work.rehearing():
             raise HTTPException(409, "Ya se están buscando los acordes de esta canción.")
-        listening.add(song_id)
-        folder = store.folder(song_id)
+        with work.listed("chords", song=song_id) as task:
+            try:
+                work.turn(task)
+            except Dropped:
+                return {"redetected": False}
+            hear_again(song_id)
+        return {"redetected": True}
+
+    def hear_again(song_id: str) -> None:
+        song, folder = store.load(song_id), store.folder(song_id)
         heard = folder / f"heard-{secrets.token_hex(4)}.npz"
         try:
             result = analyse(folder / song["media"], heard)
@@ -127,8 +137,6 @@ def routes(store: Store, writing: Lock) -> APIRouter:
             raise KeyError(song_id)  # deleted meanwhile
         finally:
             heard.unlink(missing_ok=True)
-            listening.discard(song_id)
-        return {"redetected": True}
 
     @router.get("/{song_id}/earlier")
     def earlier(song_id: str):

@@ -25,6 +25,7 @@ from .harmony import NO_CHORD, QUALITIES
 from .library import HEARD, new_chart
 from .network import allowed_host, lan_addresses
 from .store import Store
+from .work import Dropped, Work
 
 PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".webm"}
 # Windows can have these registered wrongly, and browsers then refuse to run the page or play the song.
@@ -104,7 +105,7 @@ def web_copy(source: Path) -> Path:
 def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     app = FastAPI(title="Chord Maker", docs_url=None, redoc_url=None, openapi_url=None)
     store = app.state.store = Store(data)
-    writing, hearing = Lock(), Lock()
+    writing, hearing, work = Lock(), Lock(), Work()
     recordings = Sound()
 
     @app.middleware("http")
@@ -136,13 +137,19 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         fetched = data / lyrics.WEIGHTS
         return {"models": models.installed(fetched), "folders": {"app": str(models.HERE), "fetched": str(fetched)}}
 
-    def add(bring: Callable[[Path], tuple[Path, str]]) -> dict:
-        """A new song. `bring` puts the file in the folder of the song, and says where it is and what to call it."""
+    def add(asked: str, bring: Callable[[Path], tuple[Path, str]]) -> dict:
+        """A new song. `bring` puts the file in the folder of the song, and says where it is and what to call it. `asked` is the file or the link the person gave."""
+        with work.listed("chords", "bringing", name=asked, asked=asked) as task:
+            return bring_in(task, bring)
+
+    def bring_in(task: dict, bring: Callable[[Path], tuple[Path, str]]) -> dict:
         song_id = secrets.token_hex(6)
         folder = store.folder(song_id)
         folder.mkdir()
         try:
             media, title = bring(folder)
+            task["name"] = title
+            work.turn(task)
             origin = {"file": title, "size": media.stat().st_size}  # to know it again, also if the person changes the title
             result = analyse(media, folder / HEARD)
             looks = {"artist": artist_of(media), "cover": library.keep_cover(folder, media, result["duration"])}
@@ -158,6 +165,9 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         except links.BadLink as problem:
             shutil.rmtree(folder)
             raise HTTPException(422, str(problem))
+        except Dropped:
+            shutil.rmtree(folder)
+            raise HTTPException(409, "Se quitó de la cola antes de empezar.")
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -171,11 +181,11 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             with media.open("wb") as out:
                 shutil.copyfileobj(file.file, out)
             return media, Path(name).stem[:200] or "Canción"
-        return add(bring)
+        return add(name, bring)
 
     @app.post("/api/songs/link")
     def add_link(link: Link):
-        return add(lambda folder: links.fetch(link.url, folder))
+        return add(link.url, lambda folder: links.fetch(link.url, folder))
 
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
@@ -202,9 +212,32 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         if not found.is_file():
             with hearing:
                 if not found.is_file():
-                    melody.keep(found, melody.listen(found.with_name(song["media"])))
+                    with work.listed("voice", song=song["id"]):
+                        melody.keep(found, melody.listen(found.with_name(song["media"])))
                     found.with_name(OLD_MELODY).unlink(missing_ok=True)
         return melody.tidy(melody.load(found), song)
+
+    desk = lyrics.Desk(store, sung)
+
+    def heard_so_far(song_id: str) -> dict:
+        """What there is of a song besides its chords."""
+        voice, words = store.folder(song_id) / MELODY, desk.saved(song_id)
+        return {"voice": "none" if not voice.is_file() else "ready" if melody.load(voice) else "silent",
+                "lyrics": "failed" if desk.jobs.get(song_id, {}).get("status") == "failed" else words.get("source", "written") if words.get("lines")
+                else "silent" if words.get("source") == "heard" else "none"}
+
+    @app.get("/api/work")
+    def at_work():
+        """What is being listened to and what waits, in the order it was asked for. The lyrics also listen to the voice, and that is not told apart."""
+        words = [{"id": f"lyrics-{song_id}", "kind": "lyrics", "song": song_id, **job, "status": "waiting" if job["step"] == "queue" else "working"}
+                 for song_id, job in list(desk.jobs.items()) if job["status"] == "working"]
+        busy = {task["song"] for task in words}
+        return [task for task in work.now() if task["kind"] != "voice" or task["song"] not in busy] + words
+
+    @app.delete("/api/work/{task_id}")
+    def drop(task_id: str):
+        """Takes out one that waits. The lyrics have their own way to stop."""
+        return {"dropped": work.drop(task_id)}
 
     @app.get("/api/songs/{song_id}/melody")
     def melody_of(song_id: str):
@@ -285,8 +318,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             raise HTTPException(422, "No se oye a nadie cantar en esta canción, así que no hay melodía que exportar.")
         return Response(midi.render(song, notes), media_type="audio/midi")
 
-    app.include_router(library.routes(store, writing))
-    app.include_router(lyrics.routes(store, sung))
+    app.include_router(library.routes(store, writing, work, heard_so_far))
+    app.include_router(lyrics.routes(desk))
 
     web = Path(__file__).parent / "web"
     if web.is_dir():
