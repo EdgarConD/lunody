@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, chords, harmony, notes, pdf, refine, reharmony, store, text
+from chordmaker import analysis, chords, harmony, melody, notes, pdf, refine, reharmony, store, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -511,3 +511,73 @@ def test_a_low_note_among_the_options_changes_the_bass():
     scores[:, chords.QUALITIES.index("maj")] = -0.1
     bass[:, 4] = np.log(0.8)
     assert chords.likeliest(scores, bass, 1) == [{"root": 0, "quality": "maj", "bass": 4}]
+
+
+def sing(*notes):
+    """A voice-like tone: (MIDI number or None, seconds) one after another, with vibrato and many harmonics."""
+    pitch = np.concatenate([np.full(int(melody.RATE * seconds), np.nan if note is None else note, float) for note, seconds in notes])
+    t = np.arange(len(pitch)) / melody.RATE
+    phase = np.cumsum(2 * np.pi * 440 * 2 ** ((np.nan_to_num(pitch, nan=60) + 0.25 * np.sin(2 * np.pi * 5.5 * t) - 69) / 12) / melody.RATE)
+    tone = sum(np.sin(h * phase) / h for h in range(1, 12))
+    return (tone * np.where(np.isnan(pitch), 0, 0.2)).astype(np.float32)
+
+
+def test_a_sung_line_becomes_notes():
+    voice = sing((None, 0.3), (69, 0.6), (71, 0.5), (None, 0.4), (81, 0.7), (None, 0.3))
+    pitch = melody.smooth(melody.follow(voice))
+    pitch[np.abs(voice[: len(pitch) * melody.STEP]).reshape(-1, melody.STEP).max(1) < 0.01] = np.nan
+    found = melody.cut(pitch, np.zeros(len(pitch)))
+    assert [n[2] for n in found] == [69, 71, 81]
+    assert np.allclose([n[:2] for n in found], [(0.3, 0.9), (0.9, 1.4), (1.8, 2.5)], atol=0.06)
+
+
+def test_the_melody_follows_the_corrected_chords():
+    heard = [[0.0, 0.5, 60, 0.0], [0.5, 0.6, 61, 0.0], [0.6, 1.0, 62, 0.0], [2.0, 2.5, 66, 0.3], [3.0, 3.5, 68, 0.1]]
+    song = {**written("C . . . | F . . ."), "beats": [b * 0.5 for b in range(8)], "duration": 4.0}
+    assert [n["note"] for n in melody.tidy(heard, song)] == [60, 62, 67, 68]  # an ornament joins its neighbour, a doubtful note moves
+    assert melody.tidy(heard, song)[0]["end"] == 0.6
+    song["chords"][1].update(root=2, quality="7")  # D7 has the F#
+    assert [n["note"] for n in melody.tidy(heard, song)] == [60, 62, 66, 68]
+
+
+def sung_over(line, *notes, **options):
+    song = {**written(line), "duration": 0.5 * len(written(line)["beats"]), **options}
+    song["beats"] = [b * 0.5 for b in range(len(song["beats"]))]
+    return song, reharmony.reharmonise(song, [{"start": s, "end": e, "note": n} for s, e, n in notes])
+
+
+def test_the_sixth_replaces_the_seventh_under_its_own_root():
+    song, plan = sung_over("C . F . | G . C .", (0.1, 0.9, 72), (1.0, 1.1, 77), (3.0, 3.9, 67))
+    names = [harmony.chord_name(c, song["keys"][0]) for c in reharmony.played(plan)]
+    assert names == ["C6", "Fmaj7", "G7", "Cmaj7"]  # over F the root only passes
+    assert "C5" in plan["changes"][0]["why"] and not any("clash" in c for c in plan["changes"])
+    assert "En 1 acorde" in plan["answers"][-1]["answer"]
+
+
+def test_a_clash_with_the_voice_is_marked_and_written():
+    song, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 76))
+    assert [c.get("clash") for c in plan["changes"]][1] == {"beats": [4], "text": "Puede chocar con la voz, que canta E5 sobre Csus4."}
+    assert any("Puede chocar con la voz" in line for line in text.reasons(song, plan))
+    kept, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 76), jazzKept=[4])
+    assert plan["answers"][-1]["answer"] == "Ningún cambio choca con ella."
+    _, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 73))  # it already clashed with the original
+    assert not any("clash" in c for c in plan["changes"])
+
+
+def test_every_quality_knows_what_can_be_sung_over_it():
+    assert set(reharmony.SINGABLE) == set(harmony.QUALITIES)
+
+
+def test_a_song_nobody_sings_has_no_melody_and_its_chart_stays(client, song):
+    folder = client.app.state.store.folder(song["id"])
+    chart = (folder / "song.json").read_bytes()
+    (folder / "melody.json").unlink(missing_ok=True)
+    assert client.get(f"/api/songs/{song['id']}/melody").json() == []
+    assert (folder / "melody.json").is_file() and (folder / "song.json").read_bytes() == chart
+    assert "No se oye a nadie" in client.get(f"/api/songs/{song['id']}/reharmony").json()["answers"][-1]["answer"]
+
+
+def test_notes_are_named_with_their_octave():
+    key = {"tonic": 2, "mode": "minor"}
+    assert harmony.sung_name(69, None, key) == "A4" and harmony.sung_name(60, None, key) == "C4"
+    assert harmony.sung_name(73, {"root": 9, "quality": "7"}, key) == "C#5" and harmony.sung_name(73, None, key) == "Db5"

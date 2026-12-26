@@ -3,7 +3,7 @@ import { playChords } from "./sound";
 
 /** What the song has, and how much the jazz version changes. */
 export function Answers({ plan, kept }: { plan: Plan | null; kept: number[] }) {
-  if (!plan) return <section className="answers" role="status">Preparando la versión jazz</section>;
+  if (!plan) return <section className="answers" role="status">Preparando la versión jazz. La primera vez escucha antes la voz.</section>;
   const used = plan.changes.filter((c) => !kept.includes(c.beat)).length;
   return (
     <section className="answers" aria-label="Análisis de la canción">
@@ -12,7 +12,7 @@ export function Answers({ plan, kept }: { plan: Plan | null; kept: number[] }) {
       </dl>
       <p>
         {used} de {plan.changes.length} cambios en uso, subrayados en la hoja. En pausa, haz clic en uno para ver el motivo, oírlo o dejar el original.
-        La app no oye la melodía: si un acorde choca con la voz, deja el original.
+        Los que van sobre fondo rojo pueden chocar con la voz.
       </p>
     </section>
   );
@@ -46,7 +46,7 @@ export function Proposal({ beat, plan, chords, keys, beats, kept, onKeep, onClos
         const off = kept.includes(change.beat);
         return (
           <div className="proposal" key={change.beat}>
-            <p><b>{chordName(original, key)} → {names(change.chords)}</b>{change.why}</p>
+            <p><b>{chordName(original, key)} → {names(change.chords)}</b>{change.why}{change.clash && <strong className="clash">{change.clash.text} Escúchalo y, si no te suena bien, deja el original.</strong>}</p>
             <button onClick={() => listen(change, [original])}>Oír original</button>
             <button onClick={() => listen(change, change.chords)}>Oír propuesta</button>
             <button className={off ? "primary" : ""} onClick={() => onKeep(off ? kept.filter((b) => b !== change.beat) : [...kept, change.beat])}>

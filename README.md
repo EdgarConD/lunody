@@ -22,12 +22,13 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 ## Cómo se usa
 
 - **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas. La barra espaciadora reproduce y pausa.
+- **Notas de la voz:** mientras suena la canción ves la nota que canta la voz, con su octava (`A4` es el la de 440 Hz), y las que vienen después. La primera vez que abres una canción tarda unos segundos en escucharlas, también en las que ya tenías guardadas. Se escriben según la tonalidad y los acordes, así que cambian si los corriges.
 - **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones. "Quizá" ofrece los acordes más probables según lo que se oye en ese tramo, y "O bien", otros nombres para las mismas notas, como `Gb/Ab` en lugar de `Absus4`.
 - **Dos acordes en un pulso:** escribe los dos juntos, `Bb/D Eb`, o pulsa "Partir el pulso en dos" y añade el segundo. En el texto exportado van entre corchetes, `[Bb/D Eb]`.
 - **Exportar texto:** guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app.
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
 - **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Para moverlos o quitarlos, usa "Tonalidad desde aquí" en el pulso donde cambia.
-- **Versión jazz:** responde cinco preguntas sobre los acordes de la canción y propone una rearmonización. Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. Con los volúmenes de "Música" y "Acordes" los oyes juntos o por separado; si en tu equipo los acordes entran tarde o pronto, corrígelo en "Entran". La app no oye la melodía, así que un acorde propuesto puede chocar con ella.
+- **Versión jazz:** responde cinco preguntas sobre los acordes de la canción y propone una rearmonización. Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. Con los volúmenes de "Música" y "Acordes" los oyes juntos o por separado; si en tu equipo los acordes entran tarde o pronto, corrígelo en "Entran". Compara cada propuesta con lo que canta la voz: si la voz sostiene la raíz, propone la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`), y los demás acordes que pueden chocar salen sobre fondo rojo.
 - **Más atrevida:** cuando un acorde dura dos compases, el segundo cambia de color sobre la misma raíz, de m9 a m(maj9) o de maj9 a maj9#5, en lugar de abrirse con sus4 o sus2. Está apagada hasta que la marques.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 
@@ -52,6 +53,9 @@ Los acordes de paso que duran un pulso se le escapan con facilidad, y los de med
 El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave, y se le escapan muchos.
 En cuatro canciones encontró el 56 %, el 61 %, el 67 % y el 75 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
 
+Las notas de la voz son una guía, no una transcripción. En 20 voces de [Vocadito](https://zenodo.org/records/5578807) mezcladas con música, el 55 % coincide en inicio y tono con lo que anotó una persona; dos personas coinciden entre sí en el 73 %.
+Después la app acerca a la tonalidad o al acorde las notas breves o dudosas, y ese paso puede borrar un cromatismo real. Por eso un aviso de choque puede estar equivocado, o faltar.
+
 ## Desarrollo
 
 ```
@@ -65,6 +69,7 @@ npm test && npm run build                   # la compila en chordmaker/web
 Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`).
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
+`tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
 `tools/practice_songs.py` y `tools/train_refiner.py` vuelven a entrenar la red que afina el tipo de acorde.
 
 ## Créditos
@@ -72,6 +77,8 @@ La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py
 - Acordes: [BTC](https://github.com/jayg996/BTC-ISMIR19), Park et al., ISMIR 2019 (MIT).
 - Tipo de acorde (maj7, m7b5, dim, aug): red propia, entrenada con canciones generadas con el banco de sonidos FluidR3 (Frank Wen, MIT) y con [GuitarSet](https://zenodo.org/records/3371780), Xi et al., ISMIR 2018 (CC BY 4.0).
 - Pulso y compases: [Beat This!](https://github.com/CPJKU/beat_this), Foscarin et al., ISMIR 2024, convertido por [beat-this-rs](https://github.com/danigb/beat-this-rs) (MIT).
+- Voz separada de la música: [Spleeter](https://github.com/deezer/spleeter), Hennequin et al., [JOSS 2020](https://doi.org/10.21105/joss.02154) (MIT), convertido por [sherpa-onnx](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems).
+- Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
 - Tipografías: Archivo (OFL) y DejaVu.
 
 El código de Chord Maker tiene licencia MIT. Las licencias de lo demás están en `licenses/`.

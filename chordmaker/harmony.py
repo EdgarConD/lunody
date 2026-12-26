@@ -62,6 +62,10 @@ def key_at(keys: list[dict], beat: int) -> dict:
     return [k for k in keys if k["beat"] <= beat][-1]
 
 
+def in_key(note: int, key: dict) -> bool:
+    return (note - key["tonic"]) % 12 in ((0, 2, 4, 5, 7, 9, 11) if key["mode"] == "major" else (0, 2, 3, 5, 7, 8, 10))
+
+
 def root_name(root: int, quality: str, key: dict) -> str:
     """Chords from outside the key are named as in sheet music: Bbmaj7 in D major, but C#dim in D minor."""
     degree = (root - key["tonic"] - (0 if key["mode"] == "major" else 3)) % 12
@@ -91,6 +95,15 @@ def chord_note(root_letter: str, root: int, note: int, quality: str) -> str | No
     place = OTHER_LETTERS.get((quality, step), LETTERS_ABOVE[step])
     letter = letters[(letters.index(root_letter) + place) % 7]
     return next((name for name in (letter, letter + "#", letter + "b") if name in (SHARPS[note], FLATS[note])), None)
+
+
+def sung_name(note: int, chord: dict | None, key: dict) -> str:
+    """A note with its octave, A4 for 440 Hz, spelled as in the chord that sounds: C#5 over A7 in D minor."""
+    spelled = None
+    if chord and chord["root"] is not None:
+        letter = root_name(chord["root"], chord["quality"], key)[0]
+        spelled = chord_note(letter, chord["root"], note % 12, chord["quality"])
+    return f"{spelled or note_names(key['tonic'], key['mode'])[note % 12]}{note // 12 - 1}"
 
 
 def numbered_bars(song: dict) -> list[tuple[int, int, int]]:

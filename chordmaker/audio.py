@@ -1,4 +1,4 @@
-"""Decode any audio or video file to mono samples with the bundled ffmpeg."""
+"""Decode any audio or video file to samples with the bundled ffmpeg."""
 import re
 import subprocess
 from pathlib import Path
@@ -15,14 +15,16 @@ class UnreadableMedia(Exception):
     pass
 
 
-def decode(path: Path) -> np.ndarray:
+def decode(path: Path, rate: int = SAMPLE_RATE, channels: int = 1) -> np.ndarray:
+    """The samples, with one row per channel when there are several."""
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", "-i", str(path), "-map", "0:a:0",
-           "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "-"]
+           "-ac", str(channels), "-ar", str(rate), "-f", "f32le", "-"]
     result = subprocess.run(cmd, capture_output=True)
-    samples = np.frombuffer(result.stdout[: len(result.stdout) // 4 * 4], dtype=np.float32)
-    if len(samples) < SAMPLE_RATE:
+    whole = 4 * channels
+    samples = np.frombuffer(result.stdout[: len(result.stdout) // whole * whole], dtype=np.float32)
+    if len(samples) < rate * channels:
         raise UnreadableMedia(result.stderr.decode(errors="replace").strip()[-300:])
-    return samples
+    return samples if channels == 1 else samples.reshape(-1, channels).T
 
 
 def tuning_of(samples: np.ndarray) -> float:

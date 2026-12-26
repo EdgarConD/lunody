@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getExport, getOptions, getPlan, mediaUrl } from "./api";
+import { getExport, getMelody, getOptions, getPlan, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
 import { Answers, Proposal } from "./Jazz";
 import { Sheet } from "./Sheet";
 import { follow, setChordLevel, setRecordingLevel, wake } from "./sound";
 import { useChart } from "./useChart";
+import { Voice } from "./Voice";
 
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 /** How loud the recording and the chords sound, from 0 to 1. Each version remembers its own. */
@@ -34,6 +35,14 @@ function savedEarly(): number {
   }
 }
 
+function savedVoice(): boolean {
+  try {
+    return localStorage.getItem("voice") !== "off";
+  } catch {
+    return true;
+  }
+}
+
 function remember(name: string, value: string) {
   try { localStorage.setItem(name, value); } catch { /* private browsing: not remembered */ }
 }
@@ -50,6 +59,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [error, setError] = useState("");
   const [jazz, setJazz] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [melody, setMelody] = useState<SungNote[] | null>(null);
+  const [unheard, setUnheard] = useState(false);
+  const [showVoice, setShowVoice] = useState(savedVoice);
   const [allLevels, setAllLevels] = useState(savedLevels);
   const levels: Levels = allLevels[jazz ? "jazz" : "original"];
   const withChords = levels.chords > 0;
@@ -61,10 +73,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const kept = chart.jazzKept;
   const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept) : chart.chords), [jazz, plan, kept, chart.chords]);
   const boldBars = plan?.bold.map((b) => bars[lastAtOrBefore(bars, b, (bar) => bar.first)].number).join(", ");
-  const changed = useMemo(() => {
-    if (!jazz || !plan) return undefined;
-    return new Set(plan.changes.filter((c) => !kept.includes(c.beat)).flatMap((c) => c.chords.map((one) => one.beat)));
-  }, [jazz, plan, kept]);
+  const used = useMemo(() => (jazz && plan ? plan.changes.filter((c) => !kept.includes(c.beat)) : []), [jazz, plan, kept]);
+  const changed = useMemo(() => new Set(used.flatMap((c) => c.chords.map((one) => one.beat))), [used]);
+  const clashing = useMemo(() => new Set(used.flatMap((c) => c.clash?.beats ?? [])), [used]);
   const onset = useCallback((b: number) => secondsAt(beats, b, duration), [beats, duration]);
   const halves = useMemo(() => new Set(shown.map((c) => c.beat).filter((b) => b % 1 !== 0)), [shown]);
   const whole = lastAtOrBefore(beats, time + 0.02, (t) => t);
@@ -119,7 +130,15 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     let stale = false;
     getPlan(song.id).then((found) => { if (!stale) setPlan(found); }, (reason: Error) => { if (!stale) setError(reason.message); });
     return () => { stale = true; };
-  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar, chart.jazzBold]);
+  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar, chart.jazzKept, chart.jazzBold]);
+
+  // The melody is written in the key and the chords of the chart, so it follows the corrections too.
+  useEffect(() => {
+    if (!showVoice || !saved) return;
+    let stale = false;
+    getMelody(song.id).then((found) => { if (!stale) { setMelody(found); setUnheard(false); } }, () => { if (!stale) setUnheard(true); });
+    return () => { stale = true; };
+  }, [showVoice, saved, song.id, chart.chords, chart.keys]);
 
   useEffect(() => {
     const player = media.current;
@@ -228,6 +247,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; e.currentTarget.currentTime = wanted.current; }}
             onError={() => setError("No se pudo cargar el audio de esta canción.")} />
         </div>
+        {showVoice && <Voice notes={melody} failed={unheard} time={time} beats={beats} chords={chart.chords} keys={chart.keys} />}
         <div className="transport">
           <button className="play" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /></svg>
@@ -260,6 +280,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
               setLoop(e.target.checked ? { from: here, to: Math.min(here + 3, bars.length - 1) } : null);
             }} />
             Repetir
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={showVoice} onChange={(e) => { setShowVoice(e.target.checked); remember("voice", e.target.checked ? "on" : "off"); }} />
+            Notas de la voz
           </label>
           {loop && (
             <span className="loop">
@@ -315,7 +339,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           : <span>No quedan acordes dudosos</span>}
       </div>}
 
-      <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} changed={changed}
+      <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} changed={changed} clashing={clashing}
         selected={selected} loop={loop} playing={playing} onSelect={select} />
 
       {selected !== null && jazz && plan && (

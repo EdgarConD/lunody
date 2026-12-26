@@ -7,8 +7,12 @@ export interface Chord { beat: number; root: number | null; quality: string; bas
 /** The part of a song a person can change. */
 export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzBold: boolean }
 export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
-/** One proposal of the jazz version: the chords it writes, up to the beat where they stop. */
-export interface Change { beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; why: string; chords: Chord[] }
+/** A note of the voice, in seconds. 69 is A4. */
+export interface SungNote { start: number; end: number; note: number }
+/** One proposal of the jazz version: the chords it writes, up to the beat where they stop. `clash` is there when the voice may rub against some of them. */
+export interface Change {
+  beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; why: string; chords: Chord[]; clash?: { beats: number[]; text: string };
+}
 /** `bold` lists the beats that the bolder version colours differently, whether or not it is on. */
 export interface Plan { answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[]; bold: number[] }
 export interface Bar { first: number; last: number; number: number }
@@ -101,6 +105,12 @@ export function chordName({ root, quality, bass }: Pick<Chord, "root" | "quality
   const text = name + QUALITIES[quality][0];
   if (bass === null || bass === root) return text;
   return `${text}/${chordNote(name[0], root, bass, quality) ?? noteNames(key)[bass]}`;
+}
+
+/** A note with its octave, spelled as in the chord that sounds: C#5 over A7 in D minor. chordmaker/harmony.py does the same for the text. */
+export function sungName(note: number, chord: Named | undefined, key: Key): string {
+  const spelled = chord && chord.root !== null ? chordNote(rootName(chord.root, chord.quality, key)[0], chord.root, note % 12, chord.quality) : undefined;
+  return `${spelled ?? noteNames(key)[note % 12]}${Math.floor(note / 12) - 1}`;
 }
 
 export function keyName(key: Key): string {

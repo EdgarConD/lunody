@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, shortlist, type Chord, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Chord, type Plan } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -130,4 +130,10 @@ test("a ninth never sticks out above the other chords", () => {
   expect(upperNotes(6, "maj9")).toEqual([54, 58, 61, 65, 68]);
   expect(upperNotes(8, "9").sort()).toEqual([58, 60, 63, 66]); // Ab9 over its bass
   for (let root = 0; root < 12; root++) for (const quality of ["9", "min9", "maj9", "maj9#5"]) expect(Math.max(...upperNotes(root, quality))).toBeLessThan(71);
+});
+
+test("a sung note is named with its octave and spelled as in its chord", () => {
+  const minor = { tonic: 2, mode: "minor" as const };
+  expect([69, 60, 81, 73].map((n) => sungName(n, undefined, minor))).toEqual(["A4", "C4", "A5", "Db5"]);
+  expect(sungName(73, chord(0, 9, "7"), minor)).toBe("C#5");
 });

@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import pdf, reharmony, text
+from . import melody, pdf, reharmony, text
 from .analysis import analyse, hear_again, options
 from .audio import UnreadableMedia, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -30,6 +30,7 @@ for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/m
                      ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
     mimetypes.add_type(kind, ending)
 HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
+MELODY = "melody.json"  # the notes the voice sings, as they were heard
 Pitch = Field(ge=0, le=11)
 # A chord can also start halfway through a beat, as 74.5. Whole beats stay whole numbers, because they index lists.
 ChordBeat = Annotated[float, Field(ge=0, multiple_of=0.5), AfterValidator(lambda beat: int(beat) if beat == int(beat) else beat)]
@@ -144,9 +145,25 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
                     hear_again(heard.with_name(song["media"]), song["beats"], heard)
         return options(heard, first, last)
 
+    def sung(song: dict) -> list[dict]:
+        """The melody, written for the chords the song has now. The first time a song needs it, it listens to the voice."""
+        found = store.folder(song["id"]) / MELODY
+        if not found.is_file():
+            with hearing:
+                if not found.is_file():
+                    melody.keep(found, melody.listen(found.with_name(song["media"])))
+        return melody.tidy(melody.load(found), song)
+
+    @app.get("/api/songs/{song_id}/melody")
+    def melody_of(song_id: str):
+        return sung(store.load(song_id))
+
+    def jazz_plan(song: dict) -> dict:
+        return reharmony.reharmonise(song, sung(song))
+
     @app.get("/api/songs/{song_id}/reharmony")
     def reharmonised(song_id: str):
-        return reharmony.reharmonise(store.load(song_id))
+        return jazz_plan(store.load(song_id))
 
     @app.put("/api/songs/{song_id}")
     def update(song_id: str, edits: Edits):
@@ -180,7 +197,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     def chart(song_id: str, version: Literal["original", "jazz"] = "original"):
         song = store.load(song_id)
         if version == "jazz":
-            song = reharmony.jazz_song(song, reharmony.reharmonise(song))
+            song = reharmony.jazz_song(song, jazz_plan(song))
         return Response(pdf.render(song), media_type="application/pdf")
 
     @app.get("/api/songs/{song_id}/text")
@@ -188,7 +205,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         song = store.load(song_id)
         if version == "original":
             return Response(text.render(song), media_type="text/plain")
-        plan = reharmony.reharmonise(song)
+        plan = jazz_plan(song)
         return Response(text.render(reharmony.jazz_song(song, plan), text.reasons(song, plan)), media_type="text/plain")
 
     web = Path(__file__).parent / "web"

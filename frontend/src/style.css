@@ -70,6 +70,21 @@ h1 { margin: 0 0 2rem; max-width: 14ch; font-size: clamp(2.6rem, 7vw, 5rem); lin
 .next b { color: #fff; font-size: 1.9rem; font-stretch: 80%; margin-left: 0.3rem; }
 video { height: 9rem; max-width: 40%; background: #000; border-radius: 4px; }
 video.sound-only { display: none; }
+.voice { display: flex; align-items: stretch; gap: 1rem; height: 6.2rem; margin: 0 0 0.7rem; }
+.voice.empty { align-items: center; color: var(--petrol-light); }
+.sung { display: grid; align-content: center; flex: 0 0 5.6rem; margin: 0; }
+.sung span { color: var(--petrol-light); }
+.sung strong { font-size: 2.9rem; line-height: 1.05; font-weight: 750; font-stretch: 80%; color: var(--amber); }
+.sung.resting strong { color: var(--petrol-light); }
+.lane { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--petrol-dark); border-radius: 4px; }
+.lane::after { content: ""; position: absolute; inset: 0 auto 0 25%; width: 2px; background: var(--amber); }
+.run { position: absolute; inset: 0.3rem auto 0.3rem 25%; will-change: transform; }
+.run span {
+  position: absolute; bottom: calc(var(--height) * (100% - 1.25rem)); height: 1.25rem; padding-left: 0.2rem; overflow: hidden; border-radius: 3px;
+  background: var(--petrol-light); color: var(--ink); font-size: 0.85rem; font-weight: 650; font-stretch: 75%; line-height: 1.25rem; white-space: nowrap;
+  border-right: 1px solid var(--petrol-dark);
+}
+.run .singing { background: var(--amber); }
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; }
 .transport input[type="range"] { flex: 1 1 10rem; min-width: 6rem; accent-color: var(--amber); }
 .transport .level input { flex: none; width: 6.5rem; }
@@ -93,7 +108,7 @@ button, a, select, .beat { touch-action: manipulation; }
   display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 1.7rem;
 }
 .song { padding-bottom: 22rem; }
-.bar { container-type: inline-size; position: relative; display: grid; height: 4.2rem; border-left: 2px solid var(--ink); scroll-margin: 18rem 0 20rem; }
+.bar { container-type: inline-size; position: relative; display: grid; height: 4.2rem; border-left: 2px solid var(--ink); scroll-margin: 25rem 0 20rem; }
 .bar:nth-child(4n), .bar:last-child { border-right: 2px solid var(--ink); }
 .number { position: absolute; top: -1.25rem; left: 0; font-size: 0.8rem; color: var(--soft); }
 .modulation { position: absolute; top: -1.4rem; left: 1.7rem; font-size: 0.9rem; font-weight: 700; color: var(--petrol); white-space: nowrap; }
@@ -112,6 +127,7 @@ button, a, select, .beat { touch-action: manipulation; }
 }
 .proposed { color: var(--petrol); box-shadow: inset 0 -0.22em var(--amber); }
 .doubtful { color: var(--berry); text-decoration: underline dotted 2px; text-underline-offset: 0.2em; }
+.chord.clashing { padding: 0 0.2rem; margin-left: -0.2rem; background: var(--berry); box-shadow: none; color: #fff; border-radius: 3px; }
 .same { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.4rem; color: var(--soft); pointer-events: none; }
 
 .editor {
@@ -128,6 +144,7 @@ button, a, select, .beat { touch-action: manipulation; }
 .proposal + .proposal { border-top: 1px solid #b9cccc; }
 .proposal p { flex: 1 1 22rem; margin: 0; }
 .proposal b { font-size: 1.3rem; font-stretch: 80%; margin-right: 0.6rem; }
+.proposal .clash { display: block; color: var(--berry); }
 .choices { display: grid; gap: 0.4rem; }
 fieldset { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; border: 0; }
 legend { float: left; width: 3.2rem; padding: 0.3rem 0; }
@@ -146,6 +163,9 @@ fieldset button[aria-pressed="true"] { background: var(--petrol); border-color: 
   .answers dl { grid-template-columns: 1fr; }
   .answers dd { margin-bottom: 0.4rem; }
   video { height: 5.5rem; }
+  .voice { height: 5rem; }
+  .sung { flex-basis: 4.2rem; }
+  .sung strong { font-size: 2.2rem; }
   .doubts { margin-left: 0; }
 }
 @media (max-height: 640px) {

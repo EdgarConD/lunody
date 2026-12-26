@@ -59,8 +59,9 @@ def reasons(song: dict, plan: dict) -> list[str]:
         before = [c for c in plan["base"] if c["beat"] <= change["beat"]][-1]
         old, *new = (chord_name(c, key_at(song["keys"], change["beat"])) for c in (before, *change["chords"]))
         number, first = bar_of[int(change["beat"])]
-        lines.append(f"# compás {number}, pulso {place(change['beat'], first)}: {old} -> {' '.join(new)}. {change['why']}")
-    return ["# Cambios de la versión jazz (original -> jazz). No se han comparado con la melodía:", *lines] if lines else ["# Sin cambios."]
+        lines.append(f"# compás {number}, pulso {place(change['beat'], first)}: {old} -> {' '.join(new)}. {change['why']}"
+                     + (f" {change['clash']['text']}" if "clash" in change else ""))
+    return ["# Cambios de la versión jazz (original -> jazz):", *lines] if lines else ["# Sin cambios."]
 
 
 def render(song: dict, notes: list[str] | None = None) -> str:
