@@ -500,6 +500,20 @@ def test_a_place_offers_several_options():
     assert ways("C . . . | Dm . . . | C . . .", 3, level=2) == ["C#dim7", "A7b9", "A7", "A7sus4", "Cmaj7/E"]
 
 
+def test_the_bold_colour_on_one_bar_goes_with_the_voice():
+    plain = lambda plan: [c["beat"] for c in plan["changes"] if any(o["id"] == "colour" for o in c["options"])]
+    advice = lambda plan: [c["beat"] for c in plan["changes"] if c["options"][0]["id"] == "colour"]
+    line = "Fmaj7 . . . | G7 . . . | " * 6 + "C . . ."  # the C# of Fmaj9#5 walks up to the D of G7
+    _, silent = sung_over(line, jazzLevel=3)
+    assert advice(silent) == [2, 34]  # eight bars apart while nobody sings
+    _, sung = sung_over(line, (9.0, 9.9, 76), (13.0, 13.9, 74), jazzLevel=3)  # E is in Fmaj9#5, D is not
+    assert 18 in advice(sung) and 26 not in advice(sung)
+    assert next(c for c in sung["changes"] if c["beat"] == 18)["options"][0]["why"].startswith("Va con la voz")
+    _, rubbing = sung_over(line, (9.0, 9.9, 72), jazzLevel=3)  # C against C#
+    assert 18 not in advice(rubbing)
+    assert advice(sung_over(line, (9.0, 9.9, 76), jazzLevel=2)[1]) == [] == plain(sung_over(line, jazzLevel=1)[1])
+
+
 def test_no_option_breaks_what_a_musician_already_ruled_out():
     minor_then_fourth = "Dm . . . | G . . . | Gm . . . | C . . . | F . . . | Em . . . | Am . . . | C . . ."
     for level in (1, 2, 3):

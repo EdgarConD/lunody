@@ -1,13 +1,14 @@
 """A first jazz version of a song, worked out from its chords and checked against the notes the voice sings."""
 from . import explain
 from .harmony import QUALITIES, chord_name, in_key, key_at, numbered_bars, sung_name
-from .melody import spans
+from .melody import seconds_at, spans
 
 DOMINANTS = ("7", "9", "13", "7b9", "7#9", "7#5", "7#11", "7#5b9", "7sus4")
 MINORS = ("min", "min7", "min9", "min6", "minmaj7", "minmaj9")
 PLAIN = ("maj", "min", "dim", "aug", "add9", "sus2", "sus4")  # no sixth and no seventh
 TENSIONS = ("9", "maj9", "min9", "add9", "7b9", "7#9", "7#5", "7#11", "13", "min9b5", "7#5b9", "maj7b5", "maj9#5", "minmaj9")
 SIMPLE, COMPLEX = 0.25, 0.6  # share of the time with sevenths, sixths or tensions
+PHRASE = 4  # bars from one bold colour to the next one recommended on a single bar
 APART = 2  # bars between two chords added only for movement, so the song stays recognisable
 
 # Semitones above the root that a voice can hold over each chord. The rest rub against one of its notes.
@@ -232,6 +233,7 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
         return [*([altered, plain] if minor else [plain]), option("7sus4", 2, f"{why} Va suspendido, para llegar con más calma.", end, chord(beat, root, "7sus4"))]
 
     last_added = -APART * bar
+    single = []  # bold colours on one bar, which are recommended only where they fit best
     settled = {}  # what each part turns into, for the changes that come back to it
     for i, c in enumerate(parts):
         if c["root"] is None:
@@ -328,7 +330,7 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
                                    chord(enters, c["root"], {"maj9": "maj7", "min9": "min7"}.get(quality, quality), third), move="inversion"))
             if propose("passing", enters, *ways):
                 last_added = c["end"]
-        # Where nothing else moves, the last half can take the bolder colour, if the raised note walks by semitone into the next chord.
+        # The last half can take the bolder colour, if the raised note walks by semitone into the next chord.
         colour = bolder(c, quality)
         if level == 3 and colour and not moved and c["bass"] is None and tail > c["beat"] and c["quality"] not in ("dim", "dim7", "hdim7", "aug"):
             raised = c["root"] + (8 if colour == "maj9#5" else 11)
@@ -337,8 +339,14 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
                               chord(tail, c["root"], colour), move="colour")
                 if tail in places:
                     places[tail]["options"].append(rise)
-                elif c["beat"] in places:
-                    places[c["beat"]]["options"].append({**rise, "chords": [chord(c["beat"], c["root"], quality), *rise["chords"]]})
+                    continue
+                if c["beat"] in places:
+                    rise["chords"].insert(0, chord(c["beat"], c["root"], quality))
+                    places[c["beat"]]["options"].append(rise)
+                else:
+                    propose("held", tail, rise)
+                on = any((after["root"] + step - raised) % 12 == 1 for step in QUALITIES[after["quality"]][1])
+                single.append({"place": places[c["beat"] if c["beat"] in places else tail], "option": rise, "beat": tail, "goes_on": on})
 
     # The original stays under each change, so leaving one out gives back what was there.
     base = [{k: c[k] for k in ("beat", "root", "quality", "bass", "doubtful")} for c in parts]
@@ -349,8 +357,10 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
         for o in change["options"]:
             o["limits"] = " ".join(filter(None, (o["limits"], explain.outside(o["chords"], original, key)))) or None
     replies = answers(song, found)
+    sixths = listen(song, base, changes, melody) if melody is not None else 0
+    advise_colours(changes, single, melody or [], song)
+    changes = [c for c in changes if c["options"]]
     if melody is not None:
-        sixths = listen(song, base, changes, melody)
         if found["total"]:
             replies.append({"question": "¿Choca con la voz?", "answer": beside_voice(song, changes, melody, sixths)})
     return {"level": found["level"], "answers": replies, "base": base, "changes": changes}
@@ -424,6 +434,34 @@ def listen(song: dict, base: list[dict], changes: list[dict], melody: list[dict]
             change["options"].sort(key=lambda o: o is not calm)
         sixths += len(first["chords"]) == 1 and first is not change["options"][0] and chosen(change, picked) is change["options"][0]
     return sixths
+
+
+def advise_colours(changes: list[dict], single: list[dict], melody: list[dict], song: dict):
+    """Recommend the bold colour on a single bar where the voice sings one of its notes or, if nobody sings, where it leads up to the next chord.
+
+    Once in a phrase at most, or in two where nobody sings: more often it would stop being a surprise. Elsewhere it stays as an option, unless the place has no other.
+    """
+    apart = PHRASE * song["beatsPerBar"]
+    taken = [c["beat"] for c in changes if c["options"][0]["id"] == "colour" and not any(c is one["place"] for one in single)]
+    fitting = []
+    for one in single:
+        c = one["option"]["chords"][-1]
+        start, end = (seconds_at(song, beat) for beat in (one["beat"], one["option"]["end"]))
+        held = [n["note"] for n in melody if min(end, n["end"]) - max(start, n["start"]) >= HELD]
+        with_voice = any((note - c["root"]) % 12 in QUALITIES[c["quality"]][1] for note in held)
+        if "clash" not in one["option"] and (with_voice or not held and one["goes_on"]):
+            fitting.append((not with_voice, one["beat"], one))
+    for silent, beat, one in sorted(fitting, key=lambda f: f[:2]):
+        if all(abs(beat - other) >= (2 * apart if silent else apart) for other in taken):
+            taken.append(beat)
+            rise = one["option"]
+            if not silent:
+                rise["why"] = f"Va con la voz, que canta una de sus notas. {rise['why']}"
+            one["place"]["options"].sort(key=lambda o: o is not rise)
+            one["advised"] = True
+    for one in single:
+        if "advised" not in one and one["place"]["options"] == [one["option"]]:
+            one["place"]["options"] = []
 
 
 def clash(note: int, c: dict) -> bool:
