@@ -4,6 +4,8 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
+from .work import breathe
+
 MODELS = Path(__file__).parent / "models"
 FPS = 50
 CHUNK = 1500
@@ -24,6 +26,7 @@ class BeatTracker:
             starts[-1] = size - (CHUNK - BORDER)
         beat, down = np.full(size, -1000.0), np.full(size, -1000.0)
         for start in reversed(starts):  # earlier chunks win where two overlap
+            breathe()
             piece = mel[max(start, 0): min(start + CHUNK, size)]
             pad = (max(0, -start), max(0, min(BORDER, start + CHUNK - size)))
             piece = np.pad(piece, (pad, (0, 0)))

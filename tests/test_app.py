@@ -1252,7 +1252,7 @@ def test_a_song_that_cannot_be_heard_again_keeps_its_chords(client, short):
     assert client.get(url).json() == before and client.get(url + "/earlier").json() == [] and listed(client, song["id"])["listening"] is False
 
 
-def test_songs_find_their_chords_one_at_a_time_and_one_that_waits_can_be_taken_out():
+def test_songs_find_their_chords_one_at_a_time_and_any_can_be_cancelled():
     desk, done, free = work.Work(), [], Event()
 
     def hear(name):
@@ -1260,24 +1260,30 @@ def test_songs_find_their_chords_one_at_a_time_and_one_that_waits_can_be_taken_o
             with desk.listed("chords", song=name) as task:
                 desk.turn(task)
                 assert [t["song"] for t in desk.now() if t["status"] == "working"] == [name]
-                free.wait(10)
+                while not free.wait(0.01):
+                    work.breathe()
+                desk.settle(task)
+                assert not desk.drop(task["id"])
                 done.append(name)
         except work.Dropped:
             done.append(f"no {name}")
 
     threads = []
-    for name in "abc":
+    for name in "abcd":
         threads.append(Thread(target=hear, args=(name,)))
         threads[-1].start()
-        until(lambda: len(desk.line) == len(threads))
-    first, second, _ = desk.now()
-    assert [t["status"] for t in desk.now()] == ["working", "waiting", "waiting"] and desk.rehearing() == {"a", "b", "c"}
-    assert not desk.drop(first["id"]) and desk.drop(second["id"]) and not desk.drop(second["id"])
+        until(lambda: len(desk.lines["chords"]) == len(threads))
+    first, second, *_ = desk.now()
+    assert [t["status"] for t in desk.now()] == ["working", "waiting", "waiting", "waiting"] and desk.rehearing() == set("abcd")
+    assert desk.drop(second["id"]) and not desk.drop(second["id"])
     until(lambda: done == ["no b"])
+    desk.hurry("d", "chords")
+    assert desk.drop(first["id"])
+    until(lambda: done == ["no b", "no a"])
     free.set()
     for thread in threads:
         thread.join(10)
-    assert done == ["no b", "a", "c"] and desk.now() == [] == desk.line
+    assert done == ["no b", "no a", "d", "c"] and desk.now() == [] == desk.lines["chords"]
 
 
 def test_the_home_screen_knows_what_is_going_on(client, short, monkeypatch):
@@ -1306,10 +1312,71 @@ def test_the_home_screen_knows_what_is_going_on(client, short, monkeypatch):
     songs = len(list(client.app.state.store.root.iterdir()))
     assert client.delete(f"/api/work/{adding['id']}").json() == {"dropped": True}
     more.join(10)
-    assert "cola" in answers[0]["detail"] and len(list(client.app.state.store.root.iterdir())) == songs - 1
+    assert "Se canceló" in answers[0]["detail"] and len(list(client.app.state.store.root.iterdir())) == songs - 1
     free.set()
     again.join(20)
     assert answers[1] == {"redetected": True} and client.get("/api/work").json() == [] and not listed(client, song["id"])["listening"]
+
+
+def test_what_is_going_on_can_be_cancelled_and_leaves_no_trace(client, short, monkeypatch):
+    song = upload(client, short / "plain.mp3")
+    url, root = f"/api/songs/{song['id']}", client.app.state.store.root
+    going = lambda: client.get("/api/work").json()
+
+    def held(module, name):
+        """Stops there until it is cancelled, as a long song would."""
+        whole = getattr(module, name)
+
+        def slow(*given):
+            for _ in range(500):
+                work.breathe()
+                time.sleep(0.02)
+            return whole(*given)
+        monkeypatch.setattr(module, name, slow)
+
+    def cancel(path, **sent):
+        answers = []
+        asking = [Thread(target=lambda: answers.append(getattr(client, "get" if "melody" in path or "reharmony" in path else "post")(path, **sent))) for _ in range(2 if "melody" in path else 1)]
+        for one in asking:
+            one.start()
+        until(lambda: [t["status"] for t in going()] == ["working"])
+        assert client.delete(f"/api/work/{going()[0]['id']}").json() == {"dropped": True}
+        for one in asking:
+            one.join(5)
+        assert going() == []
+        return answers
+
+    before, files = client.get(url).json(), sorted(p.name for p in (root / song["id"]).iterdir())
+    held(analysis, "tuning_of")
+    assert cancel(url + "/redetect")[0].json() == {"redetected": False}
+    songs = len(list(root.iterdir()))
+    assert cancel("/api/songs", files={"file": ("Otra.mp3", (short / "plain.mp3").read_bytes())})[0].status_code == 409
+    assert len(list(root.iterdir())) == songs
+    assert client.get(url).json() == before and client.get(url + "/earlier").json() == []
+
+    held(melody, "follow")
+    answers = cancel(url + "/melody")  # all who waited for the voice know at once, and nobody starts it again
+    assert [a.status_code for a in answers] == [409, 409] and client.get(url).json()["voiceLater"]
+    assert sorted(p.name for p in (root / song["id"]).iterdir()) == files
+    monkeypatch.undo()
+    assert client.get(url + "/melody").status_code == 200 and not client.get(url).json()["voiceLater"]
+
+
+def test_the_voice_of_the_song_on_screen_goes_before_the_rest(client, short, monkeypatch):
+    songs = [upload(client, short / "plain.mp3")["id"] for _ in range(4)]
+    go, heard = Event(), []
+    monkeypatch.setattr(melody, "listen", lambda media: go.wait(10) and heard.append(media.parent.name) or [])
+    waiting = lambda: [t["song"] for t in client.get("/api/work").json() if t["status"] == "waiting"]
+    for n, song_id in enumerate(songs):
+        client.post(f"/api/songs/{song_id}/melody")
+        until(lambda: len(waiting()) == n)
+    opening = Thread(target=lambda: client.get(f"/api/songs/{songs[3]}/melody"))
+    opening.start()
+    until(lambda: client.app.state.work.lines["voice"][1]["song"] == songs[3])
+    go.set()
+    opening.join(10)
+    until(lambda: not client.get("/api/work").json())
+    assert heard == [songs[0], songs[3], songs[1], songs[2]]
 
 
 def test_each_song_tells_what_there_is_of_it(client, short):

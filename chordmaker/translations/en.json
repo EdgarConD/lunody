@@ -177,7 +177,7 @@
   "El PDF todavía no puede escribir la letra en este alfabeto. Expórtalo sin ella.": "The PDF cannot write lyrics in this alphabet yet. Export it without them.",
   "No se oye a nadie cantar en esta canción, así que no hay melodía que exportar.": "Nobody is heard singing in this song, so there is no melody to export.",
   "No se encontró audio en ese archivo. Prueba con un MP3, WAV, M4A o MP4.": "No audio was found in that file. Try an MP3, WAV, M4A or MP4.",
-  "Se quitó de la cola antes de empezar.": "It was taken out of the queue before it started.",
+  "Se canceló antes de terminar. Puedes pedirlo otra vez cuando quieras.": "It was cancelled before it finished. You can ask for it again whenever you want.",
   "Esta canción se corrigió en otro dispositivo o pestaña.": "This song was corrected on another device or tab.",
   "Falta la tonalidad del principio.": "The key at the start is missing.",
   "Los acordes, los compases o las tonalidades no están en orden.": "The chords, the bars or the keys are out of order.",

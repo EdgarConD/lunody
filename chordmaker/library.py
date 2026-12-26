@@ -117,16 +117,17 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
         with work.listed("chords", song=song_id) as task:
             try:
                 work.turn(task)
+                hear_again(song_id, task)
             except Dropped:
                 return {"redetected": False}
-            hear_again(song_id)
         return {"redetected": True}
 
-    def hear_again(song_id: str) -> None:
+    def hear_again(song_id: str, task: dict) -> None:
         song, folder = store.load(song_id), store.folder(song_id)
         heard = folder / f"heard-{secrets.token_hex(4)}.npz"
         try:
             result = analyse(folder / song["media"], heard)
+            work.settle(task)
             with writing:
                 song = store.load(song_id)  # with what was corrected on another device meanwhile
                 store.set_aside(song, HEARD)

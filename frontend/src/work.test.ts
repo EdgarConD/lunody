@@ -15,15 +15,17 @@ test("the queue tells once each song that is added here, with the name the progr
   const tasks = [task("1", { name: "Suya", asked: "suya.mp3" }), task("2", { name: "A", asked: "a.mp3", status: "waiting" })];
   const items = queued(adding("a.mp3", "b.mp3"), tasks, []);
   expect(items.map((one) => [one.name, one.waits, Boolean(one.file)])).toEqual([["Suya", false, false], ["A", true, false], ["b", true, true]]);
+  expect(items[1].id).toBe(queued(adding("a.mp3"), [], [])[0].id); // the same line before and after the program has it
+  expect(queued(adding("a.mp3"), [], [])[0].sending).toBe("a.mp3");
 });
 
-test("what is going on comes first, and each kind says how to take it out", () => {
+test("what is going on comes first, and each kind says how to cancel it", () => {
   const songs = [song("x"), song("y"), song("z")];
   const items = queued(adding(null), [
     task("1", { song: "x", status: "waiting" }), task("2", { song: "y", kind: "lyrics", step: "words", part: 0.4 }), task("3", { song: "z", kind: "lyrics", status: "waiting", step: "queue" }),
     task("4", { song: "y", kind: "chords" }), task("5", { song: "gone" }), task("6", { song: "x", kind: "lyrics", step: "stopping" }),
   ], songs);
-  expect(items.map(({ id, waits, task: drop, lyrics }) => [id, waits, drop ?? lyrics])).toEqual([["2", false, "y"], ["4", false, undefined], ["6", false, undefined], ["1", true, "1"], ["3", true, "z"]]);
+  expect(items.map(({ id, waits, task: drop, lyrics }) => [id, waits, drop ?? lyrics])).toEqual([["2", false, "y"], ["4", false, "4"], ["6", false, undefined], ["1", true, "1"], ["3", true, "z"]]);
   expect(items[0]).toMatchObject({ part: 0.4, says: "Escribiendo la letra: 40 %" });
 });
 

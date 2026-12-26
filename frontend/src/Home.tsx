@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { AddLinks, Added } from "./AddLinks";
 import { choose, dropped, fromFile, fromLink, queue, savedWants, saveWants, type Wants } from "./adding";
-import { dropTask, getAddresses, listSongs, lookForCovers, redetect, stopLyrics, type SongSummary } from "./api";
+import { dropTask, getAddresses, getWork, listSongs, lookForCovers, redetect, stopLyrics, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { Brand } from "./Brand";
 import { Language } from "./Language";
@@ -129,9 +129,15 @@ export function Home({ notice }: { notice: string }) {
     redetect(id).then((done) => { if (done) setFresh((all) => [...all, id]); }, fail).finally(() => void refresh());
   }
 
-  function takeOut({ file, task, lyrics }: Item) {
+  function cancel({ file, task, lyrics, sending }: Item) {
     if (file) queue.remove(file);
-    else (task ? dropTask(task) : stopLyrics(lyrics!)).then(look, fail);
+    else if (task) dropTask(task).then(look, fail);
+    else if (lyrics) stopLyrics(lyrics).then(look, fail);
+    else {
+      queue.cancel();
+      // The program can have received it whole a moment ago, and then it does not notice that this page went away.
+      setTimeout(() => getWork().then((tasks) => Promise.all(tasks.filter((one) => !one.song && one.asked === sending).map((one) => dropTask(one.id)))).then(look, fail), 500);
+    }
   }
 
   const dropping = {
@@ -162,7 +168,7 @@ export function Home({ notice }: { notice: string }) {
     <>
       {(error || notice) && <p className="error" role="alert">{error || notice}</p>}
       {!opening && <Added result={adding} close={queue.clear} />}
-      <WorkList items={queued(adding, tasks, songs ?? [])} drop={takeOut} dropFiles={queue.stop} />
+      <WorkList items={queued(adding, tasks, songs ?? [])} cancel={cancel} cancelFiles={queue.stop} />
     </>
   );
   const corner = <div className="corner"><button onClick={() => setListing(true)}>{tr("Modelos")}</button><Language /><Appearance /></div>;

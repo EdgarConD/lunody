@@ -1,10 +1,9 @@
 import { expect, test, vi } from "vitest";
 import { choose, dropped, fromFile, linksIn, Queue, type Wanted } from "./adding";
 import { Conflict, Unreachable } from "./api";
-import type { Song } from "./music";
 
 const file = (path: string, size = 10, type = "") => ({ name: path.split("/").at(-1)!, webkitRelativePath: path.includes("/") ? path : "", size, type }) as File;
-const wanted = (name: string, send: () => Promise<unknown> = async () => ({ id: name })): Wanted => ({ name, send: send as () => Promise<Song> });
+const wanted = (name: string, send: (stop: AbortSignal) => Promise<unknown> = async () => ({ id: name })): Wanted => ({ name, send: send as Wanted["send"] });
 const idle = (queue: Queue) => vi.waitFor(() => expect(queue.state.now).toBeNull());
 
 test("of a folder, only the songs that are not here yet, in the order of their names", () => {
@@ -59,11 +58,19 @@ test("one that waits can be taken out without touching the rest", async () => {
   expect(queue.state).toMatchObject({ done: 2, added: [{ id: "a" }, { id: "c" }] });
 });
 
-test("one taken out while the program had it in line does not count as a failure", async () => {
+test("one cancelled in the program does not count as a failure", async () => {
   const queue = new Queue();
   queue.add([wanted("a", async () => { throw new Conflict("out"); }), wanted("b")]);
   await idle(queue);
   expect(queue.state).toMatchObject({ done: 1, total: 1, refused: [], added: [{ id: "b" }] });
+});
+
+test("the one that is being sent can be cancelled, and the next one goes on", async () => {
+  const queue = new Queue();
+  queue.add([wanted("a", (stop) => new Promise((_, fail) => { stop.addEventListener("abort", () => fail(new Unreachable("No responde."))); })), wanted("b")]);
+  queue.cancel();
+  await idle(queue);
+  expect(queue.state).toMatchObject({ done: 1, total: 1, refused: [], halted: "", added: [{ id: "b" }] });
 });
 
 test("if the program stops answering, the rest are not tried one by one", async () => {
@@ -91,7 +98,7 @@ test("what is wanted of a new song is asked for once its chords are there", asyn
     if (path.endsWith("/lyrics")) throw new Error("no"); // the song is there all the same
     return new Response(JSON.stringify({ id: "x" }));
   });
-  const send = (wants: { voice: boolean; lyrics: boolean }) => fromFile(wants)(new File(["a"], "a.mp3")).send();
+  const send = (wants: { voice: boolean; lyrics: boolean }) => fromFile(wants)(new File(["a"], "a.mp3")).send(new AbortController().signal);
   await expect(send({ voice: false, lyrics: false })).resolves.toEqual({ id: "x" });
   expect(asked.splice(0)).toEqual(["POST /api/songs voice=false"]);
   await expect(send({ voice: true, lyrics: true })).resolves.toEqual({ id: "x" });

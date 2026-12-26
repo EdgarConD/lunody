@@ -235,9 +235,8 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 .work .badge.working { color: var(--accent); }
 .work li a { color: inherit; text-underline-offset: 0.2em; }
 .work progress { display: block; width: min(20rem, 100%); height: 0.35rem; margin-top: 0.3rem; accent-color: var(--accent); }
-.work li button { display: grid; place-items: center; padding: 0.4rem; border-color: transparent; }
+.work li button { border-color: var(--edge); }
 .work li button:hover { background: var(--hover); }
-.work li button svg { width: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .work ul + button { margin-top: 0.5rem; }
 .work .note { margin-top: 0.7rem; font-size: 0.92rem; }
 

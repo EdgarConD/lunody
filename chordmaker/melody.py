@@ -7,6 +7,7 @@ import onnxruntime as ort
 
 from .audio import decode
 from .harmony import QUALITIES, in_key, key_at
+from .work import breathe
 
 MODELS = Path(__file__).parent / "models"
 
@@ -70,6 +71,7 @@ def listen(path: Path) -> list[list[float]]:
 
     stereo = decode(path, STEREO_RATE, 2)
     left, right, mix = (librosa.resample(y, orig_sr=STEREO_RATE, target_sr=RATE) for y in (*voices(stereo), stereo.mean(0)))
+    breathe()
     voice = lead(left, right)
     raw, sure = follow(voice)
     pitch = smooth(raw)
@@ -107,6 +109,7 @@ def voices(stereo: np.ndarray) -> np.ndarray:
     window = np.hanning(FFT + 1)[:-1].astype(np.float32)
     out, weight = np.zeros(padded.shape, np.float32), np.zeros(padded.shape[1], np.float32)
     for first in range(0, frames, BLOCK):
+        breathe()
         count = min(BLOCK, frames - first)
         starts = (first + np.arange(count)) * HOP
         spectrum = np.fft.rfft(padded[:, starts[:, None] + np.arange(FFT)] * window).astype(np.complex64)
@@ -145,6 +148,7 @@ def follow(voice: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     wide, comb = np.hanning(SPECTRUM + 1)[:-1], teeth()
     heard, fits, shapes = [], [], []
     for first in range(0, frames, PIECE):
+        breathe()
         before, after = max(0, first - MARGIN), min(frames, first + PIECE + MARGIN)
         starts = np.arange(before, after) * STEP
         spectrum = np.fft.rfft(padded[starts[:, None] + np.arange(WINDOW)] * window)

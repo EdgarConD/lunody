@@ -177,7 +177,7 @@
   "El PDF todavía no puede escribir la letra en este alfabeto. Expórtalo sin ella.": "PDF 暂时无法显示这种文字的歌词。请导出不带歌词的版本。",
   "No se oye a nadie cantar en esta canción, así que no hay melodía que exportar.": "这首歌里听不到人声，所以没有旋律可以导出。",
   "No se encontró audio en ese archivo. Prueba con un MP3, WAV, M4A o MP4.": "这个文件里没有找到音频。请换成 MP3、WAV、M4A 或 MP4。",
-  "Se quitó de la cola antes de empezar.": "在开始之前已移出队列。",
+  "Se canceló antes de terminar. Puedes pedirlo otra vez cuando quieras.": "在完成之前已取消。你可以随时再次请求。",
   "Esta canción se corrigió en otro dispositivo o pestaña.": "这首歌已在其他设备或标签页中修改。",
   "Falta la tonalidad del principio.": "缺少开头的调性。",
   "Los acordes, los compases o las tonalidades no están en orden.": "和弦、小节或调性的顺序不对。",

@@ -18,6 +18,7 @@ from .languages import NAMES, guess
 from .placer import FRAME
 from .store import Store, swap
 from .translate import tr
+from .work import Dropped
 from .writer import LONGEST, RATE, Writer
 
 LYRICS = "lyrics.json"
@@ -207,7 +208,7 @@ class Desk:
             draft.write_text(json.dumps(found, ensure_ascii=False), "utf-8")
             swap(draft, draft.with_name(LYRICS))
             self.jobs.pop(song_id, None)
-        except Stopped:
+        except (Stopped, Dropped):
             self.jobs.pop(song_id, None)
         except Exception as problem:
             reason = str(problem) if isinstance(problem, weights.NoWeights) else tr("No se pudo escribir la letra de esta canción. Cierra otros programas y vuelve a intentarlo.")

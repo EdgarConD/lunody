@@ -37,5 +37,5 @@ it("writes each language in its own way", () => {
 });
 
 it("does not take the text of a song for a gap", () => {
-  expect(tr("Quitar {song}", { song: "{n} $& veces" })).toBe("Quitar {n} $& veces");
+  expect(tr("Cancelar {song}", { song: "{n} $& veces" })).toBe("Cancelar {n} $& veces");
 });

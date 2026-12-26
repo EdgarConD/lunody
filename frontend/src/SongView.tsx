@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppearanceChoice } from "./Appearance";
-import { getExport, getMelody, getMidi, getOptions, mediaUrl } from "./api";
+import { Conflict, getExport, getMelody, getMidi, getOptions, mediaUrl } from "./api";
 import { Diagrams, InstrumentChoice, savedInstrument, type Instrument } from "./Diagrams";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
@@ -213,7 +213,11 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   useEffect(() => {
     if (!(showVoice || look !== "chords") || !saved || !listens) return;
     const stop = new AbortController();
-    getMelody(song.id, stop.signal).then((found) => { if (!stop.signal.aborted) { setMelody(found); setUnheard(false); } }, () => { if (!stop.signal.aborted) setUnheard(true); });
+    getMelody(song.id, stop.signal).then((found) => { if (!stop.signal.aborted) { setMelody(found); setUnheard(false); } }, (reason) => {
+      if (stop.signal.aborted) return;
+      if (reason instanceof Conflict) setListens(0); // someone cancelled it: there is a button to ask for it again
+      else setUnheard(true);
+    });
     return () => stop.abort();
   }, [showVoice, look, saved, listens, song.id, chart.chords, chart.keys]);
   const hear = useCallback(() => {

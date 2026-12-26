@@ -11,6 +11,7 @@ from .chords import (ChordRecognizer, decode as decode_chords, favour_inversions
                      per_beat)
 from .harmony import detect_keys
 from .refine import Refiner, blend
+from .work import breathe
 
 # On annotated recordings, chords under this confidence were right about 40% of the time.
 DOUBTFUL = 0.5
@@ -31,7 +32,9 @@ def models():
 def analyse(path: Path, heard: Path | None = None) -> dict:
     """The chart of a song. `heard` is a file to keep what was heard, for `options`."""
     samples = decode(path)
+    breathe()
     tuning = tuning_of(samples)
+    breathe()
     with _lock:  # one song at a time keeps memory and processor use low
         tracker, _, _ = models()
         beats, bars, per_bar = tracker.track(samples)
@@ -55,7 +58,9 @@ def hear(samples: np.ndarray, beats: list[float], tuning: float) -> tuple[np.nda
     with _lock:
         _, recognizer, refiner = models()
         scores = per_beat(recognizer.log_probs(samples, tuning), beats)
+    breathe()
     loud = notes.loudness(samples, beats, tuning)
+    breathe()
     low = notes.favour_walking_bass(notes.bass_log_probs(loud))
     scores = blend(refiner(scores, loud), favour_suspended(scores, notes.suspended(loud)))
     scores = favour_inversions(scores, notes.on_the_third(loud, low))

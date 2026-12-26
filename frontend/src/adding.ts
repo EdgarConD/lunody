@@ -3,7 +3,7 @@ import type { Song } from "./music";
 import { joined, tongue, tr } from "./translate";
 
 /** Something to add: a file, or a link to one. */
-export interface Wanted { name: string; link?: string; file?: File; send: () => Promise<Song> }
+export interface Wanted { name: string; link?: string; file?: File; send: (stop: AbortSignal) => Promise<Song> }
 export interface Refused { name: string; reason: string; link?: string }
 export interface Adding {
   /** The one being added now, or null when nothing is. */
@@ -25,6 +25,7 @@ const NOTHING: Adding = { now: null, waiting: [], done: 0, total: 0, added: [], 
 /** Adds songs one after another, because each one takes all the processor. It belongs to the page and not to the home screen, so it goes on while a song is open. */
 export class Queue {
   state = NOTHING;
+  private stopping = new AbortController();
   private listeners = new Set<() => void>();
 
   subscribe = (listener: () => void) => {
@@ -57,6 +58,9 @@ export class Queue {
     this.set({ waiting, total: this.state.total - this.state.waiting.length + waiting.length });
   };
 
+  /** Stops sending the one that is being added. What the program already has goes on there until it is cancelled too. */
+  cancel = () => this.stopping.abort();
+
   /** Forgets how the last batch went, once the person has seen it. */
   clear = () => { if (!this.state.now) this.set(NOTHING); };
 
@@ -64,12 +68,13 @@ export class Queue {
     while (this.state.waiting.length) {
       const [now, ...waiting] = this.state.waiting;
       this.set({ now, waiting });
+      const { signal } = this.stopping = new AbortController();
       try {
-        const song = await now.send();
+        const song = await now.send(signal);
         this.set({ added: [...this.state.added, song] });
       } catch (reason) {
         const { message } = reason as Error;
-        if (reason instanceof Conflict) { // the person took it out while it waited in the program
+        if (reason instanceof Conflict || signal.aborted) { // the person cancelled it
           this.set({ total: this.state.total - 1 });
           continue;
         }
@@ -111,8 +116,8 @@ const andMore = ({ voice, lyrics }: Wants) => (song: Song): Song => {
   return song;
 };
 
-export const fromFile = (wants: Wants) => (file: File): Wanted => ({ name: file.name, file, send: () => addSong(file, wants.voice).then(andMore(wants)) });
-export const fromLink = (wants: Wants) => (link: string): Wanted => ({ name: link, link, send: () => addLink(link, wants.voice).then(andMore(wants)) });
+export const fromFile = (wants: Wants) => (file: File): Wanted => ({ name: file.name, file, send: (stop) => addSong(file, wants.voice, stop).then(andMore(wants)) });
+export const fromLink = (wants: Wants) => (link: string): Wanted => ({ name: link, link, send: (stop) => addLink(link, wants.voice, stop).then(andMore(wants)) });
 
 /** The links in a text, one per line or with spaces between them, each one once. */
 export const linksIn = (text: string) => [...new Set(text.split(/\s+/).filter(Boolean))];

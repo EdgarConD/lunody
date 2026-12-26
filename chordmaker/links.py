@@ -14,6 +14,7 @@ import certifi
 from . import NAME, __version__
 from .audio import UnreadableMedia, container, has_video
 from .translate import joined, tr
+from .work import breathe
 
 LARGEST = 500 * 2 ** 20  # bytes: an hour of video in good quality
 LONGEST = 15 * 60  # seconds for the whole download
@@ -152,6 +153,7 @@ def save(response: http.client.HTTPResponse, draft: Path, until: float) -> None:
     expected, received = response.length, 0
     with draft.open("wb") as out:
         while piece := following(response):
+            breathe()
             received += len(piece)
             if received > LARGEST:
                 too_large()

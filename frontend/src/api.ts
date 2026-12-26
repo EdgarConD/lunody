@@ -84,16 +84,16 @@ export const getExport = (id: string, format: "pdf" | "text", version: "original
   call(`/${id}/${format}?version=${version}${lyrics ? "&lyrics=true" : ""}`).then((r) => r.blob());
 
 /** Without `voice`, the notes of the voice are not looked for until someone asks. */
-export function addSong(file: File, voice: boolean): Promise<Song> {
+export function addSong(file: File, voice: boolean, signal: AbortSignal): Promise<Song> {
   const body = new FormData();
   body.append("file", file);
   body.append("voice", String(voice));
-  return call("", { method: "POST", body }).then((r) => r.json());
+  return call("", { method: "POST", body, signal }).then((r) => r.json());
 }
 
 /** Adds the song that is in a file on the internet. */
-export const addLink = (url: string, voice: boolean): Promise<Song> =>
-  call("/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, voice }) }).then((r) => r.json());
+export const addLink = (url: string, voice: boolean, signal: AbortSignal): Promise<Song> =>
+  call("/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, voice }), signal }).then((r) => r.json());
 
 /** Returns the new revision. Fails when another device saved first, so nobody's corrections are lost. */
 export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords, jazzKept, jazzPicks, jazzEdits, jazzLevel, transpose }: Chart, revision: number): Promise<number> {
@@ -115,13 +115,13 @@ export function changeCover(id: string, picture: File) {
 }
 export const describeSong = (id: string, title: string, artist: string) =>
   call(`/${id}/details`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, artist }) });
-/** Hears the song again. It takes as long as adding it. The version it replaces is kept. False if it was taken out of the queue before. */
+/** Hears the song again. It takes as long as adding it. The version it replaces is kept. False if it was cancelled. */
 export const redetect = (id: string): Promise<boolean> => call(`/${id}/redetect`, { method: "POST" }).then((r) => r.json()).then((body) => body.redetected);
 export const getEarlier = (id: string): Promise<Earlier[]> => call(`/${id}/earlier`).then((r) => r.json());
 export const bringBack = (id: string, moment: number) => call(`/${id}/earlier/${moment}`, { method: "POST" });
 
 export const getWork = (): Promise<Task[]> => fetch("/api/work").then((r) => { if (!r.ok) throw new Error(); return r.json(); });
-/** Takes out something that waits. */
+/** Cancels something that waits or is going on. */
 export const dropTask = (id: string) => fetch(`/api/work/${id}`, { method: "DELETE" });
 
 const json = (method: string, body: object): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

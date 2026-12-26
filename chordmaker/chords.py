@@ -6,6 +6,7 @@ import onnxruntime as ort
 
 from .audio import C1, SAMPLE_RATE
 from .harmony import QUALITIES as SPELLING
+from .work import breathe
 
 QUALITIES = ["min", "maj", "dim", "aug", "min6", "maj6", "min7", "minmaj7", "maj7", "7", "dim7", "hdim7", "sus2", "sus4"]
 NO_CHORD = 169
@@ -34,6 +35,7 @@ class ChordRecognizer:
         total, weight = np.zeros((size, 170)), np.zeros((size, 1))
         fade = np.hanning(WINDOW + 2)[1:-1, None] + 1e-3 if hop < WINDOW else np.ones((WINDOW, 1))
         for start in range(0, max(1, size - WINDOW + hop), hop):
+            breathe()
             piece = features[start: start + WINDOW]
             n = len(piece)
             piece = np.pad(piece, ((0, WINDOW - n), (0, 0)), constant_values=float(np.log(1e-6)))

@@ -12,8 +12,8 @@ export interface Item {
   song?: string;
   /** From 0 to 1, if it is known. */
   part?: number;
-  /** What to take out of the queue, for the ones that allow it. */
-  file?: Wanted; task?: string; lyrics?: string;
+  /** What to cancel: a file that this page has not sent yet, something of the program, the lyrics of a song or, by its name, what is being sent now. */
+  file?: Wanted; task?: string; lyrics?: string; sending?: string;
 }
 
 const LINK = /^https?:/i;
@@ -27,13 +27,13 @@ const bare = (name: string) => (LINK.test(name) ? name : name.replace(/\.\w{2,4}
 export function queued(adding: Adding, tasks: Task[], songs: SongSummary[]): Item[] {
   const { now, waiting } = adding;
   const mine = now && tasks.find((task) => !task.song && task.asked === now.name);
-  const items: Item[] = now && !mine ? [{ id: "now", kind: "chords", name: bare(now.name), waits: false, says: tr(now.link ? "Descargando" : "Buscando sus acordes") }] : [];
+  const items: Item[] = now && !mine ? [{ id: `now-${now.name}`, kind: "chords", name: bare(now.name), waits: false, says: tr(now.link ? "Descargando" : "Buscando sus acordes"), sending: now.name }] : [];
   for (const task of tasks) {
     const { id, kind, song } = task;
     const waits = task.status === "waiting";
     if (!song) {
       const says = tr(waits ? WAITING.chords : task.status === "working" ? "Buscando sus acordes" : LINK.test(task.asked ?? "") ? "Descargando" : "Copiando el archivo");
-      items.push({ id: task === mine ? "now" : id, kind, name: bare(task.name ?? ""), waits, says, ...(waits && { task: id }) });
+      items.push({ id: task === mine ? `now-${task.asked}` : id, kind, name: bare(task.name ?? ""), waits, says, task: id });
       continue;
     }
     const known = songs.find((one) => one.id === song);
@@ -41,7 +41,7 @@ export function queued(adding: Adding, tasks: Task[], songs: SongSummary[]): Ite
     items.push({
       id, kind, song, name: shortTitle(known), waits, part: task.part || undefined,
       says: waits ? tr(WAITING[kind]) : kind === "lyrics" ? progress(task) : tr(LISTENING[kind]),
-      ...(kind === "lyrics" ? task.step !== "stopping" && { lyrics: song } : waits && { task: id }),
+      ...(kind !== "lyrics" ? { task: id } : task.step !== "stopping" && { lyrics: song }),
     });
   }
   items.push(...waiting.map((file, i) => ({ id: `file-${i}-${file.name}`, kind: "chords" as const, name: bare(file.name), waits: true, says: tr("Espera para añadirse"), file })));
@@ -62,7 +62,7 @@ export function partsOf(song: SongSummary, tasks: Task[]): Part[] {
   const state = (kind: Kind, now: string): State => (task(kind) ? "working" : now === "none" || now === "failed" ? now : "ready");
   return [
     { kind: "chords", name: tr("Acordes"), state: state("chords", "ready"), says: task("chords") ? tr((task("chords")?.status === "waiting" ? WAITING : LISTENING).chords) : chords },
-    { kind: "voice", name: tr("Notas de la voz"), state: state("voice", song.voice), says: task("voice") ? tr("Buscándolas ahora") : voice },
+    { kind: "voice", name: tr("Notas de la voz"), state: state("voice", song.voice), says: task("voice") ? tr(task("voice")?.status === "waiting" ? WAITING.voice : "Buscándolas ahora") : voice },
     { kind: "lyrics", name: tr("Letra"), state: state("lyrics", song.lyrics), says: task("lyrics") ? tr("En proceso") : lyrics },
   ];
 }

@@ -7,9 +7,9 @@ import shutil
 import subprocess
 import time
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
@@ -27,7 +27,7 @@ from .library import HEARD, new_chart
 from .network import allowed_host, lan_addresses
 from .store import Store, swap
 from .translate import closest, language, tr
-from .work import Dropped, Work
+from .work import Dropped, Work, breathe
 
 PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".webm"}
 # Windows can have these registered wrongly, and browsers then refuse to run the page or play the song.
@@ -109,8 +109,9 @@ def web_copy(source: Path) -> Path:
 def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = False) -> FastAPI:
     app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
     store = app.state.store = Store(data)
-    writing, hearing, parting, work = Lock(), Lock(), Lock(), Work()
-    voices = ThreadPoolExecutor(1, "voices")
+    writing, hearing, parting, asking, work = Lock(), Lock(), Lock(), Lock(), Work()
+    app.state.work = work
+    voices: dict[str, Future] = {}  # the songs whose voice is being listened to, or waits for it
     recordings = Sound()
 
     @app.middleware("http")
@@ -128,6 +129,10 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     @app.exception_handler(KeyError)
     async def missing(request, error):
         return JSONResponse({"detail": tr("Esa canción ya no está guardada.")}, 404)
+
+    @app.exception_handler(Dropped)
+    async def cancelled(request, error):
+        return JSONResponse({"detail": tr("Se canceló antes de terminar. Puedes pedirlo otra vez cuando quieras.")}, 409)
 
     @app.get("/api/version")
     def version():
@@ -160,11 +165,13 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
             work.turn(task)
             origin = {"file": title, "size": media.stat().st_size}  # to know it again, also if the person changes the title
             result = analyse(media, folder / HEARD)
+            breathe()
             looks = {"artist": artist_of(media), "cover": library.keep_cover(folder, media, result["duration"])}
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
             song = {"id": song_id, "title": title, "created": time.time(), "revision": 0, "jazzLevel": 2,
                     "media": media.name, "video": has_video(media), **origin, **looks, **wishes, **new_chart(result)}
+            work.settle(task)
             store.save(song)
             return song
         except UnreadableMedia:
@@ -173,9 +180,6 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         except links.BadLink as problem:
             shutil.rmtree(folder)
             raise HTTPException(422, str(problem))
-        except Dropped:
-            shutil.rmtree(folder)
-            raise HTTPException(409, tr("Se quitó de la cola antes de empezar."))
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -223,13 +227,53 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         """The melody, written for the chords the song has now. The first time a song needs it, it listens to the voice."""
         found = store.folder(song["id"]) / MELODY
         if not found.is_file():
-            with hearing:
-                if not found.is_file():
-                    with work.listed("voice", song=song["id"]):
-                        melody.keep(found, melody.listen(found.with_name(song["media"])))
-                    for old in OLD_MELODIES:
-                        found.with_name(old).unlink(missing_ok=True)
+            listen_to(song, soon=True).result()
         return melody.tidy(melody.load(found), song)
+
+    def listen_to(song: dict, soon: bool = False) -> Future:
+        """Has the voice of a song listened to when its turn comes, or before the others if someone waits for it. All who need it wait for the same time, so it is cancelled for all of them at once."""
+        song_id = song["id"]
+        found = store.folder(song_id) / MELODY
+
+        def listen():
+            problem = None
+            try:
+                with work.listed("voice", "waiting", song=song_id) as task:
+                    work.turn(task, soon)
+                    with hearing:
+                        notes = melody.listen(found.with_name(song["media"]))
+                    work.settle(task)
+                    melody.keep(found, notes)
+                for old in OLD_MELODIES:
+                    found.with_name(old).unlink(missing_ok=True)
+            except BaseException as error:
+                problem = error
+                if isinstance(error, Dropped):
+                    leave_for_later(song_id)
+            with asking:
+                del voices[song_id]
+            future.set_exception(problem) if problem else future.set_result(None)
+
+        with asking:
+            if song_id in voices:
+                if soon:
+                    work.hurry(song_id, "voice")
+                return voices[song_id]
+            future = Future()
+            if found.is_file():
+                future.set_result(None)
+                return future
+            voices[song_id] = future
+        Thread(target=listen, name="voice", daemon=True).start()
+        return future
+
+    def leave_for_later(song_id: str) -> None:
+        """Opening the song does not start again what the person cancelled. There is a button there to ask for it."""
+        try:
+            with writing:
+                store.save({**store.load(song_id), "voiceLater": True})
+        except (KeyError, FileNotFoundError):
+            pass  # deleted meanwhile
 
     desk = lyrics.Desk(store, sung)
 
@@ -243,14 +287,15 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     @app.get("/api/work")
     def at_work():
         """What is being listened to and what waits, in the order it was asked for. The lyrics also listen to the voice, and that is not told apart."""
+        # While the lyrics only wait, the voice is told apart: it can be listened to before.
         words = [{"id": f"lyrics-{song_id}", "kind": "lyrics", "song": song_id, **job, "status": "waiting" if job["step"] == "queue" else "working"}
                  for song_id, job in list(desk.jobs.items()) if job["status"] == "working"]
-        busy = {task["song"] for task in words}
+        busy = {task["song"] for task in words if task["status"] == "working"}
         return [task for task in work.now() if task["kind"] != "voice" or task["song"] not in busy] + words
 
     @app.delete("/api/work/{task_id}")
     def drop(task_id: str):
-        """Takes out one that waits. The lyrics have their own way to stop."""
+        """Cancels what waits or is going on. The lyrics have their own way to stop."""
         return {"dropped": work.drop(task_id)}
 
     @app.get("/api/songs/{song_id}/melody")
@@ -260,14 +305,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     @app.post("/api/songs/{song_id}/melody")
     def ask_for_melody(song_id: str):
         """Listens to the voice when its turn comes, without making anyone wait for the answer."""
-        song = store.load(song_id)
-
-        def listen():
-            try:
-                sung(song)
-            except Exception:
-                pass  # deleted meanwhile, or it cannot be heard: opening the song asks again and says so
-        voices.submit(listen)
+        listen_to(store.load(song_id))
         return {"asked": True}
 
     def in_new_key(song_id: str) -> tuple[dict, list[dict]]:
