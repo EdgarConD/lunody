@@ -1,5 +1,6 @@
 import { QUALITIES, type Chord } from "./music";
 import type { Player } from "./player";
+import { load, type Sampled, type Sound } from "./sounds";
 
 type Named = Pick<Chord, "root" | "quality" | "bass">;
 
@@ -9,6 +10,9 @@ let ready: Output | undefined;
 let output: GainNode | undefined;
 let chordLevel = 0;
 let recordingLevel = 1;
+let wanted: Sound = "simple";
+/** The recorded sound that plays the chords, or null for the simple one, which needs nothing loaded. */
+let sampled: Sampled | null = null;
 
 /** The recording and the chords go through the same output, each with its own volume. */
 export function getOutput(): Output {
@@ -45,6 +49,13 @@ export function setChordLevel(level: number) {
 export function setRecordingLevel(level: number) {
   recordingLevel = level;
   if (ready) ready.recording.gain.value = level;
+}
+
+/** Choose what plays the chords. Until it has loaded they keep the sound they had. Fails if it cannot be loaded. */
+export async function setSound(sound: Sound) {
+  wanted = sound;
+  const loaded = sound === "simple" ? null : await load(getOutput().context, sound);
+  if (wanted === sound) sampled = loaded; // unless another one was chosen meanwhile
 }
 
 /** Fade out whatever chord still sounds. */
@@ -92,10 +103,12 @@ export function follow(player: Pick<Player, "timing">, chords: Timed[], early: n
   let play: ReturnType<typeof newPlayer> | undefined;
   let next = 0;
   let before: Player["timing"] = null;
+  let sound = sampled;
   const check = () => {
     const timing = player.timing;
-    if (timing !== before) { // the recording jumped, stopped or started again
+    if (timing !== before || sampled !== sound) { // the recording jumped, stopped or started again, or the chords have another sound
       before = timing;
+      sound = sampled;
       play = undefined;
       silence();
     }
@@ -132,20 +145,33 @@ export function upperNotes(root: number, quality: string): number[] {
   return [...notes.slice(1, 4), notes[4] - 12];
 }
 
+const LOUD = 0.12; // each note of the simple sound; the others are as loud as it
+
+/**
+ * A note fades at its own pace, whatever the chord lasts, and is let go when the chord ends. If the pace followed the length of the chord,
+ * short ones would be gone right after their attack, and many in a row would sound much quieter than long ones.
+ */
 function schedule(audio: AudioContext, target: GainNode, { root, quality, bass }: Named, at: number, seconds: number) {
   if (root === null) return;
   const notes = [36 + (bass ?? root), ...upperNotes(root, quality)];
   const end = at + Math.max(seconds, 0.1);
+  const release = sampled?.release ?? 0.05;
   for (const note of notes) {
-    const voice = audio.createOscillator();
     const volume = audio.createGain();
-    voice.type = "triangle";
-    voice.frequency.value = 440 * 2 ** ((note - 69) / 12);
     volume.gain.setValueAtTime(0, at);
-    volume.gain.linearRampToValueAtTime(0.12, at + 0.005);
-    volume.gain.exponentialRampToValueAtTime(0.0005, end);
+    volume.gain.linearRampToValueAtTime(sampled?.gain ?? LOUD, at + 0.005);
+    if (!sampled) volume.gain.setTargetAtTime(0, at + 0.005, 0.6);
+    volume.gain.setTargetAtTime(0, end, release);
+    const voice = sampled ? sampled.voice(note, at) : simpleVoice(audio, note, at);
     voice.connect(volume).connect(target);
-    voice.start(at);
-    voice.stop(end + 0.1);
+    voice.stop(end + release * 7);
   }
+}
+
+function simpleVoice(audio: AudioContext, note: number, at: number) {
+  const voice = audio.createOscillator();
+  voice.type = "triangle";
+  voice.frequency.value = 440 * 2 ** ((note - 69) / 12);
+  voice.start(at);
+  return voice;
 }

@@ -1,0 +1,5 @@
+The grand piano in frontend/src/sounds/piano (and in chordmaker/web) comes from Salamander Grand Piano V3, by Alexander Holm.
+https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html
+Creative Commons Attribution 3.0: https://creativecommons.org/licenses/by/3.0/
+
+Changes: 13 notes of one velocity layer were taken, shortened, made to fade more slowly and stored as MP3 (tools/export_sounds.py).

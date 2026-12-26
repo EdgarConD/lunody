@@ -28,7 +28,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Menú de cada canción (los tres puntos):** exporta la versión original en PDF o texto, edita título, artista y portada, vuelve a detectar los acordes o borra la canción.
 - **Volver a detectar:** reemplaza los acordes, también los que corregiste. Antes guarda la hoja completa, y "Versiones anteriores", en el mismo menú, la recupera cuando quieras. Sirve para las canciones añadidas con una versión anterior de la app; en las demás salen los mismos acordes de la primera vez.
 - **Arriba solo está lo que se usa al tocar:** reproducir, Original o Jazz, tono y velocidad. Lo demás está en "Opciones": el nivel y el análisis de la versión jazz, los acordes dudosos, los pulsos por compás, repetir, el sonido, los diagramas, qué se muestra, la apariencia y exportar. "Deshacer" aparece cuando hay algo que deshacer.
-- **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas: "Repetir desde este compás", en "Opciones", y luego ajusta cuáles junto a la velocidad. En "Sonido" están los volúmenes de la música y de los acordes, que son los mismos en Original y en Jazz; con "Acordes" en cero solo suena la canción. La barra espaciadora reproduce y pausa. Si el botón de reproducir tiene un anillo que gira, está esperando el sonido.
+- **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas: "Repetir desde este compás", en "Opciones", y luego ajusta cuáles junto a la velocidad. En "Sonido" están los volúmenes de la música y de los acordes, que son los mismos en Original y en Jazz; con "Acordes" en cero solo suena la canción. En "Suenan a", ahí mismo, eliges con qué suenan: piano de cola, piano eléctrico, órgano, guitarra, cuerdas o el sonido sencillo. La barra espaciadora reproduce y pausa. Si el botón de reproducir tiene un anillo que gira, está esperando el sonido.
 - **Cambiar de tono:** en "Tono" eliges entre los doce tonos. Se mueven los acordes, los bajos, las notas de la voz, la versión jazz y la grabación, sin cambiar la velocidad, y también lo que exportas. Si la canción cambia de tonalidad a la mitad, ese cambio se conserva. Lo guardado sigue en el tono de la grabación: para volver, elige "original". La primera vez en cada tono la música tarda un poco en sonar, y la voz suena menos natural cuanto más la alejas.
 - **Notas de la voz:** mientras suena la canción ves la nota que canta la voz, con su octava (`A4` es el la de 440 Hz), y las que vienen después. La primera vez que abres una canción tarda unos segundos en escucharlas, también en las que ya tenías guardadas. Se escriben según la tonalidad y los acordes, así que cambian si los corriges. Se ocultan en "Opciones".
 - **Ir a una nota:** toca una nota de la voz y la canción salta a donde empieza. Con el teclado, las flechas pasan de una a otra cuando la franja de notas está seleccionada.
@@ -96,6 +96,7 @@ Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScrip
 Los colores están solo al principio de `frontend/src/style.css`, una lista para claro y otra para oscuro; `npm test` avisa si una regla usa un color suelto o si un texto no se lee bien.
 La grabación suena por Web Audio, con el mismo reloj que los acordes (`frontend/src/player.ts`): el servidor la decodifica y la página pide las muestras por tramos.
 Si faltan muestras, la canción entera espera y sigue junta. No la pases por un `<video>` o `<audio>`: en Safari, su sonido se queda atrasado después de un tirón.
+Los sonidos de los acordes son notas grabadas, una cada tres semitonos (`frontend/src/sounds/`), y los toca `frontend/src/sound.ts`. Cada nota se apaga a su propio ritmo, dure lo que dure el acorde: si dependiera de él, los acordes seguidos se oirían mucho más bajo.
 Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
 Los enlaces se descargan en `chordmaker/links.py`. Como cualquiera en tu red puede pegar uno, solo se conecta a direcciones públicas y solo abre formatos que no llevan a otros archivos.
 Los diagramas se calculan en la página: `frontend/src/piano.ts` reparte las notas entre las manos y `frontend/src/guitar.ts` busca la posición más fácil, salvo las que todo el mundo aprende, que están en una lista.
@@ -104,6 +105,7 @@ Cada canción guarda su letra en `lyrics.json`, y en `letters.npz` lo que se oy�
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
+`tools/export_sounds.py` vuelve a preparar los sonidos de los acordes.
 `tools/export_fonts.py` vuelve a recortar las tipografías de los títulos en chino, japonés y coreano.
 `tools/practice_songs.py` y `tools/train_refiner.py` vuelven a entrenar la red que afina el tipo de acorde.
 
@@ -115,6 +117,7 @@ La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py
 - Voz separada de la música: [Spleeter](https://github.com/deezer/spleeter), Hennequin et al., [JOSS 2020](https://doi.org/10.21105/joss.02154) (MIT), convertido por [sherpa-onnx](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems).
 - Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
 - Letra: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), convertido por [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Momento de cada palabra: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), convertido por [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). Se descargan aparte.
+- Sonidos de los acordes: el piano de cola es [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), de Alexander Holm (CC BY 3.0); los demás salen del banco FluidR3, de Frank Wen (MIT).
 - Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada a la negrita y a los caracteres necesarios.
 
 El código de Chord Maker tiene licencia MIT. Las licencias de lo demás están en `licenses/`.

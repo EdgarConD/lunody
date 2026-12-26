@@ -12,7 +12,8 @@ import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
 import { Sign } from "./Sign";
 import { Player } from "./player";
-import { follow, setChordLevel, setRecordingLevel } from "./sound";
+import { follow, playChord, setChordLevel, setRecordingLevel, setSound, wake } from "./sound";
+import { SOUNDS, type Sound } from "./sounds";
 import { useChart } from "./useChart";
 import { Voice } from "./Voice";
 
@@ -42,6 +43,18 @@ function savedEarly(): number {
     return 0;
   }
 }
+
+/** What plays the chords. Kept on each device. */
+function savedSound(): Sound {
+  try {
+    const found = localStorage.getItem("chordSound");
+    return found && Object.hasOwn(SOUNDS, found) ? (found as Sound) : "piano";
+  } catch {
+    return "piano";
+  }
+}
+
+const NO_SOUND = "No se pudo cargar el sonido de los acordes, así que siguen con el de antes. Comprueba que Chord Maker siga abierto y vuelve a elegirlo en Opciones.";
 
 function savedShown(what: "voice" | "lyrics"): boolean {
   try {
@@ -78,6 +91,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [levels, setLevels] = useState(savedLevels);
   const withChords = levels.chords > 0;
   const [early, setEarly] = useState(savedEarly);
+  const [sound, choose] = useState(savedSound);
 
   const { beats, duration } = song;
   const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
@@ -168,6 +182,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     setRecordingLevel(levels.song);
   }, [levels.song, levels.chords]);
 
+  useEffect(() => { setSound(savedSound()).catch(() => setError(NO_SOUND)); }, []);
+
   // Get them ready, so they are there when a chord is touched. The editor reports any failure.
   useEffect(() => { getOptions(song.id, 0, 1).catch(() => undefined); }, [song.id]);
 
@@ -210,6 +226,15 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     const next = { ...levels, [which]: value };
     setLevels(next);
     remember("volume", JSON.stringify(next));
+  };
+
+  /** While the song is stopped, one chord lets the new sound be heard. */
+  const chooseSound = (next: Sound) => {
+    choose(next);
+    remember("chordSound", next);
+    setError("");
+    wake(); // now, because after loading it no longer comes from a click
+    setSound(next).then(() => { if (player?.paused) playChord(current ?? shown[0] ?? { root: 0, quality: "maj7", bass: null }); }, () => setError(NO_SOUND));
   };
 
   const chooseInstrument = (next: Instrument) => {
@@ -353,6 +378,11 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                         onChange={(e) => setLevel(which, Number(e.target.value))} />
                     </label>
                   ))}
+                  <label>Suenan a
+                    <select aria-label="Con qué suenan los acordes" value={sound} onChange={(e) => chooseSound(e.target.value as Sound)}>
+                      {Object.entries(SOUNDS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                    </select>
+                  </label>
                   {withChords && (
                     <label>Entran
                       <select aria-label="Cuándo entran los acordes" value={early} onChange={(e) => { setEarly(Number(e.target.value)); remember("chordsEarly", e.target.value); }}>
