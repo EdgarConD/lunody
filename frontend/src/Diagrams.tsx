@@ -1,0 +1,124 @@
+import { memo } from "react";
+import { guitarShape, pitches } from "./guitar";
+import { Menu } from "./Menu";
+import { chordName, keyAt, noteName, type Chord, type Key, type KeyChange } from "./music";
+import { KEYS, pianoHands } from "./piano";
+
+export type Instrument = "none" | "piano" | "guitar";
+
+const CHOICES: { instrument: Instrument; name: string; means?: string }[] = [
+  { instrument: "none", name: "Sin diagramas" },
+  { instrument: "piano", name: "Piano", means: "el bajo a la izquierda y el acorde a la derecha" },
+  { instrument: "guitar", name: "Guitarra", means: "los números son los dedos, desde el índice" },
+];
+
+/** Kept on each device. */
+export function savedInstrument(): Instrument {
+  try {
+    const found = localStorage.getItem("diagrams");
+    return found === "piano" || found === "guitar" ? found : "none";
+  } catch {
+    return "none";
+  }
+}
+
+export function InstrumentMenu({ instrument, onChange }: { instrument: Instrument; onChange: (instrument: Instrument) => void }) {
+  return (
+    <Menu label="Diagramas de acordes" className={`instrument${instrument === "none" ? "" : " on"}`}
+      icon={<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h17v14h-17zM9.2 13v6M14.8 13v6" /><path className="black" d="M7.4 5h3.6v8H7.4zM13 5h3.6v8H13z" /></svg>}>
+      {(close) => CHOICES.map((one) => (
+        <button key={one.instrument} aria-pressed={one.instrument === instrument} onClick={() => { onChange(one.instrument); close(); }}>
+          <b>{one.name}</b>{one.means}
+        </button>
+      ))}
+    </Menu>
+  );
+}
+
+interface Props { instrument: "piano" | "guitar"; current: Chord | undefined; next: Chord | undefined; keys: KeyChange[] }
+
+/** How to play the chord that sounds, and the one that follows where there is room for both. */
+export const Diagrams = memo(function Diagrams({ instrument, current, next, keys }: Props) {
+  const Diagram = instrument === "piano" ? Piano : Guitar;
+  return (
+    <div className="diagrams">
+      {([["ahora", current], ["sigue", next]] as const).map(([when, chord]) => (
+        <figure key={when} className={when === "sigue" ? "following" : ""}>
+          <figcaption>{when}</figcaption>
+          <Diagram chord={chord} musicalKey={keyAt(keys, chord?.beat ?? 0)} />
+        </figure>
+      ))}
+    </div>
+  );
+});
+
+interface DiagramProps { chord: Chord | undefined; musicalKey: Key }
+
+const WHITE = [0, 2, 4, 5, 7, 9, 11];
+const WIDE = 10; // units of the drawing that a white key takes
+const TALL = 56;
+const whites = Array.from({ length: KEYS }, (_, key) => key).filter((key) => WHITE.includes(key % 12));
+const blacks = Array.from({ length: KEYS }, (_, key) => key).filter((key) => !WHITE.includes(key % 12));
+
+function Piano({ chord, musicalKey }: DiagramProps) {
+  const hands = chord ? pianoHands(chord) : null;
+  const pressed = new Set(hands ? [hands.bass, ...hands.chord] : []);
+  const name = (key: number) => noteName(key, chord, musicalKey);
+  const label = chord && hands ? `${chordName(chord, musicalKey)} en el piano: bajo ${name(hands.bass)}, acorde ${hands.chord.map(name).join(" ")}` : "Piano sin acorde";
+  return (
+    <svg viewBox={`-0.5 -0.5 ${whites.length * WIDE + 1} ${TALL + 1}`} role="img" aria-label={label}>
+      {whites.map((key, i) => (
+        <g key={key} className={pressed.has(key) ? "note pressed" : "note"}>
+          <rect x={i * WIDE} width={WIDE} height={TALL} rx="1" />
+          {pressed.has(key) && <text x={(i + 0.5) * WIDE} y={TALL - 4.5}>{name(key)}</text>}
+        </g>
+      ))}
+      {blacks.map((key) => {
+        const x = whites.filter((white) => white < key).length * WIDE;
+        return (
+          <g key={key} className={pressed.has(key) ? "note black pressed" : "note black"}>
+            <rect x={x - 3.5} width={7} height={TALL * 0.6} rx="0.8" />
+            {pressed.has(key) && <text x={x} y={TALL * 0.6 - 4}>{name(key)}</text>}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const FRETS = 4;
+const GAP = 9; // units between strings
+const FRET = 11;
+const LEFT = 11;
+const NUT = 9;
+
+function Guitar({ chord, musicalKey }: DiagramProps) {
+  const shape = chord ? guitarShape(chord) : null;
+  const frets = shape?.frets ?? [];
+  const pressed = frets.filter((fret) => fret !== null && fret > 0) as number[];
+  const start = Math.max(0, ...pressed) > FRETS ? Math.min(...pressed) : 1;
+  const [width, height] = [5 * GAP, FRETS * FRET];
+  const middle = (fret: number) => NUT + (fret - start + 0.5) * FRET;
+  const says = chord && shape
+    ? `${chordName(chord, musicalKey)} en la guitarra, desde la cuerda grave: ${pitches(frets).map((pitch, i) => (pitch === null ? "no suena" : `${noteName(pitch, chord, musicalKey)} ${frets[i] ? `en el traste ${frets[i]}` : "al aire"}`)).join(", ")}`
+    : "Guitarra sin acorde";
+  return (
+    <svg viewBox={`0 0 ${LEFT + width + 6} ${NUT + height + 1}`} role="img" aria-label={says}>
+      <path className="grid" d={[
+        ...Array.from({ length: 6 }, (_, i) => `M${LEFT + i * GAP} ${NUT}v${height}`),
+        ...Array.from({ length: FRETS + 1 }, (_, i) => `M${LEFT} ${NUT + i * FRET}h${width}`),
+      ].join("")} />
+      {start === 1 ? <path className="nut" d={`M${LEFT - 0.5} ${NUT}h${width + 1}`} /> : <text className="start" x={LEFT - 5.5} y={middle(start) + 2.3}>{start}</text>}
+      {shape && frets.map((fret, i) => !fret && (
+        <path key={i} className="mark" d={fret === 0 ? `M${LEFT + i * GAP - 2.2} 4.2a2.2 2.2 0 1 0 4.4 0a2.2 2.2 0 1 0 -4.4 0` : `M${LEFT + i * GAP - 2} 2.2l4 4m0 -4l-4 4`} />
+      ))}
+      {shape?.barre && <path className="barre" d={`M${LEFT + shape.barre.from * GAP} ${middle(shape.barre.fret)}H${LEFT + shape.barre.to * GAP}`} />}
+      {shape?.fingers.map((finger, i) => finger !== null && (
+        <g key={i} className="finger">
+          <circle cx={LEFT + i * GAP} cy={middle(frets[i]!)} r="4" />
+          <text x={LEFT + i * GAP} y={middle(frets[i]!) + 2.3}>{finger}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}

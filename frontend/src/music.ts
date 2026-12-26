@@ -119,10 +119,15 @@ export function chordName({ root, quality, bass }: Pick<Chord, "root" | "quality
   return `${text}/${chordNote(name[0], root, bass, quality) ?? noteNames(key)[bass]}`;
 }
 
-/** A note with its octave, spelled as in the chord that sounds: C#5 over A7 in D minor. chordmaker/harmony.py does the same for the text. */
-export function sungName(note: number, chord: Named | undefined, key: Key): string {
+/** A note, spelled as in the chord it sounds with: C# over A7 in D minor. */
+export function noteName(note: number, chord: Named | undefined, key: Key): string {
   const spelled = chord && chord.root !== null ? chordNote(rootName(chord.root, chord.quality, key)[0], chord.root, note % 12, chord.quality) : undefined;
-  return `${spelled ?? noteNames(key)[note % 12]}${Math.floor(note / 12) - 1}`;
+  return spelled ?? noteNames(key)[note % 12];
+}
+
+/** The same with its octave: C#5. chordmaker/harmony.py does the same for the text. */
+export function sungName(note: number, chord: Named | undefined, key: Key): string {
+  return `${noteName(note, chord, key)}${Math.floor(note / 12) - 1}`;
 }
 
 export function keyName(key: Key): string {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Appearance } from "./Appearance";
 import { getExport, getMelody, getMidi, getOptions, getPlan, mediaUrl } from "./api";
+import { Diagrams, InstrumentMenu, savedInstrument, type Instrument } from "./Diagrams";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, chosen, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
@@ -71,6 +72,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [heard, setMelody] = useState<SungNote[] | null>(null);
   const [unheard, setUnheard] = useState(false);
   const [showVoice, setShowVoice] = useState(savedVoice);
+  const [instrument, setInstrument] = useState(savedInstrument);
   const [levels, setLevels] = useState(savedLevels);
   const withChords = levels.chords > 0;
   const [early, setEarly] = useState(savedEarly);
@@ -194,6 +196,11 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     remember("volume", JSON.stringify(next));
   };
 
+  const chooseInstrument = (next: Instrument) => {
+    setInstrument(next);
+    remember("diagrams", next);
+  };
+
   const toggle = useCallback(() => {
     if (!player) return;
     if (!player.paused) player.pause();
@@ -264,7 +271,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
   return (
     <div className={`song${selected !== null ? " editing" : ""}`}>
-      <header className={`stage${pictured ? " with-video" : ""}`}>
+      <header className={`stage${pictured ? " with-video" : ""}${instrument === "none" ? "" : ` with-diagrams ${instrument}`}`}>
         <div className="top">
           <a href="#" className="back">Canciones</a>
           <input className="title" aria-label="Título" value={chart.title} maxLength={200}
@@ -281,6 +288,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <button className="undo" onClick={undo} disabled={!canUndo} aria-label="Deshacer" title="Deshacer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
           </button>
+          <InstrumentMenu instrument={instrument} onChange={chooseInstrument} />
           <Appearance />
           <Menu label="Exportar" className="export">
             {(close) => ([["pdf", "PDF", "para leer o imprimir"], ["text", "Texto", "para editar en el Bloc de notas"], ["midi", "MIDI", "la melodía de la voz"]] as const).map(([format, name, use]) => (
@@ -292,6 +300,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <strong className="current" aria-label="Acorde actual" style={{ "--letters": current ? nameOf(current).length : 1 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
           <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
         </div>
+        {instrument !== "none" && <Diagrams instrument={instrument} current={current} next={next} keys={chart.keys} />}
         {pictured && <video ref={picture} src={mediaUrl(song.id)} preload="auto" muted playsInline onError={() => setPictured(false)} />}
         {showVoice && <Voice notes={melody} failed={unheard} time={time} beats={beats} chords={chart.chords} keys={chart.keys} onSeek={visit} />}
         <div className="transport">

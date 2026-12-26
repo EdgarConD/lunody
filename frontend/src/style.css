@@ -316,14 +316,44 @@ button, a, select, .beat { touch-action: manipulation; }
 .with-video .voice { grid-area: 2 / 2; height: 100%; }
 .with-video .transport { grid-column: 1 / -1; }
 
+/* The diagrams go between the chord and the voice, and the player under all of them. */
+.with-diagrams { grid-template-columns: 16rem auto minmax(0, 1fr); }
+.with-diagrams.with-video { grid-template-columns: 16rem auto minmax(0, 1fr) auto; }
+.with-diagrams .chords { grid-row: 2; }
+.with-diagrams .current { font-size: min(5rem, calc(16rem / var(--letters) / 0.5)); }
+.with-diagrams .voice { grid-area: 2 / 3; height: 100%; }
+.with-diagrams video { grid-area: 2 / 4; }
+.with-diagrams .transport { grid-column: 1 / -1; }
+.diagrams { grid-area: 2 / 2; display: flex; gap: 0.9rem; }
+.diagrams figure { margin: 0; }
+.diagrams figcaption { margin-bottom: 0.15rem; color: var(--petrol-light); font-size: 0.85rem; line-height: 1.1; }
+.diagrams svg { display: block; }
+.diagrams text { text-anchor: middle; fill: var(--on-amber); font-weight: 700; font-stretch: 75%; }
+.piano .diagrams svg { width: 22.5rem; }
+.piano:has(.voice) .following { display: none; } /* two keyboards leave the voice no room */
+.piano:has(.voice) figcaption { display: none; }
+.guitar .diagrams svg { height: 5.7rem; }
+.note rect { fill: var(--on-petrol); stroke: var(--petrol-dark); stroke-width: 0.7; }
+.note.black rect { fill: var(--petrol-dark); }
+.note.pressed rect { fill: var(--amber); }
+.note text { font-size: 7px; }
+.note.black text { font-size: 5.8px; }
+.grid, .nut, .mark { fill: none; stroke: var(--petrol-light); stroke-width: 0.6; }
+.nut { stroke: var(--on-petrol); stroke-width: 2; }
+.mark { stroke: var(--on-petrol); stroke-width: 1; }
+.barre { stroke: var(--amber); stroke-width: 5; stroke-linecap: round; }
+.finger circle { fill: var(--amber); }
+.finger text { font-size: 6.6px; }
+.diagrams .start { fill: var(--on-petrol); font-size: 7px; }
 
 .menu { position: relative; }
 .opener { display: inline-flex; align-items: center; gap: 0.45rem; }
 .opener svg { width: 0.7rem; fill: none; stroke: currentColor; stroke-width: 2; }
 .opener[aria-expanded="true"] svg { transform: rotate(180deg); }
-.appearance .opener { padding: 0.35rem 0.5rem; }
-.appearance .opener svg { width: 1.45rem; stroke-width: 2.2; transform: none; }
-.appearance .opener path { fill: currentColor; }
+.appearance .opener, .instrument .opener { padding: 0.35rem 0.5rem; }
+.appearance .opener svg, .instrument .opener svg { width: 1.45rem; stroke-width: 2.2; transform: none; }
+.appearance .opener path, .instrument .black { fill: currentColor; }
+.instrument.on .opener { background: var(--on-petrol); border-color: var(--on-petrol); color: var(--petrol); }
 /* As wide as with a number, so what is beside it stays where it is. */
 .key .opener { justify-content: space-between; width: 6.6rem; }
 .key.moved .opener { background: var(--on-petrol); border-color: var(--on-petrol); color: var(--petrol); font-weight: 650; }
@@ -340,11 +370,12 @@ button, a, select, .beat { touch-action: manipulation; }
   position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 2; display: grid; gap: 0.7rem; width: max-content; max-width: calc(100vw - 2rem);
   padding: 0.9rem 1rem; background: var(--raised); color: var(--ink); border-radius: 6px; box-shadow: 0 0.5rem 1.6rem var(--shadow);
 }
-.export .panel, .appearance .panel { gap: 0; padding: 0.3rem; }
-.export .panel button, .appearance .panel button { display: flex; gap: 0.8rem; padding: 0.7rem 0.8rem; border: 0; text-align: left; }
-.appearance .panel button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
-.export .panel button:hover, .appearance .panel button[aria-pressed="false"]:hover { background: var(--mist); }
+.export .panel, .appearance .panel, .instrument .panel { gap: 0; padding: 0.3rem; }
+.export .panel button, .appearance .panel button, .instrument .panel button { display: flex; gap: 0.8rem; padding: 0.7rem 0.8rem; border: 0; text-align: left; }
+:is(.appearance, .instrument) .panel button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+.export .panel button:hover, :is(.appearance, .instrument) .panel button[aria-pressed="false"]:hover { background: var(--mist); }
 .export .panel b { width: 3rem; }
+.instrument .panel b { min-width: 4.4rem; }
 .sound .panel label:not(.check) { display: grid; grid-template-columns: 4.5rem 13rem; }
 .sound .panel input[type="range"] { width: 100%; margin: 0; height: 2rem; }
 .analysis .panel { width: min(60rem, calc(100vw - 2rem)); }
@@ -368,6 +399,7 @@ button, a, select, .beat { touch-action: manipulation; }
 }
 .song { padding-bottom: 22rem; }
 .bar { container-type: inline-size; position: relative; display: grid; height: 4.2rem; border-left: 2px solid var(--barline); scroll-margin: 11rem 0 0; }
+.song:has(.with-diagrams) .bar { scroll-margin-top: 14.5rem; }
 .editing .bar { scroll-margin-bottom: 21rem; }
 .bar:nth-child(4n), .bar:last-child { border-right: 2px solid var(--barline); }
 .number { position: absolute; top: -1.25rem; left: 0; font-size: 0.8rem; color: var(--soft); }
@@ -429,7 +461,7 @@ button, a, select, .beat { touch-action: manipulation; }
 /* A finger needs more room than a mouse. */
 @media (pointer: coarse) {
   .stage button, .home button, .home select, .shelf input, dialog input, .stage select, .facts button, .facts select { min-height: 2.75rem; }
-  .undo, .appearance .opener, .more .opener { min-width: 2.75rem; justify-content: center; }
+  .undo, .appearance .opener, .instrument .opener, .more .opener { min-width: 2.75rem; justify-content: center; }
   .or { display: none; }
   .transport > input, .sound .panel input[type="range"] { height: 2.75rem; }
   .stage .check, .proposal button { min-height: 2.75rem; }
@@ -455,6 +487,13 @@ button, a, select, .beat { touch-action: manipulation; }
   .voice { height: 5.4rem; }
   .transport { grid-column: 1 / -1; }
   video { height: 5.4rem; max-width: 10rem; }
+  .with-diagrams { grid-template-columns: 11rem auto minmax(0, 1fr); }
+  .with-diagrams .current { font-size: min(4.4rem, calc(11rem / var(--letters) / 0.5)); }
+  .piano .diagrams svg { width: 20rem; }
+  /* With a video too, the voice takes a line of its own. */
+  .with-diagrams.with-video { grid-template-columns: 11rem minmax(0, 1fr) auto; }
+  .with-diagrams.with-video video { grid-area: 2 / 3; }
+  .with-diagrams.with-video .voice { grid-area: 3 / 1 / auto / -1; height: 3.9rem; }
   .bar { scroll-margin-top: 13.5rem; }
   .proposal dl { grid-template-columns: 1fr 1fr; }
 }
@@ -496,6 +535,16 @@ button, a, select, .beat { touch-action: manipulation; }
   .current { height: 3.4rem; font-size: min(3.4rem, calc(8.5rem / var(--letters) / 0.5)); }
   .with-video .voice { grid-area: 3 / 1 / auto / -1; }
   .with-video video { grid-area: 2 / 2; justify-self: end; }
+  .with-diagrams, .with-diagrams.with-video { grid-template-columns: 8.5rem minmax(0, 1fr); }
+  .with-diagrams .current { font-size: min(3.4rem, calc(8.5rem / var(--letters) / 0.5)); }
+  .with-diagrams .voice, .with-diagrams.with-video .voice { grid-area: 4 / 1 / auto / -1; height: 3.9rem; }
+  .with-diagrams.with-video video { grid-area: 2 / 2; }
+  .guitar .diagrams { justify-self: end; }
+  .guitar:not(.with-video) .voice { grid-row: 3; }
+  .piano .diagrams, .with-diagrams.with-video .diagrams { grid-area: 3 / 1 / auto / -1; }
+  .piano .diagrams svg { width: 100%; }
+  .piano .diagrams figure { flex: 1; }
+  .piano .following { display: none; }
   .facts { flex-wrap: wrap; min-height: 10.3rem; white-space: normal; } /* what the original needs */
   .facts > :last-child { margin-left: 0; }
   .analysis .panel { right: auto; left: 0; }
