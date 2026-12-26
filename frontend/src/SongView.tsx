@@ -5,6 +5,7 @@ import { Diagrams, InstrumentMenu, savedInstrument, type Instrument } from "./Di
 import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, chosen, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
+import { LyricsRow } from "./LyricsRow";
 import { KeyMenu } from "./KeyMenu";
 import { KeyOptions, readKey } from "./KeyOptions";
 import { Answers, LevelChoice, Proposal } from "./Jazz";
@@ -43,9 +44,9 @@ function savedEarly(): number {
   }
 }
 
-function savedVoice(): boolean {
+function savedShown(what: "voice" | "lyrics"): boolean {
   try {
-    return localStorage.getItem("voice") !== "off";
+    return localStorage.getItem(what) !== "off";
   } catch {
     return true;
   }
@@ -71,7 +72,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [found, setPlan] = useState<Plan | null>(null);
   const [heard, setMelody] = useState<SungNote[] | null>(null);
   const [unheard, setUnheard] = useState(false);
-  const [showVoice, setShowVoice] = useState(savedVoice);
+  const [showVoice, setShowVoice] = useState(() => savedShown("voice"));
+  const [showLyrics, setShowLyrics] = useState(() => savedShown("lyrics"));
   const [instrument, setInstrument] = useState(savedInstrument);
   const [levels, setLevels] = useState(savedLevels);
   const withChords = levels.chords > 0;
@@ -92,6 +94,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const halves = useMemo(() => new Set(shown.map((c) => c.beat).filter((b) => b % 1 !== 0)), [shown]);
   const whole = lastAtOrBefore(beats, time + 0.02, (t) => t);
   const beat = halves.has(whole + 0.5) && time + 0.02 >= onset(whole + 0.5) ? whole + 0.5 : whole;
+  const changes = useMemo(() => shown.map((c) => ({ start: onset(c.beat), name: chordName(c, keyAt(chart.keys, c.beat)) })), [shown, onset, chart.keys]);
   const position = lastAtOrBefore(shown, beat, (c) => c.beat);
   const current: Chord | undefined = shown[position]?.beat <= beat ? shown[position] : undefined;
   const key = keyAt(chart.keys, selected ?? beat);
@@ -351,10 +354,15 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                   <input type="checkbox" checked={showVoice} onChange={(e) => { setShowVoice(e.target.checked); remember("voice", e.target.checked ? "on" : "off"); }} />
                   Ver las notas de la voz
                 </label>
+                <label className="check">
+                  <input type="checkbox" checked={showLyrics} onChange={(e) => { setShowLyrics(e.target.checked); remember("lyrics", e.target.checked ? "on" : "off"); }} />
+                  Ver la letra
+                </label>
               </>
             )}
           </Menu>
         </div>
+        {showLyrics && <LyricsRow songId={song.id} time={time} duration={duration} changes={changes} onSeek={visit} />}
         {error && <p className="error" role="alert">{error}</p>}
         {status === "conflict" && (
           <p className="error" role="alert">

@@ -1,3 +1,4 @@
+import type { Lyrics } from "./lyrics";
 import type { Chart, Key, Named, Plan, Song, SungNote } from "./music";
 
 export interface SongSummary {
@@ -91,3 +92,10 @@ export const describeSong = (id: string, title: string, artist: string) =>
 export const redetect = (id: string) => call(`/${id}/redetect`, { method: "POST" });
 export const getEarlier = (id: string): Promise<Earlier[]> => call(`/${id}/earlier`).then((r) => r.json());
 export const bringBack = (id: string, moment: number) => call(`/${id}/earlier/${moment}`, { method: "POST" });
+
+const json = (method: string, body: object): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const getLyrics = (id: string): Promise<Lyrics> => call(`/${id}/lyrics`).then((r) => r.json());
+/** Has the app write the lyrics from the voice. It answers at once and works on; without a language it finds out by itself. */
+export const hearLyrics = (id: string, language: string | null): Promise<Lyrics> => call(`/${id}/lyrics`, json("POST", { language })).then((r) => r.json());
+/** Gives the lyrics written by a person, to find when each word is sung. */
+export const giveLyrics = (id: string, text: string): Promise<Lyrics> => call(`/${id}/lyrics`, json("PUT", { text })).then((r) => r.json());

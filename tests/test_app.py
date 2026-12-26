@@ -1,18 +1,20 @@
+import hashlib
 import io
 import json
 import re
 import subprocess
+import time
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Thread
+from threading import Event, Thread
 
 import imageio_ffmpeg
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, audio, chords, harmony, lettering, links, melody, midi, notes, pdf, refine, reharmony, store, text, transpose
+from chordmaker import analysis, audio, chords, harmony, languages, lettering, links, lyrics, melody, midi, notes, pdf, placer, refine, reharmony, store, text, transpose, weights, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1223,3 +1225,188 @@ def test_a_song_remembers_the_file_it_came_from(client, short):
     found = listed(client, song["id"])
     assert (found["title"], found["file"], found["size"]) == ("Otra", "Mi canción", (short / "plain.mp3").stat().st_size)
     client.delete(f"/api/songs/{song['id']}")
+
+
+@pytest.mark.parametrize("written, cut", [
+    ("Tú, musa de mi vida.", ["Tú, ", "musa ", "de ", "mi ", "vida."]),
+    ("¿Quién sabe? «Yo» - no", ["¿Quién ", "sabe? ", "«Yo» - ", "no"]),
+    ("그 후로 오랫동안", ["그 ", "후로 ", "오랫동안"]),
+    ("离别没说再见，你", ["离", "别", "没", "说", "再", "见，", "你"]),
+    ("さよならの夏 love", ["さ", "よ", "な", "ら", "の", "夏 ", "love"]),
+    ("キャッチ", ["キャッ", "チ"]),
+    ("ฉันรักเธอ", ["ฉั", "น", "รั", "ก", "เธ", "อ"]),
+    ("...", []),
+])
+def test_lyrics_are_cut_into_what_lights_up_at_once(written, cut):
+    assert lyrics.units(written) == cut
+    assert "".join(cut) == written or not cut
+
+
+def test_the_lines_of_a_person_stay_and_the_marks_for_parts_go():
+    assert lyrics.given_lines("[Coro]\r\nHola tú\n\n  (oh) sí [x2]\n") == [["Hola ", "tú"], ["(oh) ", "sí"]]
+
+
+def test_a_vowel_the_writer_repeats_without_end_is_cut_short():
+    assert lyrics.without_echo(lyrics.units("Sí, " + "oh, " * 40 + "ven")) == ["Sí, ", *["oh, "] * 4, "ven"]
+    assert len(lyrics.without_echo(lyrics.units("la la la la la"))) == 5
+    assert writer.going_round([5, 1] + [7, 8, 9] * 12) and not writer.going_round(list(range(60)))
+
+
+def heard_as(sounds, frames=5):
+    """What the model would say of someone who sings those letters one after another. A dot is silence."""
+    letters = {".": placer.BLANK, **{c: i + 1 for i, c in enumerate("abcdefghijklmnopqrstuvwxyz")}}
+    scores = np.full((len(sounds) * frames, len(letters)), -9.0)
+    for i, c in enumerate(sounds):
+        scores[i * frames:(i + 1) * frames, placer.BLANK] = -0.1
+        scores[i * frames + 1, [placer.BLANK, letters[c]]] = [-3 if c != "." else -0.1, -0.1]
+    return {"letters": np.arange(len(letters)), "scores": scores.astype(np.float16)}, letters
+
+
+def test_each_word_is_placed_where_it_sounds():
+    heard, letters = heard_as("....sol...y..mar...")
+    found = lyrics.timed(["Sol ", "y ", "mar"], heard, letters)
+    assert [(round(start, 2), word) for start, _, word in found] == [(0.42, "Sol "), (1.02, "y "), (1.32, "mar")]
+    assert placer.spelled(heard, letters) == "solymar"
+    # A word that did not sound keeps its order, a number shares the gap, and double letters are told apart.
+    starts = [start for start, *_ in lyrics.timed(["sol ", "7 ", "qq ", "mar"], heard, letters)]
+    assert starts == sorted(starts) and starts[0] == pytest.approx(0.42) and starts[-1] == pytest.approx(1.32)
+
+
+def test_more_words_than_time_share_it():
+    heard, letters = heard_as("sol")
+    found = lyrics.timed(["palabra "] * 9, heard, letters)
+    assert len(found) == 9 and found[-1][1] == pytest.approx(0.3)
+    assert lyrics.timed([], heard, letters) == []
+
+
+def test_what_was_heard_is_cut_into_lines():
+    said = lyrics.units("menos de medio metro de ti, no encuentro las palabras y ya no sé qué decir. tú.")
+    words = [(i * 0.4, i * 0.4 + 0.3, word) for i, word in enumerate(said)]
+    lines = ["".join(text for *_, text in line) for line in lyrics.verses(words)]
+    assert lines[0] == "Menos de medio metro de ti" and lines[-1] == "Tú"
+    assert max(map(len, lines)) <= lyrics.WIDE
+    late = lyrics.verses([(0, 0.3, "uno "), (3, 3.3, "dos "), (4.5, 5, "tres "), (6.5, 7, "cuatro")])
+    assert lyrics.lit(late) == [[[0, 0.6, "Uno"]], [[3, 3.6, "Dos "], [4.5, 5.3, "tres"]], [[6.5, 7.3, "Cuatro"]]]
+
+
+@pytest.mark.parametrize("sounds, code", [
+    ("menos de medio metro no encuentro las palabras y ya no sé que decir", "es"),
+    ("teles don stand over here i like you care so i know you are not", "en"),
+    ("미하은 미안의 하지마 네가 저라 oh baby", "ko"), ("里边没说在见你是否心酸转神了小亮", "zh"), ("ひがりうみにかすむ船ねはさよならの", "ja"),
+    ("não sei mais o que fazer com você meu amor quando", "pt"), ("я не могу без тебя жить", "ru"), ("oh", None), ("", None),
+])
+def test_the_language_is_told_from_what_sounds(sounds, code):
+    assert languages.guess(sounds) == code
+
+
+def test_the_page_offers_the_languages_the_writer_knows():
+    page = (Path(__file__).parent.parent / "frontend/src/lyrics.ts").read_text("utf-8")
+    assert dict(re.findall(r'\["(\w+)", "([^"]+)"\]', page)) == {code: name for code, (_, name) in languages.NAMES.items()}
+
+
+@pytest.fixture
+def shop(monkeypatch, tmp_path):
+    """A site with small models, which cuts the first answer halfway."""
+    goods = {"a.onnx": b"0123456789" * 1000, "b.bin": b"tokens"}
+    asked = []
+
+    class Shop(BaseHTTPRequestHandler):
+        def do_GET(self):
+            name, first = self.path.rsplit("/", 1)[-1], int(re.search(r"\d+", self.headers["Range"])[0])
+            asked.append((name, first))
+            self.send_response(206)
+            self.send_header("Content-Length", str(len(goods[name]) - first))
+            self.end_headers()
+            self.wfile.write(goods[name][first:first + 4000] if len(asked) == 1 else goods[name][first:])
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Shop)
+    Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(weights, "SITE", f"http://127.0.0.1:{server.server_port}")
+    monkeypatch.setattr(weights, "FOLDERS", {"placer": ("x", "1", {name: (len(body), hashlib.sha256(body).hexdigest()) for name, body in goods.items()})})
+    yield goods, asked, tmp_path / "models"
+    server.shutdown()
+
+
+def test_the_models_are_fetched_once_and_go_on_after_a_cut(shop):
+    goods, asked, root = shop
+    told = []
+    assert weights.missing(root, "placer") == 10006
+    weights.fetch(root, ("placer",), told.append)
+    assert asked == [("a.onnx", 0), ("a.onnx", 4000), ("b.bin", 0)]
+    assert {p.name: p.read_bytes() for p in (root / "placer").iterdir()} == goods
+    assert told == sorted(told) and told[-1] == 1 and weights.missing(root, "placer") == 0
+    weights.fetch(root, ("placer",), told.append)
+    assert len(asked) == 3
+
+
+def test_a_damaged_model_is_not_used(shop):
+    goods, _, root = shop
+    goods["b.bin"] = b"tokenz"
+    with pytest.raises(weights.NoWeights, match="dañada"):
+        weights.fetch(root, ("placer",), lambda part: None)
+    assert weights.missing(root, "placer") == 6 and not list(root.glob("*/*.part"))
+
+
+def finished(client, url):
+    for _ in range(200):
+        if (state := client.get(url).json())["status"] != "working":
+            return state
+        time.sleep(0.05)
+    raise AssertionError("still working")
+
+
+def test_lyrics_are_written_corrected_and_kept(client, song, monkeypatch):
+    url = f"/api/songs/{song['id']}/lyrics"
+    before = client.get(url).json()
+    assert before["status"] == "none" and before["missing"]["hear"] > before["missing"]["place"] > 3e8
+    heard, letters = heard_as("...solymar" + "." * 60)
+
+    class Fake:
+        def __init__(self, folder):
+            pass
+
+        def write(self, voice, language):
+            assert language == "Spanish"
+            return "sol y mar."
+
+    monkeypatch.setattr(weights, "fetch", lambda *_: None)
+    monkeypatch.setattr(placer, "listen", lambda *_: heard)
+    monkeypatch.setattr(placer, "alphabet", lambda _: letters)
+    monkeypatch.setattr(lyrics, "Writer", Fake)
+    monkeypatch.setattr(lyrics.melody, "tidy", lambda *_: [{"start": 0, "end": 5, "note": 60}])
+    assert client.post(url, json={"language": "xx"}).status_code == 422
+    assert client.post(url, json={"language": "es"}).json()["status"] == "working"
+    found = finished(client, url)
+    assert (found["status"], found["source"], found["language"]) == ("ready", "heard", "es"), found
+    assert [[text for *_, text in line] for line in found["lines"]] == [["Sol ", "y ", "mar"]] and found["lines"][0][0][0] == pytest.approx(0.32)
+    client.put(url, json={"text": "Sol\nmar"})
+    found = finished(client, url)
+    assert found["source"] == "written" and [line[0][2] for line in found["lines"]] == ["Sol", "mar"]
+    monkeypatch.setattr(weights, "fetch", lambda *_: (_ for _ in ()).throw(weights.NoWeights("Sin internet.")))
+    client.post(url, json={})
+    found = finished(client, url)
+    assert found["status"] == "failed" and found["error"] == "Sin internet." and len(found["lines"]) == 2  # what there was stays
+    client.put(url, json={"text": " "})
+    assert finished(client, url)["lines"] == []
+    assert client.get("/api/songs/000000000000/lyrics").status_code == 404
+
+
+def test_a_correction_does_not_wait_for_another_song(tmp_path):
+    desk = lyrics.Desk(store.Store(tmp_path), lambda song: [])
+    first, second = "a" * 12, "b" * 12
+    for name in (first, second):
+        (tmp_path / name).mkdir()
+    free = Event()
+    desk.begin(first, lambda _: free.wait(10) and {"lines": []})
+    desk.begin(second, lambda _: {"lines": []}, light=True)
+    for _ in range(100):
+        if desk.saved(second):
+            break
+        time.sleep(0.02)
+    assert desk.saved(second) and not desk.saved(first)
+    free.set()
+    desk.listening.shutdown()
+    assert desk.saved(first)

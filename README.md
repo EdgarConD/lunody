@@ -34,6 +34,8 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Diagramas de acordes:** con el botón del teclado, arriba a la derecha, eliges ver en piano o en guitarra cómo se toca el acorde que suena, u ocultarlos. Siguen lo que ves: Original o Jazz, el tono elegido y lo que corrijas. Cada dispositivo recuerda lo suyo.
   - **Piano:** la tecla de la izquierda es el bajo, que es lo que distingue `C/E` de `C`, y las demás van juntas en la mano derecha. Desde cuatro notas, la derecha no repite la del bajo, y en acordes como `C7#11` puede faltar la quinta. Si ocultas las notas de la voz, también cabe el acorde que sigue.
   - **Guitarra:** los números son los dedos, del 1 (índice) al 4 (meñique); `x` es una cuerda que no suena y `o`, una al aire. Siempre salen el acorde de ahora y el que sigue. Es una posición cómoda, no la única, y puede faltarle la quinta; en acordes de cinco notas con otro bajo, a veces también la raíz.
+- **Letra:** debajo del reproductor ves el verso que se canta, con la palabra que suena en ámbar, los acordes encima de la palabra donde cambian y el verso que sigue. La primera vez pulsa "Escribir la letra": descarga 2.1 GB y después funciona sin internet, y desde entonces cada canción que abras escribe la suya sola, en uno a tres minutos. Mientras lo hace usa unos 2.5 GB de memoria. Toca una palabra para ir a ella. Se oculta en "Sonido".
+- **Corregir o pegar la letra:** con el lápiz corriges lo que oyó mal o pegas la letra completa, un verso por línea. Al guardar, la app busca cuándo se canta cada palabra. Si la escribió en otro idioma, elígelo ahí mismo y pídele que la escriba otra vez.
 - **Exportar MIDI:** guarda la melodía de la voz en un `.mid`. Las notas conservan su duración y su momento en la grabación, y las barras de compás son las de la hoja, así que se puede abrir en un editor de partituras o junto al audio en un programa de grabación.
 - **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones. "Quizá" ofrece los acordes más probables según lo que se oye en ese tramo, y "O bien", otros nombres para las mismas notas, como `Gb/Ab` en lugar de `Absus4`.
 - **Dos acordes en un pulso:** escribe los dos juntos, `Bb/D Eb`, o pulsa "Partir el pulso en dos" y añade el segundo. En el texto exportado van entre corchetes, `[Bb/D Eb]`.
@@ -75,6 +77,9 @@ En cuatro canciones encontró el 56 %, el 61 %, el 67 % y el 75 % del tiempo que
 Las notas de la voz son una guía, no una transcripción. En 20 voces de [Vocadito](https://zenodo.org/records/5578807) mezcladas con música, el 55 % coincide en inicio y tono con lo que anotó una persona; dos personas coinciden entre sí en el 73 %.
 Después la app acerca a la tonalidad o al acorde las notas breves o dudosas, y ese paso puede borrar un cromatismo real. Por eso un aviso de choque puede estar equivocado, o faltar.
 
+La letra se midió con canciones de [JamendoLyrics](https://huggingface.co/datasets/jamendolyrics/jamendolyrics) que traen el momento de cada palabra. En las dos en español falla el 8 % y el 18 % de las palabras; en las dos en inglés, el 9 % y el 18 %. De las que acierta, entre el 97 % y el 100 % se marcan a menos de 0.3 segundos de donde se cantan. Si das la letra exacta, entre el 92 % y el 100 %.
+En coreano y japonés coloca peor las palabras que en español, inglés o chino. Donde nadie canta palabras, solo vocales largas, puede inventar alguna.
+
 ## Desarrollo
 
 ```
@@ -92,6 +97,8 @@ Si faltan muestras, la canción entera espera y sigue junta. No la pases por un 
 Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
 Los enlaces se descargan en `chordmaker/links.py`. Como cualquiera en tu red puede pegar uno, solo se conecta a direcciones públicas y solo abre formatos que no llevan a otros archivos.
 Los diagramas se calculan en la página: `frontend/src/piano.ts` reparte las notas entre las manos y `frontend/src/guitar.ts` busca la posición más fácil, salvo las que todo el mundo aprende, que están en una lista.
+La letra está en `chordmaker/lyrics.py`: `writer.py` la escribe a partir de la voz separada, `placer.py` busca cuándo suena cada palabra y `languages.py` reconoce el idioma. Los dos modelos no vienen con la app: `weights.py` los descarga una vez en la carpeta `models` de tus canciones, en una versión fija y comprobando cada archivo.
+Cada canción guarda su letra en `lyrics.json`, y en `letters.npz` lo que se oyó en la voz, para que una corrección se coloque enseguida.
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
@@ -105,6 +112,7 @@ La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py
 - Pulso y compases: [Beat This!](https://github.com/CPJKU/beat_this), Foscarin et al., ISMIR 2024, convertido por [beat-this-rs](https://github.com/danigb/beat-this-rs) (MIT).
 - Voz separada de la música: [Spleeter](https://github.com/deezer/spleeter), Hennequin et al., [JOSS 2020](https://doi.org/10.21105/joss.02154) (MIT), convertido por [sherpa-onnx](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems).
 - Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
+- Letra: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), convertido por [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Momento de cada palabra: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), convertido por [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). Se descargan aparte.
 - Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada a la negrita y a los caracteres necesarios.
 
 El código de Chord Maker tiene licencia MIT. Las licencias de lo demás están en `licenses/`.

@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import __version__, library, links, melody, midi, pdf, reharmony, text, transpose
+from . import __version__, library, links, lyrics, melody, midi, pdf, reharmony, text, transpose
 from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -264,6 +264,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         return Response(midi.render(song, notes), media_type="audio/midi")
 
     app.include_router(library.routes(store, writing))
+    app.include_router(lyrics.routes(store, sung))
 
     web = Path(__file__).parent / "web"
     if web.is_dir():

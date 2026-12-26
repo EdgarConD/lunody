@@ -309,6 +309,23 @@ button, a, select, .beat { touch-action: manipulation; }
 .loop { display: inline-flex; align-items: center; gap: 0.5rem; }
 .loop button[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--on-amber); font-weight: 650; }
 
+/* The lyrics take a line of their own under all the rest, as wide as the header, whatever is above. */
+.lyrics { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.4rem 1rem; min-width: 0; height: 3.3rem; margin: 0; container-type: inline-size; }
+.lyrics p { margin: 0; min-width: 0; line-height: 1.25; }
+.lyrics progress { display: block; width: 16rem; max-width: 100%; height: 0.35rem; margin-top: 0.35rem; accent-color: var(--amber); }
+/* A long line gets smaller letters before it is cut. The button beside it takes the rest. */
+.line { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-size: clamp(0.8rem, calc((100cqi - 3.8rem) / var(--letters) / 0.5), 1.45rem); font-stretch: 85%; }
+.line :is(button, span) { display: inline-block; padding: 0; border: 0; border-radius: 0; white-space: pre; line-height: 1.75rem; text-align: left; vertical-align: bottom; }
+.line b { display: block; height: 1.35rem; padding-right: 0.5rem; color: var(--petrol-light); font-size: 1.05rem; line-height: 1.35rem; font-weight: 700; font-stretch: 75%; }
+.line .now { color: var(--amber); }
+.line span { margin-left: 0.7rem; }
+.lyrics .coming { flex: 1 1 0; align-self: flex-end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--petrol-light); font-size: 1.1rem; font-stretch: 85%; line-height: 1.75rem; }
+.correct { flex: none; margin-left: auto; display: grid; place-items: center; padding: 0.3rem 0.45rem; }
+.correct svg { width: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.words { margin-top: 1rem; }
+.again { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.again p { flex-basis: 100%; }
+
 /* With a video there are three columns above, and the player goes under all of them. */
 .with-video { grid-template-columns: 20rem minmax(0, 1fr) auto; }
 .with-video .chords { grid-row: 2; }
@@ -378,7 +395,7 @@ button, a, select, .beat { touch-action: manipulation; }
 .instrument .panel b { min-width: 4.4rem; }
 .sound .panel label:not(.check) { display: grid; grid-template-columns: 4.5rem 13rem; }
 .sound .panel input[type="range"] { width: 100%; margin: 0; height: 2rem; }
-.analysis .panel { width: min(60rem, calc(100vw - 2rem)); max-height: calc(100dvh - 15.5rem); overflow-y: auto; overscroll-behavior: contain; }
+.analysis .panel { width: min(60rem, calc(100vw - 2rem)); max-height: calc(100dvh - 15.5rem - var(--lyrics, 0rem)); overflow-y: auto; overscroll-behavior: contain; }
 .analysis h3 { margin: 0 0 0.3rem; font-size: 1.05rem; }
 .analysis summary { width: fit-content; padding: 0.2rem 0; color: var(--accent); cursor: pointer; }
 .analysis .places { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-bottom: 0.4rem; }
@@ -402,8 +419,9 @@ button, a, select, .beat { touch-action: manipulation; }
   display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 1.7rem;
 }
 .song { padding-bottom: 22rem; }
-.bar { container-type: inline-size; position: relative; display: grid; height: 4.2rem; border-left: 2px solid var(--barline); scroll-margin: 11rem 0 0; }
-.song:has(.with-diagrams) .bar { scroll-margin-top: 14.5rem; }
+.song:has(.lyrics) { --lyrics: 3.75rem; } /* what they add to the header */
+.bar { container-type: inline-size; position: relative; display: grid; height: 4.2rem; border-left: 2px solid var(--barline); scroll-margin: calc(11rem + var(--lyrics, 0rem)) 0 0; }
+.song:has(.with-diagrams) .bar { scroll-margin-top: calc(14.5rem + var(--lyrics, 0rem)); }
 .editing .bar { scroll-margin-bottom: 21rem; }
 .bar:nth-child(4n), .bar:last-child { border-right: 2px solid var(--barline); }
 .number { position: absolute; top: -1.25rem; left: 0; font-size: 0.8rem; color: var(--soft); }
@@ -500,7 +518,7 @@ button, a, select, .beat { touch-action: manipulation; }
   .with-diagrams.with-video { grid-template-columns: 11rem minmax(0, 1fr) auto; }
   .with-diagrams.with-video video { grid-area: 2 / 3; }
   .with-diagrams.with-video .voice { grid-area: 3 / 1 / auto / -1; height: 3.9rem; }
-  .bar { scroll-margin-top: 13.5rem; }
+  .bar { scroll-margin-top: calc(13.5rem + var(--lyrics, 0rem)); }
   .proposal dl { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 900px) { .legend .how { display: none; } }
