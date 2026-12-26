@@ -1,5 +1,7 @@
+import { tr, type Text } from "./translate";
+
 export type Format = "pdf" | "text" | "midi";
-const FORMATS: [format: Format, name: string, use: string][] = [
+const FORMATS: [format: Format, name: Text, use: Text][] = [
   ["pdf", "PDF", "Para leer o imprimir"], ["text", "Texto", "Para editar en el Bloc de notas"], ["midi", "MIDI", "La melodía de la voz"],
 ];
 
@@ -15,11 +17,11 @@ export function ExportChoice({ sung, withLyrics, onLyrics, onSave }: Props) {
   return (
     <div className="formats">
       {FORMATS.map(([format, name, use]) => (
-        <button key={format} title={use} onClick={() => onSave(format, format === "pdf" && carried)}>{name}</button>
+        <button key={format} title={tr(use)} onClick={() => onSave(format, format === "pdf" && carried)}>{tr(name)}</button>
       ))}
-      <label className="check" title={sung === false ? "Esta canción todavía no tiene letra" : undefined}>
+      <label className="check" title={sung === false ? tr("Esta canción todavía no tiene letra") : undefined}>
         <input type="checkbox" checked={carried} disabled={sung === false} onChange={(e) => onLyrics(e.target.checked)} />
-        PDF con la letra
+        {tr("PDF con la letra")}
       </label>
     </div>
   );

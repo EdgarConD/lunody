@@ -2,6 +2,7 @@ import { memo, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, t
 import { clock } from "./Home";
 import { keyAt, lastAtOrBefore, noteNear, rulerOf, shotsOf, sungName, type Chord, type KeyChange, type SungNote } from "./music";
 import { strokes, type Point } from "./singer";
+import { tr, type Text } from "./translate";
 
 const SHORT = 0.22; // seconds; the name does not fit in a shorter note
 const REST = 1.5; // seconds a note stays in view after the voice stops
@@ -24,7 +25,7 @@ export function useNamed(notes: SungNote[] | null, beats: number[], chords: Chor
 
 /** What there is of the notes of the voice when there are none to show. */
 export type Hearing = "listening" | "failed" | "silent" | "later" | "ready";
-export const HEARING: Record<Exclude<Hearing, "ready">, string> = {
+export const HEARING: Record<Exclude<Hearing, "ready">, Text> = {
   listening: "Escuchando la voz para escribir sus notas. Solo pasa la primera vez.",
   failed: "No se pudo escuchar la voz de esta canción.",
   silent: "No se oye a nadie cantar en esta canción.",
@@ -37,8 +38,8 @@ export function Sung({ notes, time }: { notes: NamedNote[]; time: number }) {
   const started = last.start <= time;
   return (
     <p className={`sung${started && time < last.end ? "" : " resting"}`}>
-      <span>Voz</span>
-      <strong aria-label="Nota de la voz">{started && time < last.end + REST ? last.name : "–"}</strong>
+      <span>{tr("Voz")}</span>
+      <strong aria-label={tr("Nota de la voz")}>{started && time < last.end + REST ? last.name : "–"}</strong>
     </p>
   );
 }
@@ -89,8 +90,8 @@ export function Lane({ notes, time, beats, keys, onSeek, pace = 6, span: closest
     if (to) onSeek(to.start);
   };
   return (
-    <div ref={box} className={`lane${foot ? " footed" : ""}`} role="slider" tabIndex={0} aria-label="Notas de la voz" title="Toca una nota para ir a ella"
-      aria-valuemin={0} aria-valuemax={notes.length} aria-valuenow={started ? at + 1 : 0} aria-valuetext={`${last.name} en ${clock(last.start)}`}
+    <div ref={box} className={`lane${foot ? " footed" : ""}`} role="slider" tabIndex={0} aria-label={tr("Notas de la voz")} title={tr("Toca una nota para ir a ella")}
+      aria-valuemin={0} aria-valuemax={notes.length} aria-valuenow={started ? at + 1 : 0} aria-valuetext={tr("{note} en {moment}", { note: last.name, moment: clock(last.start) })}
       onPointerDown={touch} onClick={() => onSeek(touched.current)} onKeyDown={press}>
       <div className={`climb${jumped ? " jumped" : ""}`} style={{ "--floor": floor, "--span": span } as React.CSSProperties}>
         <Ruler tonic={key.tonic} mode={key.mode} floor={floor} span={span} />
@@ -158,7 +159,7 @@ interface Props { notes: NamedNote[]; hearing: Hearing; hear: () => void; time: 
 
 /** The strip of the voice in the header of the sheet. */
 export function Voice({ notes, hearing, hear, time, beats, keys, onSeek }: Props) {
-  if (hearing !== "ready") return <p className="voice empty" role="status">{HEARING[hearing]}{hearing === "later" && <button onClick={hear}>Sacarlas</button>}</p>;
+  if (hearing !== "ready") return <p className="voice empty" role="status">{tr(HEARING[hearing])}{hearing === "later" && <button onClick={hear}>{tr("Sacarlas")}</button>}</p>;
   return (
     <div className="voice">
       <Sung notes={notes} time={time} />

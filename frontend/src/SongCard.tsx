@@ -5,18 +5,20 @@ import { Cover } from "./Cover";
 import { clock, shortTitle } from "./library";
 import { Menu } from "./Menu";
 import { keyName } from "./music";
+import { tr, type Text } from "./translate";
 import { singsWords, type Part } from "./work";
 
 export type Action = "details" | "redetect" | "earlier" | "delete";
 interface Props { song: SongSummary; parts: Part[]; fresh: boolean; ask: (action: Action) => void; fail: (message: string) => void }
 
 type Export = "pdf" | "sung" | "text"; // `sung` is the PDF with the lyrics
-const NAMES: Record<Export, string> = { pdf: "acordes.pdf", sung: "acordes y letra.pdf", text: "acordes.txt" };
+const NAMES: Record<Export, [name: Text, ending: string]> = { pdf: ["acordes", "pdf"], sung: ["acordes y letra", "pdf"], text: ["acordes", "txt"] };
 
 async function download(song: SongSummary, what: Export) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(await getExport(song.id, what === "text" ? "text" : "pdf", "original", what === "sung"));
-  link.download = `${song.title.replace(/[\\/:*?"<>|]/g, "_")} - ${NAMES[what]}`;
+  const [name, ending] = NAMES[what];
+  link.download = `${song.title.replace(/[\\/:*?"<>|]/g, "_")} - ${tr(name)}.${ending}`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
@@ -32,13 +34,13 @@ function InSight({ className, children }: { className: string; children: ReactNo
 function Actions({ song, pick }: { song: SongSummary; pick: (action: Action | Export) => void }) {
   return (
     <InSight className="actions">
-      <button onClick={() => pick("pdf")}>Exportar PDF</button>
-      <button disabled={!singsWords(song)} onClick={() => pick("sung")}>Exportar PDF con letra{!singsWords(song) && <small>Todavía no tiene letra</small>}</button>
-      <button onClick={() => pick("text")}>Exportar texto</button>
-      <button onClick={() => pick("details")}>Editar información</button>
-      <button onClick={() => pick("redetect")}>Volver a detectar</button>
-      {song.earlier > 0 && <button onClick={() => pick("earlier")}>Versiones anteriores</button>}
-      <button className="danger" onClick={() => pick("delete")}>Borrar</button>
+      <button onClick={() => pick("pdf")}>{tr("Exportar PDF")}</button>
+      <button disabled={!singsWords(song)} onClick={() => pick("sung")}>{tr("Exportar PDF con letra")}{!singsWords(song) && <small>{tr("Todavía no tiene letra")}</small>}</button>
+      <button onClick={() => pick("text")}>{tr("Exportar texto")}</button>
+      <button onClick={() => pick("details")}>{tr("Editar información")}</button>
+      <button onClick={() => pick("redetect")}>{tr("Volver a detectar")}</button>
+      {song.earlier > 0 && <button onClick={() => pick("earlier")}>{tr("Versiones anteriores")}</button>}
+      <button className="danger" onClick={() => pick("delete")}>{tr("Borrar")}</button>
     </InSight>
   );
 }
@@ -46,7 +48,7 @@ function Actions({ song, pick }: { song: SongSummary; pick: (action: Action | Ex
 /** What is ready of the song, at a glance. Touching it says it in words. */
 function Ready({ title, parts }: { title: string; parts: Part[] }) {
   return (
-    <Menu label={`Qué está listo de ${title}: ${parts.filter((one) => one.state === "ready").map((one) => one.name.toLowerCase()).join(", ") || "nada"}`} className="ready-parts"
+    <Menu label={tr("Qué está listo de {song}: {parts}", { song: title, parts: parts.filter((one) => one.state === "ready").map((one) => one.name.toLowerCase()).join(tr(", ")) || tr("nada") })} className="ready-parts"
       icon={parts.map(({ kind, state }) => <Badge key={kind} kind={kind} state={state} />)}>
       {() => (
         <InSight className="parts">
@@ -67,7 +69,7 @@ export function SongCard({ song, parts, fresh, ask, fail }: Props) {
       </div>
       <h3 title={song.title}>{song.listening ? title : <a href={`#${song.id}`}>{title}</a>}</h3>
       {!song.listening && (
-        <Menu label={`Opciones de ${title}`} className="more"
+        <Menu label={tr("Opciones de {song}", { song: title })} className="more"
           icon={<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>}>
           {(close) => (
             <Actions song={song} pick={(action) => {
@@ -78,12 +80,12 @@ export function SongCard({ song, parts, fresh, ask, fail }: Props) {
           )}
         </Menu>
       )}
-      {song.listening ? <p role="status">{parts[0].state === "working" ? parts[0].says : "Buscando otra vez sus acordes"}</p> : (
+      {song.listening ? <p role="status">{parts[0].state === "working" ? parts[0].says : tr("Buscando otra vez sus acordes")}</p> : (
         <>
           {song.artist && <p className="artist">{song.artist}</p>}
           <p className="data"><span className="key">{keyName(song.key)}</span><span className="tempo">{song.tempo} bpm</span><span className="duration">{clock(song.duration)}</span></p>
           <Ready title={title} parts={parts} />
-          {fresh && <p className="fresh" role="status">Acordes nuevos. <button onClick={() => ask("earlier")}>Ver los de antes</button></p>}
+          {fresh && <p className="fresh" role="status">{tr("Acordes nuevos.")} <button onClick={() => ask("earlier")}>{tr("Ver los de antes")}</button></p>}
         </>
       )}
     </li>

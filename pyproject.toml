@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chord-maker"
-version = "0.38.0"
+version = "0.39.0"
 description = "Detecta los acordes de una canción, corrígelos, tócalos encima y expórtalos en PDF."
 readme = "README.md"
 license = "MIT"
@@ -32,4 +32,4 @@ chordmaker = "chordmaker.__main__:main"
 packages = ["chordmaker"]
 
 [tool.setuptools.package-data]
-chordmaker = ["models/*", "fonts/*", "web/**"]
+chordmaker = ["models/*", "fonts/*", "translations/*", "web/**"]

@@ -5,6 +5,7 @@ import type { Start, Told } from "./listener";
 import type { Player } from "./player";
 import { getOutput, wake } from "./sound";
 import tapUrl from "./tap.ts?worker&url";
+import { tr } from "./translate";
 
 /** Where the voice of the person was at a moment of the song. `note` is a MIDI number with decimals, moved to the octave of the singer, or null in silence. */
 export interface Point { time: number; note: number | null; good: boolean }
@@ -103,7 +104,7 @@ export class Singer {
   /** Call it from a click. */
   async start() {
     Object.assign(this, { problem: "", insecure: false, note: null, line: [], total: 0, hits: 0, echo: false, octave: new Octave() });
-    if (!navigator.mediaDevices?.getUserMedia) return this.fail(isSecureContext ? "Este navegador no da acceso al micrófono." : "Aquí el navegador solo presta el micrófono con la conexión segura.", !isSecureContext);
+    if (!navigator.mediaDevices?.getUserMedia) return this.fail(tr(isSecureContext ? "Este navegador no da acceso al micrófono." : "Aquí el navegador solo presta el micrófono con la conexión segura."), !isSecureContext);
     this.state = "asking";
     this.changed();
     wake();
@@ -116,14 +117,14 @@ export class Singer {
       stream.getAudioTracks()[0].addEventListener("ended", () => { if (this.stream === stream) this.stop(); });
     } catch (reason) {
       const { name } = reason as DOMException;
-      return this.fail(name === "NotFoundError" ? "No se encontró ningún micrófono conectado."
+      return this.fail(tr(name === "NotFoundError" ? "No se encontró ningún micrófono conectado."
         : name === "NotReadableError" ? "Otro programa está usando el micrófono. Ciérralo y vuelve a intentarlo."
-        : "El navegador no tiene permiso para usar el micrófono. Actívalo junto a la dirección de la página y vuelve a tocar el micrófono.");
+        : "El navegador no tiene permiso para usar el micrófono. Actívalo junto a la dirección de la página y vuelve a tocar el micrófono."));
     }
     try {
       await this.listen();
     } catch {
-      return this.fail(UNABLE);
+      return this.fail(tr(UNABLE));
     }
   }
 
@@ -139,7 +140,7 @@ export class Singer {
     for (const one of [recording, chords]) one.connect(this.tap, 0, 1);
     this.worker = new Worker(new URL("./listener.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = ({ data }: MessageEvent<Told>) => this.hear(data);
-    this.worker.onerror = () => this.fail(UNABLE);
+    this.worker.onerror = () => this.fail(tr(UNABLE));
     const { port1, port2 } = new MessageChannel();
     this.tap.port.postMessage(port1, [port1]);
     this.worker.postMessage({ rate: context.sampleRate, model: weights, code: compiled, tap: port2 } satisfies Start, [weights, compiled, port2]);

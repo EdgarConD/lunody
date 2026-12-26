@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from . import NAME
+from .translate import tr
 
 LASTS = datetime.timedelta(days=800)  # Safari refuses the ones that last over 825
 
@@ -53,5 +54,5 @@ def prepare():
     try:
         import cryptography  # noqa: F401
     except ImportError:
-        print("\n  Preparando la conexión segura. Solo pasa la primera vez y necesita internet...")
+        print("\n  " + tr("Preparando la conexión segura. Solo pasa la primera vez y necesita internet..."))
         subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-q", "cryptography"], check=True)

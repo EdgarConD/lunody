@@ -4,6 +4,7 @@ import { KeyOptions, readKey } from "./KeyOptions";
 import { getOptions } from "./api";
 import { Sign } from "./Sign";
 import { playChord, playChords } from "./sound";
+import { tr } from "./translate";
 
 interface Props {
   songId: string; transpose: number; beats: number; beat: number; chords: Chord[]; keys: KeyChange[];
@@ -67,21 +68,21 @@ export function Editor({ songId, transpose, beats, beat, chords, keys, song, onC
   const listen = () => typed && playChords(typed.map((chord) => ({ chord, seconds: typed.length === 2 ? 0.8 : 1.8 })));
 
   return (
-    <aside className="editor" aria-label={song ? "Corregir acorde" : "Acorde de la versión jazz"}>
+    <aside className="editor" aria-label={tr(song ? "Corregir acorde" : "Acorde de la versión jazz")}>
       <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <label className="typed">{written ? "Acorde" : half ? "Segundo acorde del pulso" : "Añadir acorde aquí"}
+        <label className="typed">{tr(written ? "Acorde" : half ? "Segundo acorde del pulso" : "Añadir acorde aquí")}
           <input ref={input} value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} autoComplete="off" aria-invalid={!typed} />
         </label>
-        <button className="primary" disabled={!typed}>{written ? "Cambiar" : "Añadir"}</button>
-        <button type="button" disabled={!typed} onClick={listen}>Escuchar</button>
-        {song && written?.doubtful && <button type="button" onClick={song.onConfirm}>Está bien así</button>}
-        {written && beat > 0 && <button type="button" onClick={() => onChange(chords.filter((c) => c !== written))}>Quitar</button>}
-        {!half && !chords.some((c) => c.beat === beat + 0.5) && <button type="button" onClick={onSplit}>Partir el pulso en dos</button>}
-        {song && !half && !song.opensBar && <button type="button" onClick={song.onOpenBar}>Empezar compás aquí</button>}
+        <button className="primary" disabled={!typed}>{tr(written ? "Cambiar" : "Añadir")}</button>
+        <button type="button" disabled={!typed} onClick={listen}>{tr("Escuchar")}</button>
+        {song && written?.doubtful && <button type="button" onClick={song.onConfirm}>{tr("Está bien así")}</button>}
+        {written && beat > 0 && <button type="button" onClick={() => onChange(chords.filter((c) => c !== written))}>{tr("Quitar")}</button>}
+        {!half && !chords.some((c) => c.beat === beat + 0.5) && <button type="button" onClick={onSplit}>{tr("Partir el pulso en dos")}</button>}
+        {song && !half && !song.opensBar && <button type="button" onClick={song.onOpenBar}>{tr("Empezar compás aquí")}</button>}
         {song && !half && (
-          <label title="Corrige cómo se escriben las notas. Para mover la canción, usa el botón del tono, arriba">Tonalidad desde aquí
+          <label title={tr("Corrige cómo se escriben las notas. Para mover la canción, usa el botón del tono, arriba")}>{tr("Tonalidad desde aquí")}
             <select value={change ? `${change.tonic} ${change.mode}` : ""} onChange={(e) => song.onKey(e.target.value ? readKey(e.target.value) : null)}>
-              {beat > 0 && <option value="">Sigue en {keyName(keyAt(keys, beat - 1))}</option>}
+              {beat > 0 && <option value="">{tr("Sigue en {key}", { key: keyName(keyAt(keys, beat - 1)) })}</option>}
               <KeyOptions />
             </select>
           </label>
@@ -89,33 +90,33 @@ export function Editor({ songId, transpose, beats, beat, chords, keys, song, onC
         {equal > 1 && (
           <label className="check">
             <input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} />
-            Cambiar los {equal} acordes {name} de la canción
+            {tr("Cambiar los {n} acordes {chord} de la canción", { n: equal, chord: name })}
           </label>
         )}
-        <button type="button" className="close" onClick={onClose}>Cerrar</button>
-        {song && written?.doubtful && <p className="doubt"><Sign of="?" /> La app no está segura de este acorde. Cámbialo o pulsa “Está bien así”.</p>}
-        {!typed && <p className="hint" role="status">Escribe un acorde como Bbm7, C7b9 o F/A{half ? "" : ", o dos para repartir el pulso: Bb/D Eb"}.</p>}
+        <button type="button" className="close" onClick={onClose}>{tr("Cerrar")}</button>
+        {song && written?.doubtful && <p className="doubt"><Sign of="?" /> {tr("La app no está segura de este acorde. Cámbialo o pulsa “Está bien así”.")}</p>}
+        {!typed && <p className="hint" role="status">{tr(half ? "Escribe un acorde como Bbm7, C7b9 o F/A." : "Escribe un acorde como Bbm7, C7b9 o F/A, o dos para repartir el pulso: Bb/D Eb.")}</p>}
       </form>
       {children}
       <div className="choices">
-        {song && <div className="row" role="group" aria-label="Los acordes más probables aquí">
-          <span className="kind">Quizá</span>
+        {song && <div className="row" role="group" aria-label={tr("Los acordes más probables aquí")}>
+          <span className="kind">{tr("Quizá")}</span>
           {likeliest
             ? shortlist(original, likeliest).map((option) => (
               <button key={chordName(option, key)} type="button" aria-pressed={same(option, shown)} onClick={() => apply(option)}>{chordName(option, key)}</button>
             ))
-            : <span className="wait" role="status">{failed || "Buscando otras opciones. La primera vez en cada canción tarda un poco."}</span>}
+            : <span className="wait" role="status">{failed || tr("Buscando otras opciones. La primera vez en cada canción tarda un poco.")}</span>}
         </div>}
         {others.length > 0 && (
-          <div className="row" role="group" aria-label="Otros nombres para este acorde">
-            <span className="kind">O bien</span>
+          <div className="row" role="group" aria-label={tr("Otros nombres para este acorde")}>
+            <span className="kind">{tr("O bien")}</span>
             {others.map((other) => (
               <button key={chordName(other, key)} type="button" onClick={() => apply(other)}>{chordName(other, key)}</button>
             ))}
           </div>
         )}
-        <div className="row" role="group" aria-label="Nota">
-          <span className="kind">Nota</span>
+        <div className="row" role="group" aria-label={tr("Nota")}>
+          <span className="kind">{tr("Nota")}</span>
           {names.map((n, root) => (
             <button key={n} type="button" aria-pressed={shown.root === root}
               onClick={() => apply({ root, quality: shown.root === null ? "maj" : shown.quality, bass: null })}>{n}</button>
@@ -124,15 +125,15 @@ export function Editor({ songId, transpose, beats, beat, chords, keys, song, onC
         </div>
         {shown.root !== null && (
           <>
-            <div className="row" role="group" aria-label="Tipo">
-              <span className="kind">Tipo</span>
+            <div className="row" role="group" aria-label={tr("Tipo")}>
+              <span className="kind">{tr("Tipo")}</span>
               {QUALITY_ORDER.map((quality) => (
                 <button key={quality} type="button" aria-pressed={shown.quality === quality}
-                  onClick={() => apply({ root: shown.root, quality, bass: shown.bass })}>{QUALITIES[quality][0] || "mayor"}</button>
+                  onClick={() => apply({ root: shown.root, quality, bass: shown.bass })}>{QUALITIES[quality][0] || tr("mayor")}</button>
               ))}
             </div>
-            <div className="row" role="group" aria-label="Bajo">
-              <span className="kind">Bajo</span>
+            <div className="row" role="group" aria-label={tr("Bajo")}>
+              <span className="kind">{tr("Bajo")}</span>
               {names.map((n, bass) => (
                 <button key={n} type="button" aria-pressed={(shown.bass ?? shown.root) === bass}
                   onClick={() => apply({ root: shown.root, quality: shown.quality, bass: bass === shown.root ? null : bass })}>{n}</button>

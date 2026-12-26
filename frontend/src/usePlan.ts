@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPlan } from "./api";
 import type { Chart, Plan } from "./music";
+import { tongue } from "./translate";
 
 interface Asked { of: unknown[]; stop: AbortController; answer: Promise<Plan> }
 
-/** What the plan depends on. It is asked for again only when some of this changes. */
-const basis = ({ chords, keys, bars, beatsPerBar, jazzKept, jazzPicks, jazzEdits, jazzLevel }: Chart) => [chords, keys, bars, beatsPerBar, jazzKept, jazzPicks, jazzEdits, jazzLevel];
+/** What the plan depends on, with the language of its explanations. It is asked for again only when some of this changes. */
+const basis = ({ chords, keys, bars, beatsPerBar, jazzKept, jazzPicks, jazzEdits, jazzLevel }: Chart) => [tongue(), chords, keys, bars, beatsPerBar, jazzKept, jazzPicks, jazzEdits, jazzLevel];
 const equal = (a: unknown[], b: unknown[]) => a.every((one, i) => one === b[i]);
 
 /**

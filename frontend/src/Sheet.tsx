@@ -3,9 +3,10 @@ import { Diagram } from "./Diagrams";
 import type { Bars } from "./Looks";
 import { wordsUnder, type Line, type Word } from "./lyrics";
 import { useTurns } from "./motion";
-import { chordName, keyAt, keyName, lastAtOrBefore, placesIn, type Bar, type Chord, type KeyChange } from "./music";
+import { chordName, keyAt, keyName, lastAtOrBefore, placesIn, pulseName, type Bar, type Chord, type KeyChange } from "./music";
 import { Sign } from "./Sign";
 import { LEAST, placeOf, shares, smallest, spans, type Stretch } from "./spacing";
+import { tr, useTongue } from "./translate";
 
 interface Props {
   bars: Bar[]; chords: Chord[]; keys: KeyChange[]; beatsPerBar: number; beat: number; selected: number | null;
@@ -101,6 +102,7 @@ const sameBar = (a: BarProps, b: BarProps) =>
   a.onSelect === b.onSelect && a.show === b.show && a.held === b.held && a.under === b.under && a.word === b.word && a.onSeek === b.onSeek;
 
 const BarView = memo(function BarView({ span, ends, bar, byBeat, keys, slots, beat, selected, looped, doubts, changed, clashing, onSelect, show, held, under, word, onSeek }: BarProps) {
+  useTongue();
   const { places, columns, written, stretches } = columnsOf(bar, byBeat, slots, selected);
   const room = shares(columns, show === "name" ? [] : stretches);
   const upTo = (column: number) => placeOf(room, column);
@@ -121,9 +123,10 @@ const BarView = memo(function BarView({ span, ends, bar, byBeat, keys, slots, be
           const half = b % 1 !== 0;
           // Doubts are settled in the original, so only there they are marked.
           const sign = doubts && chord?.doubtful ? "?" : clashing.has(b) ? "!" : null;
+          const said = name ? [name, sign === "?" && tr("por revisar"), changed.has(b) && tr("cambiado"), sign === "!" && tr("puede chocar con la voz")].filter(Boolean).join(tr(", ")) : tr("sin cambio");
           return (
             <button key={b} data-beat={b} className={`beat${half ? " half" : ""}${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}
-              aria-label={`Compás ${bar.number}, pulso ${Math.floor(b) - bar.first + 1}${half ? " y medio" : ""}: ${name ? name + (sign === "?" ? ", por revisar" : "") + (changed.has(b) ? ", cambiado" : "") + (sign === "!" ? ", puede chocar con la voz" : "") : "sin cambio"}`}>
+              aria-label={tr("Compás {bar}, {pulse}: {chord}", { bar: bar.number, pulse: pulseName(b, bar.first), chord: said })}>
               {name && <span className="chord" style={{ "--room": upTo(end) - upTo(i), "--letters": name.length + (sign ? 1.4 : 0) } as React.CSSProperties}>
                 <span className={changed.has(b) ? "changed" : ""}>{name}</span>{sign && <Sign of={sign} />}
               </span>}
@@ -141,7 +144,7 @@ const BarView = memo(function BarView({ span, ends, bar, byBeat, keys, slots, be
         <p className="under">
           <i style={{ flexBasis: `${upTo(places.indexOf(bar.first + Math.round(under.from * (bar.last - bar.first)))) * 100}%` }} />
           <span>{under.words.map(([start, , text]) => (
-            <span key={start} className={start === word ? "on" : ""} title="Toca una palabra para ir a ella" onClick={() => onSeek(start)}>{text}</span>
+            <span key={start} className={start === word ? "on" : ""} title={tr("Toca una palabra para ir a ella")} onClick={() => onSeek(start)}>{text}</span>
           ))}</span>
         </p>
       )}

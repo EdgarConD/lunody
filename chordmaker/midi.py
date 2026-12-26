@@ -4,6 +4,7 @@ import struct
 import numpy as np
 
 from .harmony import numbered_bars
+from .translate import tr
 
 QUARTER = 480  # ticks in a beat
 LOUDNESS = 90
@@ -37,7 +38,7 @@ def render(song: dict, notes: list[dict]) -> bytes:
         place = key["beat"] + lead if key["beat"] else 0
         guide.append((place * QUARTER, meta(0x59, struct.pack("bB", SHARPS_IN_MAJOR[tonic], key["mode"] == "minor"))))
 
-    voice = [(0, meta(3, "Voz".encode()))]
+    voice = [(0, meta(3, tr("Voz").encode()))]
     free = 0
     for note in notes:
         start, end = (round(QUARTER * float(np.interp(note[side], times, places))) for side in ("start", "end"))

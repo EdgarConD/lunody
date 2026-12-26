@@ -1,5 +1,6 @@
 import type { Lyrics, Step } from "./lyrics";
 import type { Chart, Key, Named, Plan, Song, SungNote } from "./music";
+import { tongue, tr } from "./translate";
 
 export interface SongSummary {
   id: string; title: string; artist: string; duration: number; key: Key; tempo: number;
@@ -31,20 +32,23 @@ export interface Task {
 export interface Earlier { moment: number; corrected: number | null }
 
 export class Conflict extends Error {}
+/** The program writes its answers in the language of the page, which can be another than the one of the browser. */
+const inTongue = (options?: RequestInit): RequestInit => ({ ...options, headers: { ...options?.headers, "Accept-Language": tongue() } });
+
 /** The program does not answer: it is closed, or the network failed. */
 export class Unreachable extends Error {}
 
 async function call(path: string, options?: RequestInit): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`/api/songs${path}`, options);
+    response = await fetch(`/api/songs${path}`, inTongue(options));
   } catch {
-    throw new Unreachable("Harmoscope no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo.");
+    throw new Unreachable(tr("Harmoscope no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo."));
   }
   if (!response.ok) {
     const detail = await response.json().then((body) => body.detail, () => null);
     if (response.status === 409) throw new Conflict(detail);
-    throw new Error(typeof detail === "string" ? detail : "Algo falló al procesar la petición. Vuelve a intentarlo.");
+    throw new Error(typeof detail === "string" ? detail : tr("Algo falló al procesar la petición. Vuelve a intentarlo."));
   }
   return response;
 }
@@ -132,7 +136,7 @@ export const giveLyrics = (id: string, text: string): Promise<Lyrics> => call(`/
 /** Something trained that the app uses to listen. `here` is how many of its bytes are on the computer now, and `note` what its licence leaves unclear or what else there is to know. */
 export interface Model { use: string; name: string; what: string; by: string; licence: string; link?: string; note?: string; size: number; here: number; optional: boolean }
 export interface Installed { models: Model[]; folders: { app: string; fetched: string } }
-export const getModels = (): Promise<Installed> => fetch("/api/models").then((r) => {
+export const getModels = (): Promise<Installed> => fetch("/api/models", inTongue()).then((r) => {
   if (!r.ok) throw new Error();
   return r.json();
-}).catch(() => { throw new Error("No se pudo leer la lista. Comprueba que la ventana de Harmoscope siga abierta y vuelve a intentarlo."); });
+}).catch(() => { throw new Error(tr("No se pudo leer la lista. Comprueba que la ventana de Harmoscope siga abierta y vuelve a intentarlo.")); });

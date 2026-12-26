@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Wave } from "./LyricsRow";
 import { chordsOver, counted, lineAt, voiceAfter, widthOf, wordAt, type Change, type Line } from "./lyrics";
+import { tr } from "./translate";
 
 const SOON = 0.3; // seconds after a line before the next one goes up, so it can be read before it is sung
 
@@ -33,7 +34,7 @@ export function Verses({ lines, time, duration, speed, beats, changes, onSeek }:
       {voice !== null && voice !== Infinity && (
         <p className="enters">
           <Wave beats={beats} time={time} count={count} />
-          <span>{count < 0 ? `Entras en ${Math.ceil((voice - time) / speed)} s` : "Prepárate"}</span>
+          <span>{count < 0 ? tr("Entras en {n} s", { n: Math.ceil((voice - time) / speed) }) : tr("Prepárate")}</span>
         </p>
       )}
       <div ref={list}>

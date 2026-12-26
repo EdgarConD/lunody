@@ -13,6 +13,7 @@ import certifi
 
 from . import NAME, __version__
 from .audio import UnreadableMedia, container, has_video
+from .translate import joined, tr
 
 LARGEST = 500 * 2 ** 20  # bytes: an hour of video in good quality
 LONGEST = 15 * 60  # seconds for the whole download
@@ -57,7 +58,7 @@ def fetch(link: str, folder: Path) -> tuple[Path, str]:
             return settle(draft, ending_of(name)), title_of(name)
         finally:
             connection.close()
-    raise BadLink("Ese enlace lleva de una dirección a otra sin llegar a un archivo.")
+    raise BadLink(tr("Ese enlace lleva de una dirección a otra sin llegar a un archivo."))
 
 
 def cleaned(link: str) -> str:
@@ -70,16 +71,16 @@ def cleaned(link: str) -> str:
         host, port = (parts.hostname or "").rstrip("."), parts.port
         host = host.encode("idna").decode()
     except ValueError:
-        raise BadLink("Ese enlace no está bien escrito. Cópialo otra vez completo.")
+        raise BadLink(tr("Ese enlace no está bien escrito. Cópialo otra vez completo."))
     if parts.scheme not in ("http", "https"):
-        raise BadLink(f"Solo sirven los enlaces que empiezan por http:// o https://. {OWN_FILE}")
+        raise BadLink(joined(tr("Solo sirven los enlaces que empiezan por http:// o https://."), tr(OWN_FILE)))
     if ":" in host:
-        raise BadLink(f"No se pudo abrir {host}. Hace falta un enlace con el nombre del sitio.")
+        raise BadLink(tr("No se pudo abrir {host}. Hace falta un enlace con el nombre del sitio.", host=host))
     if not host:
-        raise BadLink("Ese enlace no está bien escrito. Cópialo otra vez completo.")
+        raise BadLink(tr("Ese enlace no está bien escrito. Cópialo otra vez completo."))
     for service, domains in CLOSED.items():
         if any(host == domain or host.endswith(f".{domain}") for domain in domains):
-            raise BadLink(f"Las reglas de {service} no permiten que otros programas descarguen sus canciones. {OWN_FILE}")
+            raise BadLink(joined(tr("Las reglas de {service} no permiten que otros programas descarguen sus canciones.", service=service), tr(OWN_FILE)))
     kept = "%/:=&?~+!$,;'@()*[]"
     query = f"?{quote(parts.query, safe=kept)}" if parts.query else ""
     return f"{parts.scheme}://{host}{f':{port}' if port else ''}{quote(parts.path or '/', safe=kept)}{query}"
@@ -91,7 +92,7 @@ def public_address(host: str, port: int) -> str:
     found = [entry[4][0] for entry in socket.getaddrinfo(host, port, socket.AF_INET, socket.SOCK_STREAM)]
     for address in map(ipaddress.ip_address, found):
         if not address.is_global or address.is_multicast:
-            raise BadLink(f"Ese enlace lleva a un equipo de tu propia red, no a internet. {OWN_FILE}")
+            raise BadLink(joined(tr("Ese enlace lleva a un equipo de tu propia red, no a internet."), tr(OWN_FILE)))
     return found[0]
 
 
@@ -120,7 +121,7 @@ def ask(url: str) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]
     except (OSError, http.client.HTTPException, UnicodeError):
         if wire:
             wire.close()
-        raise BadLink(f"No se pudo abrir {host}. Comprueba el enlace y tu conexión a internet.")
+        raise BadLink(tr("No se pudo abrir {host}. Comprueba el enlace y tu conexión a internet.", host=host))
     except BaseException:
         if wire:
             wire.close()
@@ -130,21 +131,21 @@ def ask(url: str) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]
 def check(response: http.client.HTTPResponse) -> None:
     """Refuses, before downloading it, what is clearly not a song."""
     if response.status in (401, 403):
-        raise BadLink("Ese sitio pide iniciar sesión o no permite la descarga. Descarga el archivo desde el navegador y añádelo con \"Elegir archivos\".")
+        raise BadLink(tr('Ese sitio pide iniciar sesión o no permite la descarga. Descarga el archivo desde el navegador y añádelo con "Elegir archivos".'))
     if response.status in (404, 410):
-        raise BadLink("En ese enlace ya no hay nada. Comprueba que esté completo.")
+        raise BadLink(tr("En ese enlace ya no hay nada. Comprueba que esté completo."))
     if response.status != 200:
-        raise BadLink(f"Ese sitio respondió con un error ({response.status}). Vuelve a intentarlo más tarde.")
+        raise BadLink(tr("Ese sitio respondió con un error ({status}). Vuelve a intentarlo más tarde.", status=response.status))
     if response.headers.get_content_type() in ("text/html", "application/xhtml+xml") and response.headers["Content-Type"]:
-        raise BadLink("Ese enlace abre una página, no un archivo de audio o video. Si la página tiene un botón de descarga, copia el enlace de ese botón.")
+        raise BadLink(tr("Ese enlace abre una página, no un archivo de audio o video. Si la página tiene un botón de descarga, copia el enlace de ese botón."))
     if any(name.lower().startswith("icy-") for name in response.headers):
-        raise BadLink("Ese enlace es de una radio en vivo, que no tiene final. Hace falta el enlace de una sola canción.")
+        raise BadLink(tr("Ese enlace es de una radio en vivo, que no tiene final. Hace falta el enlace de una sola canción."))
     if (response.length or 0) > LARGEST:
         too_large()
 
 
 def too_large():
-    raise BadLink(f"Ese archivo pesa más de {LARGEST // 2 ** 20} MB, el máximo para un enlace. Descárgalo desde el navegador y añádelo con \"Elegir archivos\".")
+    raise BadLink(tr('Ese archivo pesa más de {size} MB, el máximo para un enlace. Descárgalo desde el navegador y añádelo con "Elegir archivos".', size=LARGEST // 2 ** 20))
 
 
 def save(response: http.client.HTTPResponse, draft: Path, until: float) -> None:
@@ -155,7 +156,7 @@ def save(response: http.client.HTTPResponse, draft: Path, until: float) -> None:
             if received > LARGEST:
                 too_large()
             if time.monotonic() > until:
-                raise BadLink("La descarga tardó demasiado. Descarga el archivo desde el navegador y añádelo con \"Elegir archivos\".")
+                raise BadLink(tr('La descarga tardó demasiado. Descarga el archivo desde el navegador y añádelo con "Elegir archivos".'))
             out.write(piece)
     if expected is not None and received < expected:
         cut_short()
@@ -169,7 +170,7 @@ def following(response: http.client.HTTPResponse) -> bytes:
 
 
 def cut_short():
-    raise BadLink("La descarga se cortó antes de terminar. Vuelve a intentarlo.")
+    raise BadLink(tr("La descarga se cortó antes de terminar. Vuelve a intentarlo."))
 
 
 def as_sent(text: str) -> str:
@@ -191,7 +192,7 @@ def ending_of(name: str) -> str:
 
 def title_of(name: str) -> str:
     stem = PurePosixPath(name).stem if ending_of(name) in KNOWN else name
-    return re.sub(r"[\x00-\x1f\x7f]", "", stem).strip()[:200] or "Canción"
+    return re.sub(r"[\x00-\x1f\x7f]", "", stem).strip()[:200] or tr("Canción")
 
 
 def settle(draft: Path, ending: str) -> Path:

@@ -1,3 +1,5 @@
+import { tr } from "./translate";
+
 export type Mode = "major" | "minor";
 export interface Key { tonic: number; mode: Mode }
 /** A key and the beat where it starts. The first one starts at beat 0. */
@@ -177,9 +179,10 @@ export function sungName(note: number, chord: Named | undefined, key: Key): stri
   return `${noteName(note, chord, key)}${Math.floor(note / 12) - 1}`;
 }
 
-export function keyName(key: Key): string {
-  return `${noteNames(key)[key.tonic]} ${key.mode === "major" ? "mayor" : "menor"}`;
-}
+export const keyName = (key: Key) => tr(key.mode === "major" ? "{note} mayor" : "{note} menor", { note: noteNames(key)[key.tonic] });
+
+/** A beat by its place in the bar that starts at `first`. */
+export const pulseName = (beat: number, first: number) => tr(beat % 1 ? "pulso {n} y medio" : "pulso {n}", { n: Math.floor(beat) - first + 1 });
 
 const moveNote = (note: number | null, by: number) => (note === null ? null : (note + by + 12) % 12);
 

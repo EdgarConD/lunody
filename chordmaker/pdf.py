@@ -11,6 +11,7 @@ from reportlab.pdfgen.canvas import Canvas
 from . import NAME, REPOSITORY, lettering, transpose, underlay
 from .harmony import chord_name, key_name, key_at, numbered_bars
 from .text import artist
+from .translate import tr
 
 FONTS = Path(__file__).parent / "fonts"
 pdfmetrics.registerFont(TTFont("Chord", str(FONTS / "Archivo-Condensed.ttf")))
@@ -69,6 +70,13 @@ def signature(page: Canvas) -> None:
 def fit(width: float, size: float, room: float, smallest: float = 5) -> float:
     """The size for a text that is this wide at the given one."""
     return max(smallest, min(size, size * room / max(1, width)))
+
+
+def write(page: Canvas, x: float, y: float, text: str, size: float, bold: bool = False) -> float:
+    """A text of the app, which can be in Chinese. Returns where it ends."""
+    pieces = lettering.runs(text, bold)
+    lettering.draw(page, x, y, pieces, size, bold)
+    return x + lettering.width(pieces, size)
 
 
 class Bar(NamedTuple):
@@ -150,17 +158,16 @@ def render(song: dict, lines: list[list[list]] | None = None) -> bytes:
     if credit := artist(song):
         lettering.draw(page, MARGIN, top + 2, lettering.shorten(lettering.runs(credit), 11, room), 11)
         top -= 16
-    page.setFont(TEXT, 10)
-    page.drawString(MARGIN, top, f"Tonalidad: {key_name(keys[0])}{f' (transpuesta {transpose.said(song)})' if transpose.distance(song) else ''}     "
-                                 f"Tempo: {song['tempo']}     Compás: {song['beatsPerBar']}/4")
+    x = MARGIN
+    for fact in (tr("Tonalidad: {key} (transpuesta {distance})" if transpose.distance(song) else "Tonalidad: {key}", key=key_name(keys[0]), distance=transpose.said(song)),
+                 tr("Tempo: {tempo}", tempo=song["tempo"]), tr("Compás: {beats}/4", beats=song["beatsPerBar"])):
+        x = write(page, x, top, fact, 10) + 16
     y = top - 48
 
     def footer():
-        page.setFont(TEXT, 8)
         mark(page, MARGIN, 23, 14)
-        made = f"Hecho con {NAME}: "
-        page.drawString(MARGIN + 19, 28, made)
-        start = MARGIN + 19 + pdfmetrics.stringWidth(made, TEXT, 8)
+        start = write(page, MARGIN + 19, 28, tr("Hecho con {name}: ", name=NAME), 8)
+        page.setFont(TEXT, 8)
         end = start + pdfmetrics.stringWidth(REPOSITORY, TEXT, 8)
         page.drawString(start, 28, REPOSITORY)
         page.setLineWidth(0.4)
@@ -183,8 +190,7 @@ def render(song: dict, lines: list[list[list]] | None = None) -> bytes:
                 page.drawString(x, y + STAFF + 4, str(number or ""))
             for key in keys[1:]:
                 if first <= key["beat"] < last:
-                    page.setFont(BOLD, 8)
-                    page.drawString(x + 14, y + STAFF + 4, key_name(key))
+                    write(page, x + 14, y + STAFF + 4, key_name(key), 8, bold=True)
             found = [p for p in left if p < last and p in at]
             for here, end in zip(found, [left[p] for p in found[1:]] + [width - 10]):
                 size = fit(pdfmetrics.stringWidth(at[here], "Chord", 17), 17, end - left[here] - 3)

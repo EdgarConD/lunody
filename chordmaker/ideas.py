@@ -3,6 +3,7 @@ from . import explain
 from .harmony import QUALITIES, in_key, sung_name
 from .melody import seconds_at
 from .roles import DOMINANTS, HELD, MINORS, SINGABLE, chord, filled_bars, hangs, is_dominant, is_tonic, seen_from
+from .translate import joined, tr
 
 FAR = 8  # bars between two tritone substitutions that the app recommends
 MOST = 6  # options in one place; more would be a list to study, not a choice
@@ -16,14 +17,14 @@ SUNG = {"maj": {2: "maj9", 6: "maj7#11", 9: "maj6", 11: "maj7"}, "min": {2: "min
 def option(name: str, level: int, why: str, end: float, *chords: dict, move: str | None = None, limit: str | None = None) -> dict:
     """One way of writing a place. `move` says what several chords do together; otherwise the chord speaks for itself."""
     effect, usual = explain.MOVES[move] if move else explain.COLOURS[chords[0]["quality"]][1:]
-    return {"id": name, "level": level, "end": end, "chords": list(chords), "why": why, "effect": effect, "limits": limit or usual}
+    return {"id": name, "level": level, "end": end, "chords": list(chords), "why": why, "effect": tr(effect), "limits": limit or usual and tr(usual)}
 
 
 def dominant(root: int, beat: float, end: float, minor: bool, why: str) -> list[dict]:
     """Ways of leading to the chord a fourth above this root. The third of the suspended one is missing, so it asks for less."""
-    altered = option("7b9", 2, f"{why} Lleva b9 porque resuelve a un acorde menor.", end, chord(beat, root, "7b9"))
+    altered = option("7b9", 2, joined(why, tr("Lleva b9 porque resuelve a un acorde menor.")), end, chord(beat, root, "7b9"))
     plain = option("7", 2, why, end, chord(beat, root, "7"))
-    return [*([altered, plain] if minor else [plain]), option("7sus4", 2, f"{why} Va suspendido, para llegar con más calma.", end, chord(beat, root, "7sus4"))]
+    return [*([altered, plain] if minor else [plain]), option("7sus4", 2, joined(why, tr("Va suspendido, para llegar con más calma.")), end, chord(beat, root, "7sus4"))]
 
 
 def is_minor(c: dict) -> bool:
@@ -68,7 +69,7 @@ def sung_tension(song: dict, c: dict, quality: str, melody: list[dict]) -> dict 
     for note in leaning(song, melody, c["beat"], c["end"]):
         step = (note - c["root"]) % 12
         if step in SUNG[family] and in_key(note, c["key"]):
-            return {"note": note, "step": step, "quality": SUNG[family][step], "name": explain.TENSIONS[step] if not (family == "maj" and step == 6) else "la oncena aumentada"}
+            return {"note": note, "step": step, "quality": SUNG[family][step], "name": tr(explain.TENSIONS[step])}
     return None
 
 
@@ -104,11 +105,11 @@ def add(song: dict, parts: list[dict], settled: dict[int, str], places: dict[flo
         wide = length >= 4 and c["bass"] is None
         tensions = []
         if c["quality"] in ("min", "min7", "min9") and in_key(c["root"] + 5, key) and in_key(c["root"] + 2, key) and wide:
-            tensions.append(("min11", "La oncena es de la tonalidad y queda a un tono de la tercera, así que no roza."))
+            tensions.append(("min11", tr("La oncena es de la tonalidad y queda a un tono de la tercera, así que no roza.")))
         if c["quality"] in ("maj", "maj7", "maj9") and quality not in DOMINANTS and in_key(c["root"] + 6, key) and wide:
-            tensions.append(("maj7#11", "En este grado la oncena natural rozaría con la tercera; la aumentada es de la tonalidad y no roza."))
+            tensions.append(("maj7#11", tr("En este grado la oncena natural rozaría con la tercera; la aumentada es de la tonalidad y no roza.")))
         if sung and sung["quality"] and c["bass"] is None:
-            why = f"La voz se apoya en {sung_name(sung['note'], c, key)}, {sung['name']} de este acorde: aquí el acorde la hace suya."
+            why = tr("La voz se apoya en {note}, {tension} de este acorde: aquí el acorde la hace suya.", note=sung_name(sung["note"], c, key), tension=sung["name"])
             tensions = [(sung["quality"], why), *((q, w) for q, w in tensions if q != sung["quality"])]
         offer("seventh", beat, *(option(q, 1 if q in ("maj7", "maj9", "maj6", "min7", "min9", "min6") else 2, why, end, chord(beat, c["root"], q))
                                  for q, why in tensions if q != c["quality"]))
@@ -127,20 +128,21 @@ def add(song: dict, parts: list[dict], settled: dict[int, str], places: dict[flo
             second = "hdim7" if minor else "min7"
             to = explain.degree_of(target, minor, home)
             if length == bar and not prepared and not arrives:
-                offer("cadence", beat, option("ii-V", 2, f"Este dominante lleva a {to}. Se parte en dos: primero su segundo grado y luego él, un II–V hacia ese acorde.", end,
+                offer("cadence", beat, option("ii-V", 2, tr("Este dominante lleva a {chord}. Se parte en dos: primero su segundo grado y luego él, un II–V hacia ese acorde.", chord=to), end,
                                               chord(beat, target + 2, second), chord(mid, c["root"], quality), move="ii-V"))
             if c["quality"] in ("maj", "7") and not minor and in_key(c["root"] + 9, home):
-                offer("seventh", beat, option("13", 2, "La trecena es de la tonalidad y se queda como tercera del acorde que sigue.", end, chord(beat, c["root"], "13")))
+                offer("seventh", beat, option("13", 2, tr("La trecena es de la tonalidad y se queda como tercera del acorde que sigue."), end, chord(beat, c["root"], "13")))
             sub = target + 1
             if prepared or length < 4:
                 shape = [chord(beat, sub, "7")]
             else:
                 first = chord(beat, target + 2, second) if length == bar else chord(beat, c["root"], quality)
                 shape = [first, chord(mid, sub, "7")]
-            how = ("Cambia el dominante por el que está a tres tonos" if len(shape) == 1 else
-                   f"Parte el dominante en dos: primero {'su segundo grado' if length == bar else 'suena él'} y luego el que está a tres tonos")
-            swap = after["bass"] is None and option("tritone", 3, f"{how}. Los dos dominantes comparten la tercera y la séptima, que son las que resuelven, "
-                          "y el bajo baja por semitono.", end, *shape, move="tritone")
+            how = ("Cambia el dominante por el que está a tres tonos." if len(shape) == 1 else
+                   "Parte el dominante en dos: primero su segundo grado y luego el que está a tres tonos." if length == bar else
+                   "Parte el dominante en dos: primero suena él y luego el que está a tres tonos.")
+            why = joined(tr(how), tr("Los dos dominantes comparten la tercera y la séptima, que son las que resuelven, y el bajo baja por semitono."))
+            swap = after["bass"] is None and option("tritone", 3, why, end, *shape, move="tritone")
             if swap:
                 offer("cadence", beat, swap)
             if swap and beat in places and (prepared or len(shape) > 1):
@@ -157,7 +159,7 @@ def add(song: dict, parts: list[dict], settled: dict[int, str], places: dict[flo
             for step in QUALITIES[c["quality"]][1][1:3]:
                 one, two = step_between(low(before), (c["root"] + step) % 12), step_between((c["root"] + step) % 12, low(after))
                 if one * two > 0 and not hangs(before):
-                    offer("seventh", beat, option("smooth", 2, "Con esta inversión el bajo camina por grados desde el acorde anterior hasta el siguiente, en lugar de saltar.", end,
+                    offer("seventh", beat, option("smooth", 2, tr("Con esta inversión el bajo camina por grados desde el acorde anterior hasta el siguiente, en lugar de saltar."), end,
                                                   chord(beat, c["root"], LOWER.get(quality, quality), c["root"] + step), move="smooth"))
                     break
         if length < bar or c["quality"] in STILL or hangs(c) or c["bass"] is not None or after["bass"] is not None:
@@ -177,29 +179,29 @@ def add(song: dict, parts: list[dict], settled: dict[int, str], places: dict[flo
         fits = in_key(target, home) and (target - home["tonic"]) % 12 != 11 and after["quality"] not in STILL and not hangs(after)
         if fits and not spoils and quality not in DOMINANTS and not (arrives and is_dominant(here)):
             to = explain.degree_of(target, minor, home)
-            said = f"Acorde de paso: el dominante de {to}, el acorde que sigue."
+            said = tr("Acorde de paso: el dominante de {chord}, el acorde que sigue.", chord=to)
             if half >= 2 and enters == tail:
-                ways.append(option("ii-V", 2, f"Un II–V completo hacia {to}, el acorde que sigue, en la segunda mitad del compás.", end,
+                ways.append(option("ii-V", 2, tr("Un II–V completo hacia {chord}, el acorde que sigue, en la segunda mitad del compás.", chord=to), end,
                                    chord(tail, target + 2, "hdim7" if minor else "min7"), chord(tail + half // 2, fifth, "7b9" if minor else "7"), move="ii-V"))
             if (c["root"] - target) % 12 == 2:
-                ways.append(option("diminished-down", 2, "Los dos acordes están a un tono: un disminuido baja el bajo por semitonos.", end,
+                ways.append(option("diminished-down", 2, tr("Los dos acordes están a un tono: un disminuido baja el bajo por semitonos."), end,
                                    chord(enters, target + 1, "dim7"), move="diminished-down"))
             if tone_up:
-                ways.append(option("diminished", 2, "Los dos acordes están a un tono: un disminuido llena el paso del bajo.", end,
+                ways.append(option("diminished", 2, tr("Los dos acordes están a un tono: un disminuido llena el paso del bajo."), end,
                                    chord(enters, target - 1, "dim7"), move="diminished"))
             else:
-                ways.append(option("leading", 2, "Disminuido sobre la sensible del acorde que sigue: es su dominante sin la raíz.", end, chord(enters, target - 1, "dim7"), move="leading"))
+                ways.append(option("leading", 2, tr("Disminuido sobre la sensible del acorde que sigue: es su dominante sin la raíz."), end, chord(enters, target - 1, "dim7"), move="leading"))
             ways += dominant(fifth, enters, end, minor, said)
-            ways.append(option("tritone", 3, f"Sustituto tritonal del dominante de {to}: comparte con él la tercera y la séptima, y el bajo baja por semitono.", end,
+            ways.append(option("tritone", 3, tr("Sustituto tritonal del dominante de {chord}: comparte con él la tercera y la séptima, y el bajo baja por semitono.", chord=to), end,
                                chord(enters, target + 1, "7"), move="tritone"))
             q = "7#5b9" if minor else "7#5"
-            ways.append(option(q, 3, f"{said} {explain.altered(q, target, minor)}", end, chord(enters, fifth, q)))
+            ways.append(option(q, 3, joined(said, explain.altered(q, target, minor)), end, chord(enters, fifth, q)))
         if step_between(third % 12, target):
-            ways.append(option("inversion", 2, "Pone la tercera en el bajo, que queda a un paso del acorde que sigue.", end, chord(enters, c["root"], plain, third), move="inversion"))
+            ways.append(option("inversion", 2, tr("Pone la tercera en el bajo, que queda a un paso del acorde que sigue."), end, chord(enters, c["root"], plain, third), move="inversion"))
         if (c["root"] - target) % 12 in (3, 4) and step_between(down % 12, target) < 0:
             q = {"maj": "maj7", "maj6": "maj7", "min": "min7", "min6": "min7"}.get(plain, plain)
             if (down - c["root"]) % 12 in QUALITIES[q][1]:
-                ways.append(option("walk", 2, "El bajo salta una tercera: esta nota llena el hueco, y arriba el acorde no cambia.", end, chord(enters, c["root"], q, down), move="walk"))
+                ways.append(option("walk", 2, tr("El bajo salta una tercera: esta nota llena el hueco, y arriba el acorde no cambia."), end, chord(enters, c["root"], q, down), move="walk"))
         ways.sort(key=lambda o: movement(o["chords"][-1], {**after, "quality": settled.get(i + 1, after["quality"])}))
         offer("passing", enters, *ways)
 
@@ -209,7 +211,7 @@ def add(song: dict, parts: list[dict], settled: dict[int, str], places: dict[flo
             continue
         bars = filled_bars(song, c)
         for (_, _), (two, two_end) in zip(bars[::2], bars[1::2]):
-            offer("held", two, option("common", 2, "Dura dos compases: el disminuido sobre la misma raíz lo oscurece y vuelve, sin mover el bajo.", two_end,
+            offer("held", two, option("common", 2, tr("Dura dos compases: el disminuido sobre la misma raíz lo oscurece y vuelve, sin mover el bajo."), two_end,
                                       chord(two, c["root"], "dim7"), chord(two + (two_end - two) // 2, c["root"], settled[i]), move="common"))
     return bold
 
@@ -243,13 +245,13 @@ def advise(song: dict, changes: list[dict], bold: list[dict], melody: list[dict]
         usual = QUALITIES[place["options"][0]["chords"][-1]["quality"]][1]
         if one["id"] == "tritone":
             fits = all(step in SINGABLE["7"] for step in steps) and all(abs(one["beat"] - other) >= FAR * bar for other in swapped)
-            reason = "La voz deja sitio para él."
+            reason = tr("La voz deja sitio para él.")
         else:
             fits = any(step in QUALITIES[c["quality"]][1] and step not in usual and step in (1, 3, 6, 8) for step in steps)
-            reason = "La voz ya canta la nota alterada."
+            reason = tr("La voz ya canta la nota alterada.")
         if fits:
             (swapped if one["id"] == "tritone" else colours).append(one["beat"])
             if steps:
-                o["why"] = f"{o['why']} {reason}"
+                o["why"] = joined(o["why"], reason)
             place["options"].sort(key=lambda x: x is not o)
             place.pop("optional", None)

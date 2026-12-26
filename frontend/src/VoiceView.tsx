@@ -7,6 +7,7 @@ import { apart, type Change, type Line } from "./lyrics";
 import { chordName, keyAt, sungName, type Chord, type KeyChange } from "./music";
 import type { Player } from "./player";
 import { Singer } from "./singer";
+import { joined, tr } from "./translate";
 import type { LyricsDesk } from "./useLyrics";
 import { Verses } from "./Verses";
 import { HEARING, Lane, Sung, type Hearing, type NamedNote } from "./Voice";
@@ -30,19 +31,19 @@ export function VoiceView({ player, notes, hearing, hear, time, duration, speed,
   const key = keyAt(keys, current?.beat ?? 0);
   const on = singer.state === "on";
   return (
-    <section className={`view voice-view${large ? ` ${size}` : ""}${on ? " singing-along" : ""}`} aria-label="Voz">
+    <section className={`view voice-view${large ? ` ${size}` : ""}${on ? " singing-along" : ""}`} aria-label={tr("Voz")}>
       <div className="side">
         {ready && <Sung notes={notes} time={time} />}
         {ready && <Microphone singer={singer} name={singer.note === null ? "–" : sungName(singer.note, undefined, key)} />}
         <div className={`held ${instrument}`}>
-          <strong key={current && chordName(current, key)} aria-label="Acorde actual">{current ? chordName(current, key) : "\u00a0"}</strong>
+          <strong key={current && chordName(current, key)} aria-label={tr("Acorde actual")}>{current ? chordName(current, key) : "\u00a0"}</strong>
           {instrument !== "none" && <Diagram instrument={instrument} chord={current} musicalKey={key} tight />}
         </div>
       </div>
       {ready ? (
         <Lane notes={notes} time={time} beats={beats} keys={keys} onSeek={onSeek} pace={PACE} span={16} widest={32} line={singer.line}
           foot={!large && <Words lines={lines} changes={changes} now={now} sounding={changes.findLast((c) => c.start <= time + 0.02)?.start} />} />
-      ) : <p className="unheard" role="status">{HEARING[hearing]}{hearing !== "listening" && hearing !== "silent" && <button onClick={hear}>{hearing === "later" ? "Sacarlas" : "Reintentar"}</button>}</p>}
+      ) : <p className="unheard" role="status">{tr(HEARING[hearing])}{hearing !== "listening" && hearing !== "silent" && <button onClick={hear}>{tr(hearing === "later" ? "Sacarlas" : "Reintentar")}</button>}</p>}
       {large && (lines.length && desk.lyrics?.status !== "working"
         ? <Verses lines={lines} time={time} duration={duration} speed={speed} beats={beats} changes={changes} onSeek={onSeek} /> : <NoLyrics desk={desk} />)}
       {singer.problem && <Problem singer={singer} />}
@@ -62,7 +63,7 @@ function useSinger(player: Player | null, notes: NamedNote[]) {
 /** Turns the microphone on and off. Its lamp is lit while it listens. `name` is the note the person sings. */
 function Microphone({ singer, name }: { singer: Singer; name: string }) {
   const { state, total, hits, echo } = singer;
-  const label = { off: "Cantar con el micrófono", asking: "Esperando el permiso del micrófono", on: "Apagar el micrófono" }[state];
+  const label = tr(({ off: "Cantar con el micrófono", asking: "Esperando el permiso del micrófono", on: "Apagar el micrófono" } as const)[state]);
   return (
     <div className="sing">
       <button className="mic" aria-pressed={state === "on"} disabled={state === "asking"} aria-label={label} title={label} onClick={() => (state === "on" ? singer.stop() : void singer.start())}>
@@ -71,9 +72,9 @@ function Microphone({ singer, name }: { singer: Singer; name: string }) {
       </button>
       {state === "on" && (
         <p className="you">
-          <strong aria-label="Tu nota">{name}</strong>
-          <span>{total > ENOUGH ? `a tono ${Math.round((hits / total) * 100)} %` : "tu nota"}</span>
-          {echo && <span className="leak">Oye la canción. Con audífonos te sigue mejor.</span>}
+          <strong aria-label={tr("Tu nota")}>{name}</strong>
+          <span>{total > ENOUGH ? tr("a tono {n} %", { n: Math.round((hits / total) * 100) }) : tr("tu nota")}</span>
+          {echo && <span className="leak">{tr("Oye la canción. Con audífonos te sigue mejor.")}</span>}
         </p>
       )}
     </div>
@@ -86,16 +87,16 @@ function Problem({ singer: { problem, insecure } }: { singer: Singer }) {
   useEffect(() => { if (insecure) getSecurePage().then(setPage, () => undefined); }, [insecure]);
   return (
     <div className="notice" role="alert">
-      <p>{problem}{page ? " La primera vez avisa que no conoce la página, porque la hace tu propia computadora: toca \"Mostrar detalles\" y luego \"visitar este sitio web\"." : insecure && " Cierra Harmoscope en la computadora y ábrelo otra vez con iniciar-ipad.bat."}</p>
-      {page && <button className="primary" onClick={() => location.assign(page)}>Abrir la conexión segura</button>}
+      <p>{joined(problem, page ? tr("La primera vez avisa que no conoce la página, porque la hace tu propia computadora: toca \"Mostrar detalles\" y luego \"visitar este sitio web\".") : insecure && tr("Cierra Harmoscope en la computadora y ábrelo otra vez con iniciar-ipad.bat."))}</p>
+      {page && <button className="primary" onClick={() => location.assign(page)}>{tr("Abrir la conexión segura")}</button>}
     </div>
   );
 }
 
 const NoVoice = ({ hearing, hear }: { hearing: Exclude<Hearing, "ready">; hear: () => void }) => (
-  <Missing title={hearing === "listening" ? "Escuchando la voz" : hearing === "later" ? "Faltan las notas de la voz" : "Sin notas de la voz"}>
-    <p role="status">{HEARING[hearing]}{hearing === "later" && " Tarda unos segundos."}</p>
-    {(hearing === "later" || hearing === "failed") && <button className="primary" onClick={hear}>{hearing === "later" ? "Sacar las notas" : "Volver a intentarlo"}</button>}
+  <Missing title={tr(hearing === "listening" ? "Escuchando la voz" : hearing === "later" ? "Faltan las notas de la voz" : "Sin notas de la voz")}>
+    <p role="status">{joined(tr(HEARING[hearing]), hearing === "later" && tr("Tarda unos segundos."))}</p>
+    {(hearing === "later" || hearing === "failed") && <button className="primary" onClick={hear}>{tr(hearing === "later" ? "Sacar las notas" : "Volver a intentarlo")}</button>}
   </Missing>
 );
 
@@ -105,9 +106,9 @@ function NoLyrics({ desk }: { desk: LyricsDesk }) {
   if (error || !lyrics || lyrics.status === "working" || lyrics.status === "failed") return <div className="missing"><LyricsState desk={desk} /></div>;
   const heard = lyrics.source === "heard";
   return (
-    <Missing title={heard ? "No se oye letra en esta canción" : "Esta canción no tiene letra todavía"}>
-      <p>{heard ? "Si la tiene, puedes pegarla tú." : "La app puede escribirla al escuchar la voz, o puedes pegar la tuya."}</p>
-      <button className="primary" onClick={() => setDialog(heard ? "write" : "choose")}>{heard ? "Pegar la letra" : "Obtener la letra"}</button>
+    <Missing title={tr(heard ? "No se oye letra en esta canción" : "Esta canción todavía no tiene letra")}>
+      <p>{tr(heard ? "Si la tiene, puedes pegarla tú." : "La app puede escribirla al escuchar la voz, o puedes pegar la tuya.")}</p>
+      <button className="primary" onClick={() => setDialog(heard ? "write" : "choose")}>{tr(heard ? "Pegar la letra" : "Obtener la letra")}</button>
     </Missing>
   );
 }

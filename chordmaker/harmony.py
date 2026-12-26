@@ -1,6 +1,8 @@
 """Chord spelling and key detection."""
 import numpy as np
 
+from .translate import tr
+
 SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 FLATS = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 MIXED = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
@@ -57,7 +59,7 @@ def note_names(tonic: int, mode: str) -> list[str]:
 
 
 def key_name(key: dict) -> str:
-    return f"{note_names(key['tonic'], key['mode'])[key['tonic']]} {'mayor' if key['mode'] == 'major' else 'menor'}"
+    return tr("{note} mayor" if key["mode"] == "major" else "{note} menor", note=note_names(key["tonic"], key["mode"])[key["tonic"]])
 
 
 def key_at(keys: list[dict], beat: int) -> dict:

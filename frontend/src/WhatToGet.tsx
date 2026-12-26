@@ -3,6 +3,7 @@ import type { Wants } from "./adding";
 import { getModels } from "./api";
 import { Dialog } from "./Dialog";
 import { sizeOf } from "./lyrics";
+import { joined, plural, tr } from "./translate";
 
 interface Props {
   /** The songs that wait for the answer. With none, it is only to change what is remembered. */
@@ -19,33 +20,33 @@ export function WhatToGet({ names, wants, always, onAnswer, close }: Props) {
   }, []);
   const count = names.length;
   return (
-    <Dialog title={count > 1 ? `¿Qué quieres de estas ${count} canciones?` : count ? "¿Qué quieres de esta canción?" : "¿Qué quieres de cada canción que añadas?"} close={close}>
-      {count > 0 && <p className="about">{names.slice(0, 3).join(", ")}{count > 3 && ` y ${count - 3} más`}</p>}
+    <Dialog title={count ? plural(count, "¿Qué quieres de esta canción?", "¿Qué quieres de estas {n} canciones?") : tr("¿Qué quieres de cada canción que añadas?")} close={close}>
+      {count > 0 && <p className="about">{count > 3 ? tr("{songs} y {n} más", { songs: names.slice(0, 3).join(tr(", ")), n: count - 3 }) : names.join(tr(", "))}</p>}
       <div className="wants">
         <label>
           <input type="checkbox" checked disabled />
-          <b>Acordes</b><span>alrededor de 1 minuto</span>
-          <small>Siempre se buscan, porque la hoja, la voz y la letra se apoyan en ellos.</small>
+          <b>{tr("Acordes")}</b><span>{tr("alrededor de 1 minuto")}</span>
+          <small>{tr("Siempre se buscan, porque la hoja, la voz y la letra se apoyan en ellos.")}</small>
         </label>
         <label>
           <input type="checkbox" checked={chosen.voice} onChange={(e) => setChosen({ ...chosen, voice: e.target.checked })} />
-          <b>Voz</b><span>unos segundos</span>
-          <small>Qué nota canta en cada momento. Para la vista Voz y para cantar con el micrófono.</small>
+          <b>{tr("Voz")}</b><span>{tr("unos segundos")}</span>
+          <small>{tr("Qué nota canta en cada momento. Para la vista Voz y para cantar con el micrófono.")}</small>
         </label>
         <label>
           <input type="checkbox" checked={chosen.lyrics} onChange={(e) => setChosen({ ...chosen, lyrics: e.target.checked })} />
-          <b>Letra</b><span>de 1 a 3 minutos</span>
-          <small>Para verla con los acordes y al cantar. Usa unos 3 GB de memoria mientras trabaja{missing > 0 && ` y antes descarga ${sizeOf(missing)}, una sola vez`}.</small>
+          <b>{tr("Letra")}</b><span>{tr("de 1 a 3 minutos")}</span>
+          <small>{joined(tr("Para verla con los acordes y al cantar."), missing > 0 ? tr("Usa unos 3 GB de memoria mientras trabaja y antes descarga {size}, una sola vez.", { size: sizeOf(missing) }) : tr("Usa unos 3 GB de memoria mientras trabaja."))}</small>
         </label>
       </div>
-      <p>{count > 1 ? "Los tiempos son por canción. " : ""}Lo que no elijas se puede pedir después, dentro de la canción.</p>
+      <p>{joined(count > 1 && tr("Los tiempos son por canción."), tr("Lo que no elijas se puede pedir después, dentro de la canción."))}</p>
       <label className="check">
         <input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />
-        Hacer siempre lo mismo, sin preguntar
+        {tr("Hacer siempre lo mismo, sin preguntar")}
       </label>
       <div className="confirm">
-        <button className="primary" data-safe onClick={() => onAnswer(chosen, again)}>{count ? "Empezar" : "Guardar"}</button>
-        <button onClick={close}>Cancelar</button>
+        <button className="primary" data-safe onClick={() => onAnswer(chosen, again)}>{tr(count ? "Empezar" : "Guardar")}</button>
+        <button onClick={close}>{tr("Cancelar")}</button>
       </div>
     </Dialog>
   );

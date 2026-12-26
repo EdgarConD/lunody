@@ -1,6 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { version as own } from "../package.json";
 import { getVersion } from "./api";
+import { tr } from "./translate";
 
 /** Whether the server is older than this page, newer, or the same. A server from before 0.14.1 has no version to give. */
 export function compare(server: string | null, page: string): "older" | "newer" | "same" {
@@ -27,12 +28,12 @@ export function SameVersion({ children }: { children: ReactNode }) {
   }, []);
   if (server === "same") return children;
   return (
-    <Screen title={server === "older" ? "Falta reiniciar Harmoscope" : "Hay una versión nueva"}>
-      <p>{server === "older"
+    <Screen title={tr(server === "older" ? "Falta reiniciar Harmoscope" : "Hay una versión nueva")}>
+      <p>{tr(server === "older"
         ? "Se actualizó mientras estaba abierto. En la computadora, cierra todas las ventanas de Harmoscope y ábrelo otra vez. Después recarga esta página."
-        : "Harmoscope se actualizó en la computadora. Recarga esta página para usar la versión nueva."}</p>
-      <p>Tus canciones siguen guardadas.</p>
-      <button className="primary" onClick={() => location.reload()}>Recargar</button>
+        : "Harmoscope se actualizó en la computadora. Recarga esta página para usar la versión nueva.")}</p>
+      <p>{tr("Tus canciones siguen guardadas.")}</p>
+      <button className="primary" onClick={() => location.reload()}>{tr("Recargar")}</button>
     </Screen>
   );
 }
@@ -48,13 +49,13 @@ export class Guard extends Component<{ children: ReactNode }, { failure: string 
   render() {
     if (this.state.failure === null) return this.props.children;
     return (
-      <Screen title="Esta pantalla falló">
-        <p>Tus canciones siguen guardadas. Recarga la página. Si vuelve a pasar, cierra Harmoscope en la computadora, ábrelo otra vez y recarga.</p>
+      <Screen title={tr("Esta pantalla falló")}>
+        <p>{tr("Tus canciones siguen guardadas. Recarga la página. Si vuelve a pasar, cierra Harmoscope en la computadora, ábrelo otra vez y recarga.")}</p>
         <div className="confirm">
-          <button className="primary" onClick={() => location.reload()}>Recargar</button>
-          <button onClick={() => { location.hash = ""; location.reload(); }}>Ir a Canciones</button>
+          <button className="primary" onClick={() => location.reload()}>{tr("Recargar")}</button>
+          <button onClick={() => { location.hash = ""; location.reload(); }}>{tr("Ir a Canciones")}</button>
         </div>
-        <p className="detail">Detalle del error: {this.state.failure}</p>
+        <p className="detail">{tr("Detalle del error: {error}", { error: this.state.failure })}</p>
       </Screen>
     );
   }

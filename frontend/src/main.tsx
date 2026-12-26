@@ -8,8 +8,11 @@ import { travel } from "./motion";
 import type { Song } from "./music";
 import { SongView } from "./SongView";
 import "./style.css";
+import { tagOf, useTongue } from "./translate";
 
 function App() {
+  const tongue = useTongue();
+  useEffect(() => { document.documentElement.lang = tagOf(tongue); }, [tongue]);
   const [song, setSong] = useState<Song | null>(null);
   const [error, setError] = useState("");
 

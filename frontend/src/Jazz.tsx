@@ -1,9 +1,10 @@
 import { Dialog } from "./Dialog";
-import { chordName, chosen, jazzChords, keyAt, lastAtOrBefore, secondsAt, type Answer, type Bar, type Chord, type KeyChange, type Level, type Option, type Choice, type JazzEdit, type Plan } from "./music";
+import { chordName, chosen, jazzChords, keyAt, lastAtOrBefore, pulseName, secondsAt, type Answer, type Bar, type Chord, type KeyChange, type Level, type Option, type Choice, type JazzEdit, type Plan } from "./music";
 import { Sign } from "./Sign";
 import { playChords } from "./sound";
+import { joined, plural, tr, type Text } from "./translate";
 
-const LEVELS: { level: Level; name: string; means: string }[] = [
+const LEVELS: { level: Level; name: Text; means: Text }[] = [
   { level: 1, name: "Conservador", means: "Solo añade séptimas, sextas y novenas a los acordes que ya están. La armonía y el bajo siguen igual." },
   { level: 2, name: "Jazz", means: "Añade además acordes de paso y dominantes que llevan al acorde siguiente, y mueve los acordes largos. La canción se reconoce, con más movimiento." },
   { level: 3, name: "Atrevido", means: "Añade además colores tensos, con notas de fuera de la tonalidad. Se notan mucho y pueden cambiar el carácter de la canción." },
@@ -11,8 +12,8 @@ const LEVELS: { level: Level; name: string; means: string }[] = [
 
 export function LevelChoice({ level, onChange }: { level: Level; onChange: (level: Level) => void }) {
   return (
-    <select className="level" aria-label="Nivel de la versión jazz" value={level} onChange={(e) => onChange(Number(e.target.value) as Level)}>
-      {LEVELS.map((l) => <option key={l.level} value={l.level}>{l.level}. {l.name}</option>)}
+    <select className="level" aria-label={tr("Nivel de la versión jazz")} value={level} onChange={(e) => onChange(Number(e.target.value) as Level)}>
+      {LEVELS.map((l) => <option key={l.level} value={l.level}>{l.level}. {tr(l.name)}</option>)}
     </select>
   );
 }
@@ -25,11 +26,11 @@ function Reply({ question, answer, places = [], level, onGo }: Answer & { level:
         {answer}
         {places.length > 0 && (
           <details>
-            <summary>{places.length === 1 ? "Ver el lugar" : `Ver los ${places.length} lugares`}</summary>
+            <summary>{plural(places.length, "Ver el lugar", "Ver los {n} lugares")}</summary>
             <p className="places">
               {places.map((p) => (
                 <button key={`${p.beat} ${p.name}`} onClick={() => onGo(p.beat)}>
-                  <b>{p.bar}</b> {p.name}{p.level > level && <small> nivel {p.level}</small>}
+                  <b>{p.bar}</b> {p.name}{p.level > level && <small> {tr("nivel {n}", { n: p.level })}</small>}
                 </button>
               ))}
             </p>
@@ -44,8 +45,8 @@ function Reply({ question, answer, places = [], level, onGo }: Answer & { level:
 export function Legend({ changed, clashing }: { changed: number; clashing: number }) {
   return (
     <p className="legend">
-      <span><b className="changed">Subrayado</b> cambia el original ({changed})</span>
-      {clashing > 0 && <span><Sign of="!" /> puede chocar con la voz ({clashing})</span>}
+      <span><b className="changed">{tr("Subrayado")}</b> {tr("cambia el original ({n})", { n: changed })}</span>
+      {clashing > 0 && <span><Sign of="!" /> {tr("puede chocar con la voz ({n})", { n: clashing })}</span>}
     </p>
   );
 }
@@ -53,20 +54,20 @@ export function Legend({ changed, clashing }: { changed: number; clashing: numbe
 /** What the jazz version found in the song, and what each level does. */
 export function Analysis({ plan, level, onGo, close }: { plan: Plan; level: Level; onGo: (beat: number) => void; close: () => void }) {
   return (
-    <Dialog title="Análisis" close={close}>
+    <Dialog title={tr("Análisis")} close={close}>
       <div className="analysis">
-        {[{ title: "Cómo es la canción", found: plan.answers.filter((a) => !a.places) }, { title: "Qué se le puede hacer", found: plan.answers.filter((a) => a.places) }].map(({ title, found }) => (
+        {[{ title: tr("Cómo es la canción"), found: plan.answers.filter((a) => !a.places) }, { title: tr("Qué se le puede hacer"), found: plan.answers.filter((a) => a.places) }].map(({ title, found }) => (
           <section key={title}>
             <h3>{title}</h3>
             <dl>{found.map((a) => <Reply key={a.question} {...a} level={level} onGo={(beat) => { close(); onGo(beat); }} />)}</dl>
           </section>
         ))}
-        <h3>Niveles</h3>
+        <h3>{tr("Niveles")}</h3>
         <dl>
-          {LEVELS.map((l) => <div key={l.level}><dt>Nivel {l.level}, {l.name.toLowerCase()}{l.level === level && " (en uso)"}</dt><dd>{l.means}</dd></div>)}
+          {LEVELS.map((l) => <div key={l.level}><dt>{tr(l.level === level ? "Nivel {n}, {name} (en uso)" : "Nivel {n}, {name}", { n: l.level, name: tr(l.name).toLowerCase() })}</dt><dd>{tr(l.means)}</dd></div>)}
         </dl>
       </div>
-      <div className="confirm"><button onClick={close}>Cerrar</button></div>
+      <div className="confirm"><button onClick={close}>{tr("Cerrar")}</button></div>
     </Dialog>
   );
 }
@@ -94,7 +95,7 @@ export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, e
   const without = rest[lastAtOrBefore(rest, at, (c) => c.beat)];
   const next = plan.base.find((c) => c.beat > original.beat)?.beat ?? beats.length;
   const near = plan.changes.filter((c) => c !== place && c.beat >= original.beat && c.beat < next);
-  const spot = (b: number) => { const { first, number } = bars[lastAtOrBefore(bars, b, (one) => one.first)]; return { number, pulse: `pulso ${Math.floor(b) - first + 1}${b % 1 ? " y medio" : ""}` }; };
+  const spot = (b: number) => { const { first, number } = bars[lastAtOrBefore(bars, b, (one) => one.first)]; return { number, pulse: pulseName(b, first) }; };
 
   /** The chords in their own time, and then the one they lead to. */
   function listen(from: number, end: number, list: Chord[]) {
@@ -120,38 +121,40 @@ export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, e
   return (
     <div className="proposal">
       <p className="where">
-        <b>Compás {spot(beat).number}, {spot(beat).pulse}</b>
-        {place?.optional ? "Aquí no hace falta cambiar nada; son ideas por si quieres probar. " : place ? "Toca una propuesta para oírla y usarla, o pon tu propio acorde. " : "En este nivel no hay propuestas aquí, pero puedes poner tu propio acorde. "}
-        Solo cambia la versión jazz.
-        {original.doubtful && " El original está por revisar: confírmalo en Original, porque la propuesta parte de él."}
+        <b>{tr("Compás {bar}, {pulse}", { bar: spot(beat).number, pulse: spot(beat).pulse })}</b>
+        {joined(
+          tr(place?.optional ? "Aquí no hace falta cambiar nada; son ideas por si quieres probar." : place ? "Toca una propuesta para oírla y usarla, o pon tu propio acorde." : "En este nivel no hay propuestas aquí, pero puedes poner tu propio acorde."),
+          tr("Solo cambia la versión jazz."),
+          original.doubtful && tr("El original está por revisar: confírmalo en Original, porque la propuesta parte de él."),
+        )}
       </p>
       {(place || mine.length > 0) && (
         <>
-          <div className="row" role="group" aria-label="Propuestas para este lugar">
-            <span className="kind">Jazz</span>
-            {mine.length > 0 && <button aria-pressed="true" onClick={() => listen(at, end, chords.filter((c) => c.beat >= at && c.beat < end))}>{mine.map((e) => (e.chord ? chordName(e.chord, key) : "sin acorde")).join(" – ")} <small>tuyo</small></button>}
-            <button aria-pressed={!use && !mine.length} onClick={() => choose(null)}>{chordName(without, key)} <small>{!place ? "como estaba" : place.optional ? "sin cambiar" : "original"}</small></button>
+          <div className="row" role="group" aria-label={tr("Propuestas para este lugar")}>
+            <span className="kind">{tr("Jazz")}</span>
+            {mine.length > 0 && <button aria-pressed="true" onClick={() => listen(at, end, chords.filter((c) => c.beat >= at && c.beat < end))}>{mine.map((e) => (e.chord ? chordName(e.chord, key) : tr("sin acorde"))).join(" – ")} <small>{tr("tuyo")}</small></button>}
+            <button aria-pressed={!use && !mine.length} onClick={() => choose(null)}>{chordName(without, key)} <small>{tr(!place ? "como estaba" : place.optional ? "sin cambiar" : "original")}</small></button>
             {place?.options.map((option, i) => (
               <button key={option.id} aria-pressed={option === use} className={option.clash ? "rubs" : ""} onClick={() => choose(option)}>
-                {names(option.chords)}{i === 0 && !place.optional && place.options.length > 1 && <small> recomendado{option.clash && ","}</small>}{option.clash && <small> <Sign of="!" /> puede chocar</small>}
+                {names(option.chords)}{i === 0 && !place.optional && place.options.length > 1 && <small> {tr("recomendado")}{option.clash && tr(", ").trimEnd()}</small>}{option.clash && <small> <Sign of="!" /> {tr("puede chocar")}</small>}
               </button>
             ))}
           </div>
           {use ? (
             <dl>
-              <div><dt>Por qué</dt><dd>{use.why}</dd></div>
-              {use.voice && <div><dt>Con la voz</dt><dd>{use.clash && <strong>{use.clash.text} </strong>}{use.voice}</dd></div>}
-              {use.link && <div><dt>Cómo enlaza</dt><dd>{use.link}</dd></div>}
-              <div><dt>Qué se oye</dt><dd>{use.effect}</dd></div>
-              {use.limits && <div><dt>Ten en cuenta</dt><dd>{use.limits}</dd></div>}
+              <div><dt>{tr("Por qué")}</dt><dd>{use.why}</dd></div>
+              {use.voice && <div><dt>{tr("Con la voz")}</dt><dd>{use.clash && <strong>{use.clash.text}{tr(" ")}</strong>}{use.voice}</dd></div>}
+              {use.link && <div><dt>{tr("Cómo enlaza")}</dt><dd>{use.link}</dd></div>}
+              <div><dt>{tr("Qué se oye")}</dt><dd>{use.effect}</dd></div>
+              {use.limits && <div><dt>{tr("Ten en cuenta")}</dt><dd>{use.limits}</dd></div>}
             </dl>
-          ) : place && !place.optional && !mine.length && <p className="where">Aquí suena el acorde original de la canción.</p>}
+          ) : place && !place.optional && !mine.length && <p className="where">{tr("Aquí suena el acorde original de la canción.")}</p>}
         </>
       )}
       {near.length > 0 && (
         <p className="near">
-          En este acorde también:
-          {near.map((c) => <button key={c.beat} onClick={() => onGo(c.beat)}>{spot(c.beat).number !== spot(at).number && `compás ${spot(c.beat).number}, `}{spot(c.beat).pulse}</button>)}
+          {tr("En este acorde también:")}
+          {near.map((c) => <button key={c.beat} onClick={() => onGo(c.beat)}>{spot(c.beat).number !== spot(at).number ? tr("compás {bar}, {pulse}", { bar: spot(c.beat).number, pulse: spot(c.beat).pulse }) : spot(c.beat).pulse}</button>)}
         </p>
       )}
     </div>

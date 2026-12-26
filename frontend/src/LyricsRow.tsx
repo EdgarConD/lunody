@@ -1,7 +1,8 @@
 import { memo, useMemo, useState } from "react";
 import { Dialog } from "./Dialog";
 import { Option } from "./Looks";
-import { chordsOver, counted, LANGUAGES, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, type Change, type Line, type Lyrics } from "./lyrics";
+import { chordsOver, counted, LANGUAGES, TRIED, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, type Change, type Line, type Lyrics } from "./lyrics";
+import { joined, tongue, tr, useTongue } from "./translate";
 import type { LyricsDesk } from "./useLyrics";
 
 /** How the lyrics are coming, while there is something to tell. Once they are there, each view writes them in its own way. */
@@ -9,12 +10,12 @@ export function LyricsState({ desk }: { desk: LyricsDesk }) {
   const { lyrics, error, stop, retry } = desk;
   const status = lyrics?.status;
   const problem = error || (status === "failed" ? lyrics?.error : "");
-  if (problem) return <><p role="alert">{problem}</p><button onClick={retry}>Reintentar</button>{lyrics && <button onClick={stop}>Cerrar</button>}</>;
+  if (problem) return <><p role="alert">{problem}</p><button onClick={retry}>{tr("Reintentar")}</button>{lyrics && <button onClick={stop}>{tr("Cerrar")}</button>}</>;
   if (!lyrics || status !== "working") return null;
   return (
     <>
       <p role="status">{progress(lyrics)}{Boolean(lyrics.part) && <progress value={lyrics.part} aria-hidden="true" />}</p>
-      <button disabled={lyrics.step === "stopping"} onClick={stop}>Detener</button>
+      <button disabled={lyrics.step === "stopping"} onClick={stop}>{tr("Detener")}</button>
     </>
   );
 }
@@ -26,7 +27,7 @@ export function LyricsRow({ desk }: { desk: LyricsDesk }) {
   if (!desk.shown || !(error || lyrics?.status === "failed" || lyrics?.status === "working" || empty)) return null;
   return (
     <div className="lyrics">
-      {empty && !error ? <><p>No se oye letra en esta canción.</p><button onClick={() => setDialog("write")}>Pegar la letra</button></> : <LyricsState desk={desk} />}
+      {empty && !error ? <><p>{tr("No se oye letra en esta canción.")}</p><button onClick={() => setDialog("write")}>{tr("Pegar la letra")}</button></> : <LyricsState desk={desk} />}
     </div>
   );
 }
@@ -51,11 +52,12 @@ export function LyricsLine({ lines, time, duration, beats, changes, onSeek }: Li
 interface SungProps { line: Line; until: number; changes: Change[]; now: number; waits: boolean; onSeek: (time: number) => void }
 
 const Sung = memo(function Sung({ line, until, changes, now, waits, onSeek }: SungProps) {
+  useTongue();
   const { over, after } = useMemo(() => chordsOver(line, until, changes), [line, until, changes]);
   return (
-    <div className={`line${waits ? " waits" : ""}`} aria-label="Letra" style={{ "--letters": widthOf(line) } as React.CSSProperties}>
+    <div className={`line${waits ? " waits" : ""}`} aria-label={tr("Letra")} style={{ "--letters": widthOf(line) } as React.CSSProperties}>
       {line.map(([start, , text], i) => (
-        <button key={i} tabIndex={-1} className={i === now ? "now" : ""} title="Toca una palabra para ir a ella" onClick={() => onSeek(start)}>
+        <button key={i} tabIndex={-1} className={i === now ? "now" : ""} title={tr("Toca una palabra para ir a ella")} onClick={() => onSeek(start)}>
           <b className={i + 1 < line.length && !over[i + 1].length ? "loose" : ""}>{over[i].join(" ")}</b>{text}
         </button>
       ))}
@@ -73,7 +75,7 @@ export const LyricsDialogs = ({ desk }: { desk: LyricsDesk }) => (
 
 /** In an instrumental part it goes with the beat. The last beats before the voice fill it one by one: `count` is how many, or -1 before them. */
 export const Wave = ({ beats, time, count }: { beats: number[]; time: number; count: number }) => (
-  <span className="wave" role="img" aria-label="Parte instrumental">
+  <span className="wave" role="img" aria-label={tr("Parte instrumental")}>
     {wave(beats, time).map((height, i) => <i key={i} className={i < count ? "on" : ""} style={{ "--height": count < 0 ? height : i < count ? 1 : 0 } as React.CSSProperties} />)}
   </span>
 );
@@ -85,25 +87,28 @@ export function LyricsOptions({ desk, close }: { desk: LyricsDesk; close: () => 
   const able = lyrics && !lyrics.models.placer.missing && !lyrics.models.writer.missing;
   return (
     <section>
-      <h3>Letra</h3>
+      <h3>{tr("Letra")}</h3>
       <Option name="Texto">
-        <button disabled={!lyrics || lyrics.status === "working"} onClick={() => { close(); setDialog(some ? "write" : "choose"); }}>{some ? "Corregir la letra" : "Obtener la letra"}</button>
+        <button disabled={!lyrics || lyrics.status === "working"} onClick={() => { close(); setDialog(some ? "write" : "choose"); }}>{tr(some ? "Corregir la letra" : "Obtener la letra")}</button>
       </Option>
       <Option name="Automática">
-        <label className="check" title={able || always ? undefined : "Primero obtén la letra de una canción: ahí se descarga lo que necesita"}>
+        <label className="check" title={able || always ? undefined : tr("Primero obtén la letra de una canción: ahí se descarga lo que necesita")}>
           <input type="checkbox" checked={always} disabled={!able && !always} onChange={(e) => setAlways(e.target.checked)} />
-          Escribirla al abrir cada canción (usa unos 3 GB de memoria)
+          {tr("Escribirla al abrir cada canción (usa unos 3 GB de memoria)")}
         </label>
       </Option>
     </section>
   );
 }
 
-function Language({ chosen, choose }: { chosen: string; choose: (code: string) => void }) {
+function SongLanguage({ chosen, choose }: { chosen: string; choose: (code: string) => void }) {
+  const { compare } = new Intl.Collator(tongue());
+  const named = LANGUAGES.map(([code, name]) => [code, tr(name)]);
+  const offered = [...named.slice(0, TRIED), ...named.slice(TRIED).sort((a, b) => compare(a[1], b[1]))];
   return (
-    <select aria-label="Idioma de la canción" value={chosen} onChange={(e) => choose(e.target.value)}>
-      <option value="">Que detecte el idioma</option>
-      {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+    <select aria-label={tr("Idioma de la canción")} value={chosen} onChange={(e) => choose(e.target.value)}>
+      <option value="">{tr("Que detecte el idioma")}</option>
+      {offered.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
     </select>
   );
 }
@@ -115,34 +120,36 @@ function ChooseLyrics({ lyrics, desk }: DialogProps) {
   const { placer, writer } = lyrics.models;
   const [chosen, setChosen] = useState("");
   return (
-    <Dialog title="Obtener la letra" close={() => desk.setDialog(null)}>
-      <p>Es opcional. Los acordes y las notas de la voz funcionan igual sin ella.</p>
+    <Dialog title={tr("Obtener la letra")} close={() => desk.setDialog(null)}>
+      <p>{tr("Es opcional. Los acordes y las notas de la voz funcionan igual sin ella.")}</p>
       <div className="ways">
         <section>
-          <h3>Que la app la escriba</h3>
-          <p>Escucha la voz y escribe lo que se canta. Puede fallar algunas palabras, que luego corriges.</p>
-          <Takes disk={room(placer, writer)} memory="unos 3 GB" time="de 1 a 3 minutos" />
-          <Language chosen={chosen} choose={setChosen} />
-          <button className="primary" onClick={() => desk.hear(chosen || null)}>Escribir la letra</button>
+          <h3>{tr("Que la app la escriba")}</h3>
+          <p>{tr("Escucha la voz y escribe lo que se canta. Puede fallar algunas palabras, que luego corriges.")}</p>
+          <Takes disk={room(placer, writer)} memory={tr("unos 3 GB")} time={tr("de 1 a 3 minutos")} />
+          <SongLanguage chosen={chosen} choose={setChosen} />
+          <button className="primary" onClick={() => desk.hear(chosen || null)}>{tr("Escribir la letra")}</button>
         </section>
         <section>
-          <h3>Pegar la tuya</h3>
-          <p>Tú pones el texto y la app busca cuándo se canta cada palabra. Queda más exacta.</p>
-          <Takes disk={room(placer)} memory="unos 2 GB" time="alrededor de 1 minuto" />
-          <button onClick={() => desk.setDialog("write")}>Pegar la letra</button>
+          <h3>{tr("Pegar la tuya")}</h3>
+          <p>{tr("Tú pones el texto y la app busca cuándo se canta cada palabra. Queda más exacta.")}</p>
+          <Takes disk={room(placer)} memory={tr("unos 2 GB")} time={tr("alrededor de 1 minuto")} />
+          <button onClick={() => desk.setDialog("write")}>{tr("Pegar la letra")}</button>
         </section>
       </div>
-      <p className="note">Las dos usan un modelo que marca cada palabra ({sizeOf(placer.size)}). Escribirla necesita además otro que entiende la voz ({sizeOf(writer.size)}).
-        Se guardan en la computadora donde está Harmoscope y después funcionan sin internet. La memoria solo se usa mientras trabaja.</p>
+      <p className="note">{joined(
+        tr("Las dos usan un modelo que marca cada palabra ({placer}). Escribirla necesita además otro que entiende la voz ({writer}).", { placer: sizeOf(placer.size), writer: sizeOf(writer.size) }),
+        tr("Se guardan en la computadora donde está Harmoscope y después funcionan sin internet. La memoria solo se usa mientras trabaja."),
+      )}</p>
     </Dialog>
   );
 }
 
 const Takes = ({ disk, memory, time }: { disk: string; memory: string; time: string }) => (
   <dl>
-    <div><dt>Espacio en disco</dt><dd>{disk}</dd></div>
-    <div><dt>Memoria (RAM)</dt><dd>{memory}, mientras trabaja</dd></div>
-    <div><dt>Tiempo</dt><dd>{time} por canción</dd></div>
+    <div><dt>{tr("Espacio en disco")}</dt><dd>{disk}</dd></div>
+    <div><dt>{tr("Memoria (RAM)")}</dt><dd>{tr("{memory}, mientras trabaja", { memory })}</dd></div>
+    <div><dt>{tr("Tiempo")}</dt><dd>{tr("{time} por canción", { time })}</dd></div>
   </dl>
 );
 
@@ -153,22 +160,27 @@ function WriteLyrics({ lyrics, desk }: DialogProps) {
   const [chosen, setChosen] = useState(lyrics.language ?? "");
   const left = placer.missing + writer.missing;
   return (
-    <Dialog title={text ? "Corregir la letra" : "Pegar la letra"} close={() => desk.setDialog(null)}>
-      <p>Escribe un verso por línea, en el orden en que se cantan y con los estribillos cada vez que suenan. Al guardar, la app busca cuándo se canta cada palabra.
-        {placer.missing > 0 && ` La primera vez descarga ${sizeOf(placer.missing)}.`}</p>
+    <Dialog title={tr(text ? "Corregir la letra" : "Pegar la letra")} close={() => desk.setDialog(null)}>
+      <p>{joined(
+        tr("Escribe un verso por línea, en el orden en que se cantan y con los estribillos cada vez que suenan. Al guardar, la app busca cuándo se canta cada palabra."),
+        placer.missing > 0 && tr("La primera vez descarga {size}.", { size: sizeOf(placer.missing) }),
+      )}</p>
       {/* The keys of the player must not work while someone writes. */}
       <div className="fields words" onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}>
-        <textarea aria-label="Letra" rows={12} maxLength={20_000} value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
+        <textarea aria-label={tr("Letra")} rows={12} maxLength={20_000} value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
         <div className="confirm">
-          <button className="primary" disabled={draft.trim() === text.trim()} onClick={() => desk.give(draft)}>Guardar</button>
-          <button onClick={() => desk.setDialog(null)}>Cancelar</button>
+          <button className="primary" disabled={draft.trim() === text.trim()} onClick={() => desk.give(draft)}>{tr("Guardar")}</button>
+          <button onClick={() => desk.setDialog(null)}>{tr("Cancelar")}</button>
         </div>
         {text && (
           <div className="again">
-            <p>{lyrics.source === "heard" ? "Si salió en otro idioma, elígelo y la app la escribe otra vez." : "La app también puede escribirla al escuchar la voz."} Reemplaza la letra de arriba y usa unos 3 GB de memoria mientras trabaja.
-              {left > 0 && ` Antes descarga ${sizeOf(left)}, una sola vez.`}</p>
-            <Language chosen={chosen} choose={setChosen} />
-            <button onClick={() => desk.hear(chosen || null)}>{lyrics.source === "heard" ? "Escribirla otra vez" : "Que la app la escriba"}</button>
+            <p>{joined(
+              tr(lyrics.source === "heard" ? "Si salió en otro idioma, elígelo y la app la escribe otra vez." : "La app también puede escribirla al escuchar la voz."),
+              tr("Reemplaza la letra de arriba y usa unos 3 GB de memoria mientras trabaja."),
+              left > 0 && tr("Antes descarga {size}, una sola vez.", { size: sizeOf(left) }),
+            )}</p>
+            <SongLanguage chosen={chosen} choose={setChosen} />
+            <button onClick={() => desk.hear(chosen || null)}>{tr(lyrics.source === "heard" ? "Escribirla otra vez" : "Que la app la escriba")}</button>
           </div>
         )}
       </div>

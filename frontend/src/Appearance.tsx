@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Menu } from "./Menu";
+import { tr } from "./translate";
 
-const CHOICES = { system: "Como el dispositivo", light: "Claro", dark: "Oscuro" };
-const SHORT: typeof CHOICES = { ...CHOICES, system: "Automática" };
+const CHOICES = { system: "Como el dispositivo", light: "Claro", dark: "Oscuro" } as const;
+const SHORT = { ...CHOICES, system: "Automática" } as const;
 type Choice = keyof typeof CHOICES;
 
 const night = matchMedia("(prefers-color-scheme: dark)");
@@ -44,8 +45,8 @@ function useAppearance() {
 export function AppearanceChoice() {
   const { choice, choose } = useAppearance();
   return (
-    <div className="segments" role="group" aria-label="Apariencia">
-      {(Object.keys(SHORT) as Choice[]).map((one) => <button key={one} aria-pressed={one === choice} onClick={() => choose(one)}>{SHORT[one]}</button>)}
+    <div className="segments" role="group" aria-label={tr("Apariencia")}>
+      {(Object.keys(SHORT) as Choice[]).map((one) => <button key={one} aria-pressed={one === choice} onClick={() => choose(one)}>{tr(SHORT[one])}</button>)}
     </div>
   );
 }
@@ -53,10 +54,10 @@ export function AppearanceChoice() {
 export function Appearance() {
   const { choice, choose } = useAppearance();
   return (
-    <Menu label="Apariencia" className="appearance"
-      icon={<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" /></svg>}>
+    <Menu label={tr("Apariencia")} className="choice"
+      icon={<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path fill="currentColor" d="M12 3.5a8.5 8.5 0 0 1 0 17z" /></svg>}>
       {(close) => (Object.keys(CHOICES) as Choice[]).map((one) => (
-        <button key={one} aria-pressed={one === choice} onClick={() => { choose(one); close(); }}>{CHOICES[one]}</button>
+        <button key={one} aria-pressed={one === choice} onClick={() => { choose(one); close(); }}>{tr(CHOICES[one])}</button>
       ))}
     </Menu>
   );

@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import NAME, __version__
 from .links import trusted
+from .translate import tr
 
 SITE = "https://huggingface.co"
 PATIENCE = 30  # seconds without receiving anything
@@ -49,7 +50,7 @@ def fetch(root: Path, names: tuple[str, ...], tell: Callable[[float], None]) -> 
     root.mkdir(parents=True, exist_ok=True)
     here = sum(part.stat().st_size for part in root.glob("*/*.part"))
     if shutil.disk_usage(root).free < total - here + SPARE:
-        raise NoWeights(f"No hay espacio en el disco: hacen falta {(total - here + SPARE) / 1e9:.1f} GB libres para escribir la letra.")
+        raise NoWeights(tr("No hay espacio en el disco: hacen falta {size} GB libres para escribir la letra.", size=f"{(total - here + SPARE) / 1e9:.1f}"))
     for name, file, size, digest in wanted:
         repository, revision, _ = FOLDERS[name]
         place = root / name / file
@@ -58,7 +59,7 @@ def fetch(root: Path, names: tuple[str, ...], tell: Callable[[float], None]) -> 
         bring(f"{SITE}/{repository}/resolve/{revision}/{file}", part, size, lambda got: tell((done + got) / total))
         if hashed(part) != digest:
             part.unlink()
-            raise NoWeights("La descarga llegó dañada. Vuelve a intentarlo.")
+            raise NoWeights(tr("La descarga llegó dañada. Vuelve a intentarlo."))
         part.replace(place)
         done += size
 
@@ -83,7 +84,7 @@ def bring(url: str, part: Path, size: int, tell: Callable[[int], None]) -> None:
         if have < size:
             failures += 1
             if failures >= TRIES:
-                raise NoWeights("Se cortó la descarga. Comprueba tu conexión a internet y vuelve a intentarlo; sigue desde donde se quedó.")
+                raise NoWeights(tr("Se cortó la descarga. Comprueba tu conexión a internet y vuelve a intentarlo; sigue desde donde se quedó."))
 
 
 def hashed(path: Path) -> str:

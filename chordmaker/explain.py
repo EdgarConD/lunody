@@ -1,5 +1,6 @@
 """What the jazz version says about each chord it proposes, in words a person without much theory can follow."""
 from .harmony import QUALITIES, chord_name, in_key, sung_name
+from .translate import joined, language, tr
 
 LEVELS = {1: "conservador", 2: "jazz", 3: "atrevido"}
 
@@ -54,12 +55,12 @@ MOVES = {
 def why(quality: str, c: dict) -> str:
     """Why a chord of the song takes this quality."""
     if quality == "min6" and c["key"]["mode"] == "major":
-        return "Subdominante menor con sexta: el color prestado del modo menor."
+        return tr("Subdominante menor con sexta: el color prestado del modo menor.")
     if quality == "7sus4" and c["quality"] != "sus4":
-        return "Suspende el dominante: la cuarta ocupa el lugar de la tercera."
+        return tr("Suspende el dominante: la cuarta ocupa el lugar de la tercera.")
     if quality == "maj9" and c["quality"] == "add9":
-        return "Ya tenía la novena; la séptima mayor le da color de jazz."
-    return COLOURS[quality][0]
+        return tr("Ya tenía la novena; la séptima mayor le da color de jazz.")
+    return tr(COLOURS[quality][0])
 
 
 def unanswered(quality: str, c: dict, following: dict | None) -> str | None:
@@ -67,7 +68,7 @@ def unanswered(quality: str, c: dict, following: dict | None) -> str | None:
     if quality not in ("7", "9") or following is None or following["root"] is None or following["acts"] in ((c["root"] + 5) % 12, c["root"]):
         return None
     awaited = chord_name({"root": (c["root"] + 5) % 12, "quality": "maj"}, c["key"])
-    return f"Esta tensión espera un {awaited} y llega {chord_name(following, c['key'])}, así que queda en el aire."
+    return tr("Esta tensión espera un {awaited} y llega {comes}, así que queda en el aire.", awaited=awaited, comes=chord_name(following, c["key"]))
 
 
 TENSIONS = {2: "la novena", 5: "la oncena", 6: "la oncena aumentada", 9: "la sexta o trecena", 10: "la séptima", 11: "la séptima mayor"}
@@ -89,12 +90,11 @@ def numeral_of(c: dict, following: dict) -> str | None:
 
 def altered(quality: str, target: int, minor: bool) -> str:
     """Where the altered notes of a dominant go when it resolves."""
-    goes = {"b9": "La b9 baja medio tono a la quinta del acorde que sigue", "#9": "La #9 baja hasta la quinta del acorde que sigue",
-            "b13": "La b13 se queda como tercera del acorde que sigue" if minor else "La #5, o b13, sube medio tono a la tercera del acorde que sigue",
-            "#11": "La #11 baja medio tono a la raíz del acorde que sigue"}
+    goes = {"b9": "La b9 baja medio tono a la quinta del acorde que sigue.", "#9": "La #9 baja hasta la quinta del acorde que sigue.",
+            "b13": "La b13 se queda como tercera del acorde que sigue." if minor else "La #5, o b13, sube medio tono a la tercera del acorde que sigue.",
+            "#11": "La #11 baja medio tono a la raíz del acorde que sigue."}
     notes = {"7b9": ("b9",), "7#9": ("#9",), "7#5": ("b13",), "7#11": ("#11",), "7#5b9": ("b13", "b9")}[quality]
-    first, *rest = (goes[n] for n in notes)
-    return ". ".join([first, *rest]) + "."
+    return joined(*(tr(goes[n]) for n in notes))
 
 
 def link(c: dict, following: dict, key: dict) -> str | None:
@@ -109,9 +109,9 @@ def link(c: dict, following: dict, key: dict) -> str | None:
         ways = (1, -1) if (n - c["root"]) % 12 in (4, 8, 11) else (-1, 1)
         way = next((w for w in ways if n not in theirs and (n + w) % 12 in theirs and (n + w) % 12 not in moves), None)
         if way:
-            moves[(n + way) % 12] = f"{name(n, c)} {'sube' if way == 1 else 'baja'} a {name((n + way) % 12, following)}"
-    said = [*([f"{listed(stay)} {'sigue sonando' if len(stay) == 1 else 'siguen sonando'}"] if stay else []), *list(moves.values())[:3]]
-    return f"Hacia {chord_name(following, key)}: {listed(said)}." if said else None
+            moves[(n + way) % 12] = tr("{note} sube a {goal}" if way == 1 else "{note} baja a {goal}", note=name(n, c), goal=name((n + way) % 12, following))
+    said = [*([tr("{notes} sigue sonando" if len(stay) == 1 else "{notes} siguen sonando", notes=listed(stay))] if stay else []), *list(moves.values())[:3]]
+    return tr("Hacia {chord}: {moves}.", chord=chord_name(following, key), moves=listed(said, clauses=True)) if said else None
 
 
 def outside(chords: list[dict], original: dict, key: dict) -> str | None:
@@ -120,7 +120,7 @@ def outside(chords: list[dict], original: dict, key: dict) -> str | None:
     names = [sung_name(60 + note, c, key)[:-1] for c in chords for note in sorted((c["root"] + step) % 12 for step in QUALITIES[c["quality"]][1])
              if note not in had and not in_key(note, key)]
     names = list(dict.fromkeys(names))
-    return f"{listed(names)} no {'es' if len(names) == 1 else 'son'} de la tonalidad." if names else None
+    return tr("{notes} no es de la tonalidad." if len(names) == 1 else "{notes} no son de la tonalidad.", notes=listed(names)) if names else None
 
 
 def degree(note: int, c: dict) -> str:
@@ -128,27 +128,30 @@ def degree(note: int, c: dict) -> str:
     step, quality = (note - c["root"]) % 12, c["quality"]
     has = QUALITIES[quality][1]
     if step == 3:
-        return "la #9" if 4 in has else "la tercera"
+        return tr("la #9" if 4 in has else "la tercera")
     if step == 5:
-        return "la cuarta" if 4 not in has and 3 not in has else "la oncena"
+        return tr("la cuarta" if 4 not in has and 3 not in has else "la oncena")
     if step == 6:
-        return "la quinta" if 6 in has and 7 not in has else "la #11"
+        return tr("la quinta" if 6 in has and 7 not in has else "la #11")
     if step == 8:
-        return "la quinta" if 8 in has and 10 not in has else "la b13"
+        return tr("la quinta" if 8 in has and 10 not in has else "la b13")
     if step == 9:
-        return "la séptima" if quality == "dim7" else "la sexta"
-    return {0: "la raíz", 1: "la b9", 2: "la segunda" if quality == "sus2" else "la novena", 4: "la tercera", 7: "la quinta", 10: "la séptima", 11: "la séptima mayor"}[step]
+        return tr("la séptima" if quality == "dim7" else "la sexta")
+    return tr({0: "la raíz", 1: "la b9", 2: "la segunda" if quality == "sus2" else "la novena", 4: "la tercera", 7: "la quinta", 10: "la séptima", 11: "la séptima mayor"}[step])
 
 
 def beside(sung: list[tuple[int, dict]], several: bool, already: bool, key: dict) -> str:
     """How the held notes of the voice sit on the proposed chords."""
     if not sung:
-        return "La voz no sostiene ninguna nota aquí."
-    parts = list(dict.fromkeys(f"{sung_name(note, c, key)} ({degree(note, c)}{f' de {chord_name(c, key)}' if several else ''})" for note, c in sung))
-    more = " y otras notas" if len(parts) > 3 else ""
-    return (f"La voz sostiene {', '.join(parts[:3]) + more if more else listed(parts)}."
-            + (" Alguna ya rozaba con el acorde original." if already else ""))
+        return tr("La voz no sostiene ninguna nota aquí.")
+    parts = list(dict.fromkeys(tr("{note} ({degree} de {chord})" if several else "{note} ({degree})", note=sung_name(note, c, key), degree=degree(note, c), chord=chord_name(c, key))
+                               for note, c in sung))
+    held = listed(parts) if len(parts) <= 3 else tr("{notes} y otras notas", notes=tr(", ").join(parts[:3]))
+    return joined(tr("La voz sostiene {notes}.", notes=held), already and tr("Alguna ya rozaba con el acorde original."))
 
 
-def listed(names: list[str]) -> str:
-    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} y {names[-1]}"
+def listed(names: list[str], clauses: bool = False) -> str:
+    """As many names as there are, or whole clauses, which Chinese does not join in the same way."""
+    if clauses and language.get() == "zh":
+        return "，".join(names)
+    return names[0] if len(names) == 1 else tr("{names} y {last}", names=tr(", ").join(names[:-1]), last=names[-1])

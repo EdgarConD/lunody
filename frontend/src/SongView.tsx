@@ -12,6 +12,7 @@ import { LyricsDialogs, LyricsLine, LyricsOptions, LyricsRow } from "./LyricsRow
 import { ExportChoice, type Format } from "./ExportChoice";
 import { KeyMenu } from "./KeyMenu";
 import { Analysis, Legend, LevelChoice, Proposal } from "./Jazz";
+import { LanguageChoice } from "./Language";
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
 import { Sign } from "./Sign";
@@ -19,6 +20,7 @@ import { useFold, useRise } from "./motion";
 import { Player } from "./player";
 import { follow, playChord, setChordLevel, setRecordingLevel, setSound, wake } from "./sound";
 import { SOUNDS, type Sound } from "./sounds";
+import { tr } from "./translate";
 import { useChart } from "./useChart";
 import { useLyrics, useSwitch } from "./useLyrics";
 import { usePlan } from "./usePlan";
@@ -152,7 +154,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     const opened = new Player(song.id, duration, song.transpose);
     opened.onPlaying = setPlaying;
     opened.onWaiting = setWaiting;
-    opened.onError = () => setError("No se pudo cargar el audio de esta canción. Comprueba que Harmoscope siga abierto y vuelve a pulsar Reproducir.");
+    opened.onError = () => setError(tr("No se pudo cargar el audio de esta canción. Comprueba que Harmoscope siga abierto y vuelve a pulsar Reproducir."));
     setPlayer(opened);
     return () => opened.close();
   }, [song.id, song.transpose, duration]);
@@ -201,7 +203,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     setRecordingLevel(levels.song);
   }, [levels.song, levels.chords]);
 
-  useEffect(() => { setSound(savedSound()).catch(() => setError(NO_SOUND)); }, []);
+  useEffect(() => { setSound(savedSound()).catch(() => setError(tr(NO_SOUND))); }, []);
 
   // Get them ready, so they are there when a chord is touched. The editor reports any failure.
   useEffect(() => { getOptions(song.id, 0, 1).catch(() => undefined); }, [song.id]);
@@ -256,7 +258,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     remember("chordSound", next);
     setError("");
     wake(); // now, because after loading it no longer comes from a click
-    setSound(next).then(() => { if (player?.paused) playChord(current ?? shown[0] ?? { root: 0, quality: "maj7", bass: null }); }, () => setError(NO_SOUND));
+    setSound(next).then(() => { if (player?.paused) playChord(current ?? shown[0] ?? { root: 0, quality: "maj7", bass: null }); }, () => setError(tr(NO_SOUND)));
   };
 
   const chooseInstrument = (next: Instrument) => {
@@ -377,8 +379,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
       await flush();
       const link = document.createElement("a");
       link.href = URL.createObjectURL(await (format === "midi" ? getMidi(song.id) : getExport(song.id, format, jazz ? "jazz" : "original", withLyrics)));
-      const name = `${format === "midi" ? "voz" : `acordes${jazz ? " jazz" : ""}${withLyrics ? " y letra" : ""}`}${transpose ? ` en ${keyName(chart.keys[0])}` : ""}`;
-      const contents = `${name}.${{ pdf: "pdf", text: "txt", midi: "mid" }[format]}`;
+      const name = tr(format === "midi" ? "voz" : jazz ? (withLyrics ? "acordes jazz y letra" : "acordes jazz") : withLyrics ? "acordes y letra" : "acordes");
+      const contents = `${transpose ? tr("{contents} en {key}", { contents: name, key: keyName(chart.keys[0]) }) : name}.${{ pdf: "pdf", text: "txt", midi: "mid" }[format]}`;
       link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - ${contents}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
@@ -397,45 +399,45 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     <div ref={page} className={`song${selected !== null ? " editing" : ""}${sheet ? "" : " whole"}${bare ? " bare" : ""}`}>
       {bare && (
         <div className="floating">
-          <button className="play" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}><PlayMark playing={playing} /></button>
-          <button onClick={() => setBare(false)} aria-label="Mostrar el menú" title="Mostrar el menú"><Chevron to="down" /></button>
+          <button className="play" onClick={toggle} aria-label={tr(playing ? "Pausar" : "Reproducir")}><PlayMark playing={playing} /></button>
+          <button onClick={() => setBare(false)} aria-label={tr("Mostrar el menú")} title={tr("Mostrar el menú")}><Chevron to="down" /></button>
         </div>
       )}
       <header ref={stage} className={`stage${sheet ? "" : " slim"}${filmed ? " with-video" : ""}${above ? ` with-diagrams ${above}` : ""}`}>
         <div className="controls" ref={menu}>
           <div className="top">
-            <a href="#" className="back" aria-label="Volver a tus canciones" title="Volver a tus canciones"><Chevron to="left" /></a>
-            <input className="title" aria-label="Título" value={title ?? chart.title} maxLength={200} onBlur={() => setTitle(null)}
+            <a href="#" className="back" aria-label={tr("Volver a tus canciones")} title={tr("Volver a tus canciones")}><Chevron to="left" /></a>
+            <input className="title" aria-label={tr("Título")} value={title ?? chart.title} maxLength={200} onBlur={() => setTitle(null)}
               onChange={(e) => {
                 const empty = !e.target.value.trim(); // on the way to another one: the song keeps the one it had until there is something
                 setTitle(empty ? e.target.value : null);
                 if (!empty) edit({ title: e.target.value });
               }} />
             <span className={`status ${status}`} role="status">
-              {preparing ? "Preparando jazz" : status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
+              {preparing ? tr("Preparando jazz") : status === "saved" ? canUndo && tr("Guardado") : tr(status === "saving" ? "Guardando" : "Sin guardar")}
             </span>
             {/* Before the buttons, so it takes room from the title and they stay where they are. */}
             {canUndo && (
-              <button className="undo" onClick={undo} aria-label="Deshacer" title="Deshacer">
+              <button className="undo" onClick={undo} aria-label={tr("Deshacer")} title={tr("Deshacer")}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
               </button>
             )}
           </div>
           <div className="transport">
-            <button className={`play${waiting ? " waiting" : ""}`} aria-busy={waiting} onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}>
+            <button className={`play${waiting ? " waiting" : ""}`} aria-busy={waiting} onClick={toggle} aria-label={tr(playing ? "Pausar" : "Reproducir")}>
               <PlayMark playing={playing} />
             </button>
             <span className="time">{clock(time)}</span>
-            <input type="range" aria-label="Posición en la canción" min={0} max={duration} step={0.1} value={time}
+            <input type="range" aria-label={tr("Posición en la canción")} min={0} max={duration} step={0.1} value={time}
               onChange={(e) => seek(Number(e.target.value))} />
             <span className="time whole-time">{clock(duration)}</span>
             {loop && (
-              <span className="loop" role="group" aria-label="Compases que se repiten">
-                <button onClick={() => setLoop(null)} aria-label="Dejar de repetir" title="Dejar de repetir">
+              <span className="loop" role="group" aria-label={tr("Compases que se repiten")}>
+                <button onClick={() => setLoop(null)} aria-label={tr("Dejar de repetir")} title={tr("Dejar de repetir")}>
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3" /></svg>
                 </button>
                 {(["from", "to"] as const).map((end) => (
-                  <select key={end} aria-label={end === "from" ? "Repetir desde el compás" : "Repetir hasta el compás"} value={Math.min(loop[end], bars.length - 1)}
+                  <select key={end} aria-label={tr(end === "from" ? "Repetir desde el compás" : "Repetir hasta el compás")} value={Math.min(loop[end], bars.length - 1)}
                     onChange={(e) => setLoop({ ...loop, [end]: Number(e.target.value) })}>
                     {bars.map((b, i) => <option key={b.first} value={i}>{b.number}</option>)}
                   </select>
@@ -444,16 +446,16 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             )}
           </div>
           <div className="tools">
-            <div className={`versions${preparing ? " preparing" : ""}`} role="group" aria-label="Versión">
-              <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
-              <button aria-pressed={jazz} onClick={() => showJazz(true)}>Jazz</button>
+            <div className={`versions${preparing ? " preparing" : ""}`} role="group" aria-label={tr("Versión")}>
+              <button aria-pressed={!jazz} onClick={() => showJazz(false)}>{tr("Original")}</button>
+              <button aria-pressed={jazz} onClick={() => showJazz(true)}>{tr("Jazz")}</button>
             </div>
             <KeyMenu keys={chart.keys} by={transpose} onChange={(by) => edit({ transpose: by })} />
-            <Menu label="Opciones" text={<><span>Opciones</span><Sliders /></>} className="options">
+            <Menu label={tr("Opciones")} text={<><span>{tr("Opciones")}</span><Sliders /></>} className="options">
               {(close) => (
                 <>
                   <section>
-                    <h3>Pantalla</h3>
+                    <h3>{tr("Pantalla")}</h3>
                     <Option name="Vista"><Segments label="Vista" options={LOOKS} value={look} onChange={chooseLook} /></Option>
                     {/* The two views have the same lines, with what they share in the same place. */}
                     {sheet
@@ -469,30 +471,31 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                       <Option name="Notas de la voz">
                         <Segments label="Notas de la voz" options={{ on: "Arriba", off: "Ocultas" }} value={showVoice ? "on" : "off"} onChange={(next) => { setShowVoice(next === "on"); remember("voice", next); }} />
                       </Option>
-                    ) : <p className="note">{guide ? "Si vas a cantar, usa audífonos: así el micrófono no oye la canción." : "La primera vez tarda unos segundos, y puede quedar algo de la voz."}</p>}
+                    ) : <p className="note">{tr(guide ? "Si vas a cantar, usa audífonos: así el micrófono no oye la canción." : "La primera vez tarda unos segundos, y puede quedar algo de la voz.")}</p>}
                     <Option name="Apariencia"><AppearanceChoice /></Option>
+                    <Option name="Idioma"><LanguageChoice /></Option>
                   </section>
                   <section>
-                    <h3>Sonido</h3>
+                    <h3>{tr("Sonido")}</h3>
                     {([["song", "Música"], ["chords", "Acordes"]] as const).map(([which, name]) => (
                       <Option key={which} name={name}>
-                        <input type="range" aria-label={`Volumen: ${name.toLowerCase()}`} min={0} max={1} step={0.05} value={levels[which]}
+                        <input type="range" aria-label={tr("Volumen: {name}", { name: tr(name).toLowerCase() })} min={0} max={1} step={0.05} value={levels[which]}
                           onChange={(e) => setLevel(which, Number(e.target.value))} />
                       </Option>
                     ))}
                     <Option name="Suenan a">
-                      <select aria-label="Con qué suenan los acordes" value={sound} disabled={!withChords} onChange={(e) => chooseSound(e.target.value as Sound)}>
-                        {Object.entries(SOUNDS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+                      <select aria-label={tr("Con qué suenan los acordes")} value={sound} disabled={!withChords} onChange={(e) => chooseSound(e.target.value as Sound)}>
+                        {Object.entries(SOUNDS).map(([id, name]) => <option key={id} value={id}>{tr(name)}</option>)}
                       </select>
                     </Option>
                     <Option name="Entran">
-                      <select aria-label="Cuándo entran los acordes" value={early} disabled={!withChords} onChange={(e) => { setEarly(Number(e.target.value)); remember("chordsEarly", e.target.value); }}>
-                        {EARLY.map((ms) => <option key={ms} value={ms}>{ms === 0 ? "a tiempo" : `${Math.abs(ms)} ms ${ms > 0 ? "antes" : "después"}`}</option>)}
+                      <select aria-label={tr("Cuándo entran los acordes")} value={early} disabled={!withChords} onChange={(e) => { setEarly(Number(e.target.value)); remember("chordsEarly", e.target.value); }}>
+                        {EARLY.map((ms) => <option key={ms} value={ms}>{ms === 0 ? tr("a tiempo") : tr(ms > 0 ? "{n} ms antes" : "{n} ms después", { n: Math.abs(ms) })}</option>)}
                       </select>
                     </Option>
                     <Option name="Velocidad">
-                      <select aria-label="Velocidad" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
-                        {SPEEDS.map((s) => <option key={s} value={s}>{Math.round(s * 100)} %</option>)}
+                      <select aria-label={tr("Velocidad")} value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+                        {SPEEDS.map((s) => <option key={s} value={s}>{tr("{n} %", { n: Math.round(s * 100) })}</option>)}
                       </select>
                     </Option>
                     <Option name="Repetir">
@@ -500,24 +503,24 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                         close();
                         const here = lastAtOrBefore(bars, selected ?? beat, (b) => b.first);
                         setLoop(loop ? null : { from: here, to: Math.min(here + 3, bars.length - 1) });
-                      }}>{loop ? "Dejar de repetir" : "Desde este compás"}</button>
+                      }}>{tr(loop ? "Dejar de repetir" : "Desde este compás")}</button>
                     </Option>
                   </section>
                   {jazz ? (
                     <section>
-                      <h3>Versión jazz</h3>
+                      <h3>{tr("Versión jazz")}</h3>
                       <Option name="Nivel"><LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} /></Option>
-                      <Option name="Cambios"><button disabled={!plan} onClick={() => { close(); setAnalysing(true); }}>Análisis</button></Option>
+                      <Option name="Cambios"><button disabled={!plan} onClick={() => { close(); setAnalysing(true); }}>{tr("Análisis")}</button></Option>
                       <Option name="Marcas"><Legend changed={changed.size} clashing={clashing.size} /></Option>
                     </section>
                   ) : (
                     <section>
-                      <h3>Acordes</h3>
+                      <h3>{tr("Acordes")}</h3>
                       <Option name="Dudosos">
-                        <button disabled={!doubtful} onClick={() => { close(); nextDoubt(); }}>{doubtful ? <><Sign of="?" /> Revisar ({doubtful})</> : "No queda ninguno"}</button>
+                        <button disabled={!doubtful} onClick={() => { close(); nextDoubt(); }}>{doubtful ? <><Sign of="?" /> {tr("Revisar ({n})", { n: doubtful })}</> : tr("No queda ninguno")}</button>
                       </Option>
                       <Option name="Pulsos por compás">
-                        <select aria-label="Pulsos por compás" value={chart.beatsPerBar} onChange={(e) => {
+                        <select aria-label={tr("Pulsos por compás")} value={chart.beatsPerBar} onChange={(e) => {
                           const beatsPerBar = Number(e.target.value);
                           const start = chart.bars[0] ?? 0;
                           edit({ beatsPerBar, bars: barsFrom([], start % beatsPerBar, beatsPerBar, beats.length) });
@@ -530,19 +533,19 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                   )}
                   <LyricsOptions desk={lyrics} close={close} />
                   <section className="export">
-                    <h3>Exportar</h3>
+                    <h3>{tr("Exportar")}</h3>
                     <ExportChoice sung={lyrics.lyrics && lyrics.lyrics.lines.length > 0} withLyrics={printLyrics} onLyrics={setPrintLyrics}
                       onSave={(format, withLyrics) => { close(); void save(format, withLyrics); }} />
                   </section>
                 </>
               )}
             </Menu>
-            <button className="hide" onClick={() => { setSelected(null); setBare(true); }} aria-label="Ocultar el menú" title="Ocultar el menú"><Chevron to="up" /></button>
+            <button className="hide" onClick={() => { setSelected(null); setBare(true); }} aria-label={tr("Ocultar el menú")} title={tr("Ocultar el menú")}><Chevron to="up" /></button>
           </div>
         </div>
         {sheet && <div className="chords">
-          <strong key={current && nameOf(current)} className="current" aria-label="Acorde actual" style={{ "--letters": current ? nameOf(current).length : 1, "--beside": next ? nameOf(next).length : 0 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
-          <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
+          <strong key={current && nameOf(current)} className="current" aria-label={tr("Acorde actual")} style={{ "--letters": current ? nameOf(current).length : 1, "--beside": next ? nameOf(next).length : 0 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
+          <span className="next">{next ? <>{tr("sigue")} <b>{nameOf(next)}</b></> : " "}</span>
         </div>}
         {above && <Diagrams instrument={above} current={current} next={next} keys={chart.keys} />}
         {filmed && <video ref={picture} src={mediaUrl(song.id)} preload="auto" muted playsInline onError={() => setPictured(false)} />}
@@ -550,11 +553,11 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         {(sheet || size === "small") && <LyricsRow desk={lyrics} />}
         {lined && <LyricsLine lines={lines} time={time} duration={duration} beats={beats} changes={changes} onSeek={visit} />}
         {error && <p className="error" role="alert">{error}</p>}
-        {jazz && noPlan && <p className="error" role="alert">{noPlan} <button onClick={enter}>Reintentar</button></p>}
+        {jazz && noPlan && <p className="error" role="alert">{noPlan} <button onClick={enter}>{tr("Reintentar")}</button></p>}
         {status === "conflict" && (
           <p className="error" role="alert">
-            Esta canción se corrigió en otro dispositivo. Tus últimos cambios aquí no se guardaron.{" "}
-            <button onClick={reload}>Cargar la versión guardada</button>
+            {tr("Esta canción se corrigió en otro dispositivo. Tus últimos cambios aquí no se guardaron.")}{" "}
+            <button onClick={reload}>{tr("Cargar la versión guardada")}</button>
           </p>
         )}
       </header>

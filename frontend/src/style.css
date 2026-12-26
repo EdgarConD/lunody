@@ -477,9 +477,8 @@ dialog .note { margin: 0; color: var(--soft); font-size: 0.95rem; }
 .opener .sliders { display: none; width: 1.4rem; }
 .opener svg { width: 0.7rem; fill: none; stroke: currentColor; stroke-width: 2; }
 .opener[aria-expanded="true"] svg { transform: rotate(180deg); }
-.appearance .opener { padding: 0.35rem 0.5rem; }
-.appearance .opener svg { width: 1.45rem; stroke-width: 2.2; transform: none; }
-.appearance .opener path { fill: currentColor; }
+.choice .opener { padding: 0.35rem 0.5rem; }
+.choice .opener svg { width: 1.45rem; stroke-width: 2.2; transform: none; }
 .key .opener { justify-content: space-between; min-width: 4.2rem; font-weight: 700; }
 .key .opener small { margin-left: 0.35rem; font-size: 0.85rem; font-weight: 500; }
 .key.moved .opener { background: var(--on-petrol); border-color: var(--on-petrol); color: var(--petrol); }
@@ -495,10 +494,10 @@ dialog .note { margin: 0; color: var(--soft); font-size: 0.95rem; }
   position: absolute; top: calc(100% + 0.4rem); right: 0; z-index: 2; display: grid; gap: 0.7rem; width: max-content; max-width: calc(100vw - 2rem);
   padding: 0.9rem 1rem; background: var(--raised); color: var(--ink); border-radius: 6px; box-shadow: 0 0.5rem 1.6rem var(--shadow);
 }
-.appearance .panel { gap: 0; padding: 0.3rem; }
-.appearance .panel button { display: flex; gap: 0.8rem; padding: 0.7rem 0.8rem; border: 0; text-align: left; }
-.appearance .panel button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
-.appearance .panel button[aria-pressed="false"]:hover { background: var(--mist); }
+.choice .panel { gap: 0; padding: 0.3rem; }
+.choice .panel button { display: flex; gap: 0.8rem; padding: 0.7rem 0.8rem; border: 0; text-align: left; }
+.choice .panel button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
+.choice .panel button[aria-pressed="false"]:hover { background: var(--mist); }
 /* All that is not needed while playing. Each line is as tall as the others and all the controls start and end together, so that nothing moves when one changes. */
 .options .panel { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 2.4rem; width: min(58rem, calc(100vw - 2rem)); max-height: calc(100dvh - 4.5rem); padding: 1.1rem 1.4rem 1.3rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
 .options section { display: grid; align-content: start; gap: 0.3rem; min-width: 0; }
@@ -771,7 +770,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 /* A finger needs more room than a mouse. */
 @media (pointer: coarse) {
   .stage button, .home button, .home select, .shelf input, dialog input, .stage select { min-height: 2.75rem; }
-  .undo, .appearance .opener, .more .opener { min-width: 2.75rem; justify-content: center; }
+  .undo, .choice .opener, .more .opener { min-width: 2.75rem; justify-content: center; }
   .or { display: none; }
   .transport > input, .option input[type="range"] { height: 2.75rem; }
   .stage .check, .proposal button { min-height: 2.75rem; }

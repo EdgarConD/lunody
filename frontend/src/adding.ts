@@ -1,5 +1,6 @@
 import { addLink, addSong, askForMelody, Conflict, hearLyrics, Unreachable, type SongSummary } from "./api";
 import type { Song } from "./music";
+import { joined, tongue, tr } from "./translate";
 
 /** Something to add: a file, or a link to one. */
 export interface Wanted { name: string; link?: string; file?: File; send: () => Promise<Song> }
@@ -73,7 +74,7 @@ export class Queue {
           continue;
         }
         if (reason instanceof Unreachable && this.state.waiting.length) { // the rest would fail the same way
-          this.set({ halted: `${message} Quedaron ${this.state.waiting.length + 1} sin añadir.`, waiting: [] });
+          this.set({ halted: joined(message, tr("Quedaron {n} sin añadir.", { n: this.state.waiting.length + 1 })), waiting: [] });
         } else this.set({ refused: [...this.state.refused, { name: now.name, link: now.link, reason: message }] });
       }
       this.set({ done: this.state.done + 1 });
@@ -117,7 +118,6 @@ export const fromLink = (wants: Wants) => (link: string): Wanted => ({ name: lin
 export const linksIn = (text: string) => [...new Set(text.split(/\s+/).filter(Boolean))];
 
 type Origin = Pick<SongSummary, "file" | "size">;
-const byPath = new Intl.Collator("es", { numeric: true }).compare;
 const stem = (name: string) => name.replace(/\.[^.]*$/, "").normalize().slice(0, 200);
 /** The files that are on their way, as the songs they will be. */
 const coming = (wanted: Wanted[]): Origin[] => wanted.flatMap(({ file }) => (file ? { file: stem(file.name), size: file.size } : []));
@@ -125,6 +125,7 @@ const coming = (wanted: Wanted[]): Origin[] => wanted.flatMap(({ file }) => (fil
 /** The songs among many files, in the order of their names, without the ones that are already here. A single file is always let through: the person means it, and the program says what is wrong with it. */
 export function choose(files: File[], songs: Origin[]): { fresh: File[]; known: number } {
   if (files.length === 1) return { fresh: files, known: 0 };
+  const { compare: byPath } = new Intl.Collator(tongue(), { numeric: true });
   const media = files.filter((f) => !f.name.startsWith(".") && (MEDIA.test(f.name) || /^(audio|video)\//.test(f.type)))
     .sort((a, b) => byPath(a.webkitRelativePath || a.name, b.webkitRelativePath || b.name));
   // Songs from before version 0.18 did not keep the size of their file.

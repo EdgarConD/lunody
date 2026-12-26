@@ -3,10 +3,11 @@ import { guitarShape, pitches } from "./guitar";
 import { chordName, keyAt, noteName, type Chord, type Key, type KeyChange } from "./music";
 import { Segments } from "./Looks";
 import { KEYS, pianoHands } from "./piano";
+import { tr, useTongue, type Text } from "./translate";
 
 export type Instrument = "none" | "piano" | "guitar";
 
-const CHOICES: Record<Instrument, string> = { piano: "Piano", guitar: "Guitarra", none: "Ninguno" };
+const CHOICES: Record<Instrument, Text> = { piano: "Piano", guitar: "Guitarra", none: "Ninguno" };
 
 /** Kept on each device. */
 export function savedInstrument(): Instrument {
@@ -27,11 +28,12 @@ interface Props { instrument: "piano" | "guitar"; current: Chord | undefined; ne
 
 /** How to play the chord that sounds and, smaller and paler, the one that follows where there is room for both. */
 export const Diagrams = memo(function Diagrams({ instrument, current, next, keys }: Props) {
+  useTongue();
   return (
     <div className="diagrams">
       {([["ahora", current], ["sigue", next]] as const).map(([when, chord]) => (
         <figure key={when} className={when === "sigue" ? "following" : ""}>
-          <figcaption>{when}</figcaption>
+          <figcaption>{tr(when)}</figcaption>
           <Diagram instrument={instrument} chord={chord} musicalKey={keyAt(keys, chord?.beat ?? 0)} />
         </figure>
       ))}
@@ -56,7 +58,7 @@ function Piano({ chord, musicalKey, tight }: DiagramProps) {
   const whites = keys.filter(isWhite);
   const blacks = keys.filter((key) => !isWhite(key) && key > whites[0] && key < whites[whites.length - 1]);
   const name = (key: number) => noteName(key, chord, musicalKey);
-  const label = chord && hands ? `${chordName(chord, musicalKey)} en el piano: bajo ${name(hands.bass)}, acorde ${hands.chord.map(name).join(" ")}` : "Piano sin acorde";
+  const label = chord && hands ? tr("{chord} en el piano: bajo {bass}, acorde {notes}", { chord: chordName(chord, musicalKey), bass: name(hands.bass), notes: hands.chord.map(name).join(" ") }) : tr("Piano sin acorde");
   return (
     <svg viewBox={`-0.5 -0.5 ${whites.length * WIDE + 1} ${TALL + 1}`} role="img" aria-label={label}>
       {whites.map((key, i) => (
@@ -92,8 +94,15 @@ function Guitar({ chord, musicalKey }: DiagramProps) {
   const [width, height] = [5 * GAP, FRETS * FRET];
   const middle = (fret: number) => NUT + (fret - start + 0.5) * FRET;
   const says = chord && shape
-    ? `${chordName(chord, musicalKey)} en la guitarra, desde la cuerda grave: ${pitches(frets).map((pitch, i) => (pitch === null ? "no suena" : `${noteName(pitch, chord, musicalKey)} ${frets[i] ? `en el traste ${frets[i]}` : "al aire"}`)).join(", ")}`
-    : "Guitarra sin acorde";
+    ? tr("{chord} en la guitarra, desde la cuerda grave: {strings}", {
+      chord: chordName(chord, musicalKey),
+      strings: pitches(frets).map((pitch, i) => {
+        if (pitch === null) return tr("no suena");
+        const note = noteName(pitch, chord, musicalKey);
+        return frets[i] ? tr("{note} en el traste {fret}", { note, fret: frets[i] }) : tr("{note} al aire", { note });
+      }).join(tr(", ")),
+    })
+    : tr("Guitarra sin acorde");
   return (
     <svg viewBox={`0 0 ${LEFT + width + 6} ${NUT + height + 1}`} role="img" aria-label={says}>
       <path className="grid" d={[

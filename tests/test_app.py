@@ -1,3 +1,4 @@
+import ast
 import hashlib
 import io
 import json
@@ -15,7 +16,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, harmony, languages, lettering, library, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, secure, store, text, transpose, underlay, weights, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, notes, opportunities, pdf, placer, refine, reharmony, secure, store, text, translate, transpose, underlay, weights, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1791,3 +1792,59 @@ def test_the_https_address_keeps_its_certificate_until_the_address_changes(tmp_p
 def test_the_page_knows_where_its_https_address_is(tmp_path):
     ask = lambda **how: TestClient(create_app(tmp_path, 8765, **how), base_url="http://127.0.0.1:8765").get("/api/network").json()["secure"]
     assert [ask(), ask(lan=True), ask(lan=True, secure=True)] == [None, None, 8766]
+
+
+def texts_of_the_code():
+    """Every text in the program and, apart, the ones it passes to be translated."""
+    package = Path(translate.__file__).parent
+    every, said = set(), set()
+
+    def constants(node):
+        return {n.value for n in ([node.body, node.orelse] if isinstance(node, ast.IfExp) else [node]) if isinstance(n, ast.Constant)}
+
+    for path in package.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+            every |= constants(node)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in ("tr", "plural", "reply"):
+                for given in node.args[1:3] if node.func.id == "plural" else node.args[:1]:
+                    said |= constants(given)
+    # These are kept in tables and translated when they are used.
+    for table in (explain.COLOURS, explain.MOVES):
+        said |= {one for row in table.values() for one in row if one}
+    said |= {*explain.LEVELS.values(), *explain.TENSIONS.values(), *opportunities.KINDS}
+    said |= {model[part] for model in models.MODELS for part in ("use", "what", "note") if part in model}
+    return every, said
+
+
+@pytest.mark.parametrize("code", ["en", "zh"])
+def test_every_text_is_translated(code):
+    book = translate.BOOKS[code]
+    every, said = texts_of_the_code()
+    assert not said - book.keys() and not book.keys() - every
+    gaps = lambda one: sorted(re.findall(r"{\w*}", one))
+    assert [one for one, other in book.items() if gaps(one) != gaps(other) or one.strip() and not other.strip()] == []
+
+
+def test_the_page_speaks_the_same_languages():
+    page = (Path(__file__).parent.parent / "frontend/src/translate.ts").read_text("utf-8")
+    assert set(re.findall(r'(\w+): "', re.search("TONGUES = {(.*?)}", page)[1])) == {translate.OWN, *translate.BOOKS}
+
+
+@pytest.mark.parametrize("tags, code", [(["zh-CN", "en"], "zh"), (["fr-FR", " en;q=0.8"], "en"), (["es_MX.UTF-8"], "es"), (["EN"], "en"), (["fr"], "es"), ([""], "es")])
+def test_the_closest_language(tags, code):
+    assert translate.closest(tags) == code
+
+
+@pytest.mark.parametrize("tongue, title, key", [("es", "Título: ", " mayor"), ("en", "Title: ", " major"), ("zh", "歌名：", " 大调")])
+def test_each_page_gets_its_language(client, song, tongue, title, key):
+    url, headers = f"/api/songs/{song['id']}", {"accept-language": tongue}
+    get = lambda path: client.get(path, headers=headers)
+    plan = get(url + "/reharmony").json()
+    told = json.dumps([plan["answers"], [option for change in plan["changes"] for option in change["options"]]], ensure_ascii=False)
+    written = get(url + "/text").text.replace(client.get(url).json()["title"], "")
+    refused = get("/api/songs/00000000000000000000000000000000").json()["detail"]
+    for one in (told, written, refused):
+        assert bool(re.search("[áéíóúñ¿¡]", one)) == (tongue == "es")
+        assert bool(re.search("[\u4e00-\u9fff]", one)) == (tongue == "zh")
+    assert title in written and key in written
+    assert (b"NotoSansSC" in get(url + "/pdf").content) == (tongue == "zh")

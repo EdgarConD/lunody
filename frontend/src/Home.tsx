@@ -4,11 +4,13 @@ import { choose, dropped, fromFile, fromLink, queue, savedWants, saveWants, type
 import { dropTask, getAddresses, listSongs, lookForCovers, redetect, stopLyrics, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { Brand } from "./Brand";
+import { Language } from "./Language";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { Models } from "./Models";
 import { calm, GREETING, useShelf } from "./motion";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
+import { tr, type Text } from "./translate";
 import { useWork } from "./useWork";
 import { WhatToGet } from "./WhatToGet";
 import { partsOf, queued, type Item } from "./work";
@@ -91,7 +93,7 @@ export function Home({ notice }: { notice: string }) {
     const { fresh, known } = choose(files, [...songs ?? [], ...queue.pending()]);
     if (fresh.length) ask({ files: fresh, links: [], known });
     else if (known) queue.add([], known);
-    else setError("Ahí no hay ningún audio ni video.");
+    else setError(tr("Ahí no hay ningún audio ni video."));
   }
 
   function ask(given: NonNullable<typeof asking>) {
@@ -140,12 +142,12 @@ export function Home({ notice }: { notice: string }) {
   const drop = (
     <div className={`drop${over ? " over" : ""}`}>
       <div className="staff" aria-hidden="true"><i /><i /><i /><i /></div>
-      <button className="primary" onClick={() => input.current?.click()}>Elegir archivos</button>
+      <button className="primary" onClick={() => input.current?.click()}>{tr("Elegir archivos")}</button>
       <p className="other">
-        {"webkitdirectory" in HTMLInputElement.prototype && <button onClick={() => folder.current?.click()}>Carpeta</button>}
-        <button onClick={() => setLinking(true)}>Enlace</button>
+        {"webkitdirectory" in HTMLInputElement.prototype && <button onClick={() => folder.current?.click()}>{tr("Carpeta")}</button>}
+        <button onClick={() => setLinking(true)}>{tr("Enlace")}</button>
       </p>
-      <p className="or">o suéltalos aquí</p>
+      <p className="or">{tr("o suéltalos aquí")}</p>
       <input ref={input} type="file" accept="audio/*,video/*,.mkv,.flac,.opus" multiple hidden
         onChange={(e) => { add([...e.target.files ?? []]); e.target.value = ""; }} />
       <input ref={folder} type="file" webkitdirectory="" hidden
@@ -154,7 +156,7 @@ export function Home({ notice }: { notice: string }) {
   );
   // On the iPad itself there is nothing to connect.
   const network = addresses.length > 0 && !addresses.some((address) => address.includes(`//${location.hostname}:`)) && (
-    <p className="network">En el iPad, con el mismo wifi, abre <b>{addresses.join(" o ")}</b></p>
+    <p className="network">{tr("En el iPad, con el mismo wifi, abre")} <b>{addresses.join(tr(" o "))}</b></p>
   );
   const problem = (
     <>
@@ -163,7 +165,7 @@ export function Home({ notice }: { notice: string }) {
       <WorkList items={queued(adding, tasks, songs ?? [])} drop={takeOut} dropFiles={queue.stop} />
     </>
   );
-  const corner = <div className="corner"><button onClick={() => setListing(true)}>Modelos</button><Appearance /></div>;
+  const corner = <div className="corner"><button onClick={() => setListing(true)}>{tr("Modelos")}</button><Language /><Appearance /></div>;
   const models = listing && <Models close={() => setListing(false)} />;
   const links = linking && (
     <AddLinks start={adding.refused.flatMap((one) => one.link ?? [])} close={() => setLinking(false)}
@@ -172,9 +174,11 @@ export function Home({ notice }: { notice: string }) {
   const question = asking && (
     <WhatToGet names={[...asking.files.map((f) => f.name.replace(/\.[^.]*$/, "")), ...asking.links]} wants={wants} always={always} onAnswer={answerWants} close={() => setAsking(null)} />
   );
+  const taken: Text = wants.voice && wants.lyrics ? "Al añadir se sacan los acordes, la voz y la letra, sin preguntar."
+    : wants.voice ? "Al añadir se sacan los acordes y la voz, sin preguntar."
+      : wants.lyrics ? "Al añadir se sacan los acordes y la letra, sin preguntar." : "Al añadir se sacan los acordes, sin preguntar.";
   const answered = always && (
-    <p className="network">Al añadir se sacan los acordes{wants.voice && wants.lyrics ? ", la voz y la letra" : wants.voice ? " y la voz" : wants.lyrics ? " y la letra" : ""}, sin preguntar.{" "}
-      <button onClick={() => setAsking({ files: [], links: [], known: 0 })}>Cambiar</button></p>
+    <p className="network">{tr(taken)} <button onClick={() => setAsking({ files: [], links: [], known: 0 })}>{tr("Cambiar")}</button></p>
   );
 
   if (!songs?.length) {
@@ -182,7 +186,7 @@ export function Home({ notice }: { notice: string }) {
       <main className="home" {...dropping}>
         <section className="open">
           <div className="brand"><Brand />{corner}</div>
-          <h1>Abre una canción y toca sus acordes</h1>
+          <h1>{tr("Abre una canción y toca sus acordes")}</h1>
           {(songs || error) && drop}
           {network}
           {answered}
@@ -205,21 +209,21 @@ export function Home({ notice }: { notice: string }) {
     <main className="home" {...dropping}>
       <header className="shelf">
         <Brand />
-        <input type="search" aria-label="Buscar" placeholder="Buscar por título, artista o tonalidad" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input type="search" aria-label={tr("Buscar")} placeholder={tr("Buscar por título, artista o tonalidad")} value={search} onChange={(e) => setSearch(e.target.value)} />
         {corner}
       </header>
       <section className="library">
         <div className="heading">
-          <h1>Tus canciones</h1>
-          <p>{search.trim() ? `${shown.length} de ${songs.length}` : songs.length}</p>
-          <label>Ordenar por
+          <h1>{tr("Tus canciones")}</h1>
+          <p>{search.trim() ? tr("{n} de {total}", { n: shown.length, total: songs.length }) : songs.length}</p>
+          <label>{tr("Ordenar por")}
             <select value={order} onChange={(e) => sortBy(e.target.value as Order)}>
-              {Object.entries(ORDERS).map(([name, label]) => <option key={name} value={name}>{label}</option>)}
+              {Object.entries(ORDERS).map(([name, label]) => <option key={name} value={name}>{tr(label)}</option>)}
             </select>
           </label>
-          <div className="views" role="group" aria-label="Ver como">
+          <div className="views" role="group" aria-label={tr("Ver como")}>
             {(Object.keys(VIEWS) as View[]).map((one) => (
-              <button key={one} aria-pressed={one === view} aria-label={VIEWS[one]} title={VIEWS[one]} onClick={() => see(one)}>
+              <button key={one} aria-pressed={one === view} aria-label={tr(VIEWS[one])} title={tr(VIEWS[one])} onClick={() => see(one)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[one]} /></svg>
               </button>
             ))}
@@ -231,15 +235,15 @@ export function Home({ notice }: { notice: string }) {
           {view === "rows" && shown.length > 0 && (
             <li className="columns">
               <span aria-hidden="true">#</span>
-              {COLUMNS.map((one) => <button key={one} aria-label={`Ordenar por ${ORDERS[one].toLowerCase()}`} aria-pressed={one === order} onClick={() => sortBy(one)}>{ORDERS[one]}</button>)}
-              <span aria-hidden="true">Listo</span>
+              {COLUMNS.map((one) => <button key={one} aria-label={tr("Ordenar por {column}", { column: tr(ORDERS[one]).toLowerCase() })} aria-pressed={one === order} onClick={() => sortBy(one)}>{tr(ORDERS[one])}</button>)}
+              <span aria-hidden="true">{tr("Listo")}</span>
             </li>
           )}
           {shown.map((s) => (
             <SongCard key={s.id} song={s} parts={partsOf(s, tasks)} fresh={fresh.includes(s.id)} ask={(action) => { setError(""); setAsked({ id: s.id, action }); }} fail={setError} />
           ))}
         </ul>
-        {shown.length === 0 && <p className="none">Ninguna canción coincide con "{search.trim()}". <button onClick={() => setSearch("")}>Ver todas</button></p>}
+        {shown.length === 0 && <p className="none">{tr("Ninguna canción coincide con \"{search}\".", { search: search.trim() })} <button onClick={() => setSearch("")}>{tr("Ver todas")}</button></p>}
         {network}
         {answered}
       </section>

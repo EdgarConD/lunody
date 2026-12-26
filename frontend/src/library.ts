@@ -1,14 +1,15 @@
 import type { SongSummary } from "./api";
 import { keyName } from "./music";
+import { tongue } from "./translate";
 
 /** The ways to order the library, as the menu shows them. */
-export const ORDERS = { recent: "Añadidas hace poco", title: "Título", artist: "Artista", key: "Tonalidad", tempo: "Tempo", duration: "Duración" };
+export const ORDERS = { recent: "Añadidas hace poco", title: "Título", artist: "Artista", key: "Tonalidad", tempo: "Tempo", duration: "Duración" } as const;
 export type Order = keyof typeof ORDERS;
 /** The columns of the list. Touching the name of one puts the songs in its order. */
 export const COLUMNS: Order[] = ["title", "artist", "key", "tempo", "duration"];
 
 /** The ways to see the library. */
-export const VIEWS = { cards: "Tarjetas", rows: "Lista" };
+export const VIEWS = { cards: "Tarjetas", rows: "Lista" } as const;
 export type View = keyof typeof VIEWS;
 
 /** A choice kept on each device, or the usual one if there is none. */
@@ -27,7 +28,7 @@ export function saveChoice(name: string, choice: string) {
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
-const letters = new Intl.Collator("es", { numeric: true, sensitivity: "base", ignorePunctuation: true });
+const letters = () => new Intl.Collator(tongue(), { numeric: true, sensitivity: "base", ignorePunctuation: true });
 const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** File names often carry the artist, as in "Imagine - John Lennon". The card already says it apart, so it is not repeated. */
@@ -49,11 +50,12 @@ export function matches(song: SongSummary, search: string): boolean {
 
 /** The songs arrive with the last one added first, and that order settles the ties. */
 export function ordered(songs: SongSummary[], order: Order): SongSummary[] {
-  const byTitle = (a: SongSummary, b: SongSummary) => letters.compare(shortTitle(a), shortTitle(b));
+  const { compare: inOrder } = letters();
+  const byTitle = (a: SongSummary, b: SongSummary) => inOrder(shortTitle(a), shortTitle(b));
   const compare: Record<Order, (a: SongSummary, b: SongSummary) => number> = {
     recent: () => 0,
     title: byTitle,
-    artist: (a, b) => Number(!a.artist) - Number(!b.artist) || letters.compare(a.artist, b.artist) || byTitle(a, b),
+    artist: (a, b) => Number(!a.artist) - Number(!b.artist) || inOrder(a.artist, b.artist) || byTitle(a, b),
     key: (a, b) => a.key.tonic - b.key.tonic || a.key.mode.localeCompare(b.key.mode) || byTitle(a, b),
     tempo: (a, b) => a.tempo - b.tempo || byTitle(a, b),
     duration: (a, b) => a.duration - b.duration || byTitle(a, b),

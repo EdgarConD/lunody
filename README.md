@@ -1,5 +1,9 @@
 # Harmoscope
 
+*In English:* Harmoscope finds the chords of a song and shows them in time with the recording, to correct, play along and export. The app is also in English; this guide is only in Spanish.
+
+*中文：* Harmoscope 识别歌曲的和弦，并与录音同步显示，可以修改、跟弹和导出。应用提供简体中文界面；本说明只有西班牙语。
+
 Abre un audio o un video, mira sus acordes sincronizados, corrígelos, tócalos encima y expórtalos en PDF.
 Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a internet. Solo se conecta si le pides una canción desde un enlace.
 
@@ -21,6 +25,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 
 ## Cómo se usa
 
+- **Idioma:** la app está en español, inglés y chino simplificado. La primera vez usa el del navegador; para cambiarlo, toca el globo en la pantalla de inicio o "Idioma" en las Opciones de la canción. También cambian las explicaciones de la versión jazz, el PDF y el texto. Cada dispositivo recuerda el suyo.
 - **Tus canciones:** la pantalla de inicio las muestra con su portada. Búscalas por título, artista o tonalidad, y elige el orden. Con los dos botones de la derecha las ves como tarjetas o como lista; en la lista, toca el nombre de una columna para ordenar por ella. Cada dispositivo recuerda la vista y el orden.
 - **Añadir canciones:** elige uno o muchos archivos, una carpeta entera con "Carpeta", o suéltalos en cualquier parte de la pantalla. Entran de una en una, y mientras tanto puedes abrir y tocar las que ya están; solo hay que dejar abierta la página donde las elegiste. Las que ya tenías no se repiten, así que puedes volver a elegir la misma carpeta cuando le agregues música.
 - **Añadir desde un enlace:** en "Enlace", pega uno o varios, uno por línea. Tienen que llevar directo a un archivo de audio o video de hasta 500 MB. Los de YouTube, Bilibili, Spotify y SoundCloud no sirven, porque sus reglas no permiten que otros programas descarguen su música, tampoco con una suscripción. La música que compras en tiendas como Bandcamp o iTunes sí viene en archivos que puedes añadir.
@@ -110,6 +115,7 @@ npm test && npm run build                   # la compila en chordmaker/web
 
 Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`).
 Los colores están solo al principio de `frontend/src/style.css`, una lista para claro y otra para oscuro; `npm test` avisa si una regla usa un color suelto o si un texto no se lee bien.
+Los textos están en español en el código, dentro de `tr("…")`, y sus traducciones en `chordmaker/translations/` y `frontend/src/translations/`, un archivo por idioma. Al cambiar un texto hay que cambiarlo también ahí: si falta uno, no compila o fallan las pruebas. Para añadir un idioma, pon sus dos archivos y su nombre en `frontend/src/translate.ts`.
 La grabación suena por Web Audio, con el mismo reloj que los acordes (`frontend/src/player.ts`): el servidor la decodifica y la página pide las muestras por tramos.
 Si faltan muestras, la canción entera espera y sigue junta. No la pases por un `<video>` o `<audio>`: en Safari, su sonido se queda atrasado después de un tirón.
 Los sonidos de los acordes son notas grabadas, una cada tres semitonos (`frontend/src/sounds/`), y los toca `frontend/src/sound.ts`. Cada nota se apaga a su propio ritmo, dure lo que dure el acorde: si dependiera de él, los acordes seguidos se oirían mucho más bajo.

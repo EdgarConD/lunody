@@ -4,6 +4,7 @@ import re
 import unicodedata
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextvars import copy_context
 from pathlib import Path
 from threading import Lock
 
@@ -16,6 +17,7 @@ from .audio import decode
 from .languages import NAMES, guess
 from .placer import FRAME
 from .store import Store, swap
+from .translate import tr
 from .writer import LONGEST, RATE, Writer
 
 LYRICS = "lyrics.json"
@@ -194,9 +196,9 @@ class Desk:
     def begin(self, song_id: str, work: Callable[[str], dict], light: bool = False) -> None:
         with self.lock:
             if self.jobs.get(song_id, {}).get("status") == "working":
-                raise HTTPException(409, "Ya se está escribiendo la letra de esta canción.")
+                raise HTTPException(409, tr("Ya se está escribiendo la letra de esta canción."))
             self.jobs[song_id] = {"status": "working", "step": "queue", "part": 0}
-            self.turns[song_id] = (self.placing if light else self.listening).submit(self.run, song_id, work)
+            self.turns[song_id] = (self.placing if light else self.listening).submit(copy_context().run, self.run, song_id, work)  # what goes wrong is told in the language of whoever asked
 
     def run(self, song_id: str, work: Callable[[str], dict]) -> None:
         try:
@@ -208,9 +210,9 @@ class Desk:
         except Stopped:
             self.jobs.pop(song_id, None)
         except Exception as problem:
-            reason = str(problem) if isinstance(problem, weights.NoWeights) else "No se pudo escribir la letra de esta canción. Cierra otros programas y vuelve a intentarlo."
+            reason = str(problem) if isinstance(problem, weights.NoWeights) else tr("No se pudo escribir la letra de esta canción. Cierra otros programas y vuelve a intentarlo.")
             if isinstance(problem, MemoryError) or "alloc" in str(problem).lower():
-                reason = "No hay memoria suficiente para escribir la letra. Cierra otros programas y vuelve a intentarlo."
+                reason = tr("No hay memoria suficiente para escribir la letra. Cierra otros programas y vuelve a intentarlo.")
             self.jobs[song_id] = {"status": "failed", "error": reason}
 
     def tell(self, song_id: str, step: str, part: float = 0, **more) -> None:
@@ -311,7 +313,7 @@ def routes(desk: Desk) -> APIRouter:
     def hear(song_id: str, wish: Wish):
         store.load(song_id)
         if wish.language is not None and wish.language not in NAMES:
-            raise HTTPException(422, "Ese idioma no está en la lista.")
+            raise HTTPException(422, tr("Ese idioma no está en la lista."))
         desk.begin(song_id, lambda song: desk.hear(song, wish.language))
         return desk.state(song_id)
 

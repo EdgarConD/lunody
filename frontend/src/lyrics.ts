@@ -1,4 +1,5 @@
 import { lastAtOrBefore, type Bar } from "./music";
+import { tr, type Text } from "./translate";
 
 /** Start and end in seconds of the recording, and the text with the space after it. Put together, the words of a line are the line. */
 export type Word = [start: number, end: number, text: string];
@@ -16,8 +17,9 @@ export interface Lyrics {
 }
 export interface Model { size: number; missing: number }
 
-/** In the order they are offered: first the ones the app was tried with. */
-export const LANGUAGES: [code: string, name: string][] = [
+/** The languages of the songs: first the ones the app was tried with, and the rest by name. */
+export const TRIED = 5;
+export const LANGUAGES: [code: string, name: Text][] = [
   ["es", "Español"], ["en", "Inglés"], ["ko", "Coreano"], ["zh", "Chino"], ["ja", "Japonés"], ["de", "Alemán"], ["ar", "Árabe"], ["yue", "Cantonés"], ["cs", "Checo"],
   ["da", "Danés"], ["fil", "Filipino"], ["fi", "Finés"], ["fr", "Francés"], ["el", "Griego"], ["hi", "Hindi"], ["hu", "Húngaro"], ["id", "Indonesio"], ["it", "Italiano"],
   ["mk", "Macedonio"], ["ms", "Malayo"], ["nl", "Neerlandés"], ["fa", "Persa"], ["pl", "Polaco"], ["pt", "Portugués"], ["ro", "Rumano"], ["ru", "Ruso"], ["sv", "Sueco"],
@@ -125,19 +127,19 @@ export function sizeOf(bytes: number): string {
 export function room(...models: Model[]): string {
   const size = models.reduce((sum, model) => sum + model.size, 0);
   const missing = models.reduce((sum, model) => sum + model.missing, 0);
-  if (!missing) return `${sizeOf(size)}, ya descargados`;
-  return missing < size ? `${sizeOf(size)}: faltan ${sizeOf(missing)} por descargar` : `${sizeOf(size)}, se descargan una sola vez`;
+  if (!missing) return tr("{size}, ya descargados", { size: sizeOf(size) });
+  return tr(missing < size ? "{size}: faltan {missing} por descargar" : "{size}, se descargan una sola vez", { size: sizeOf(size), missing: sizeOf(missing) });
 }
 
 export function progress({ step, part = 0, size = 0 }: Pick<Lyrics, "step" | "part" | "size">): string {
-  const done = `${Math.round(part * 100)} %`;
+  const done = tr("{n} %", { n: Math.round(part * 100) });
   switch (step) {
-    case "download": return `Descargando ${sizeOf(size)}: ${done}. Solo pasa una vez, y mientras puedes usar la app.`;
-    case "voice": return "Separando la voz de la música…";
-    case "letters": return `Escuchando la voz: ${done}`;
-    case "words": return `Escribiendo la letra: ${done}`;
-    case "placing": return "Buscando cuándo se canta cada palabra…";
-    case "stopping": return "Deteniendo…";
-    default: return "Esperando a que termine la letra de otra canción…";
+    case "download": return tr("Descargando {size}: {done}. Solo pasa una vez, y mientras puedes usar la app.", { size: sizeOf(size), done });
+    case "voice": return tr("Separando la voz de la música…");
+    case "letters": return tr("Escuchando la voz: {done}", { done });
+    case "words": return tr("Escribiendo la letra: {done}", { done });
+    case "placing": return tr("Buscando cuándo se canta cada palabra…");
+    case "stopping": return tr("Deteniendo…");
+    default: return tr("Esperando a que termine la letra de otra canción…");
   }
 }

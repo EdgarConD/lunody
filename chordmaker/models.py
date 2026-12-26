@@ -4,6 +4,7 @@ A licence is written here as its authors give it. `note` says what they leave un
 from pathlib import Path
 
 from . import weights
+from .translate import tr
 
 HERE = Path(__file__).parent / "models"
 
@@ -52,5 +53,5 @@ def installed(fetched: Path) -> list[dict]:
         else:
             size = sum(bytes_ for bytes_, _ in weights.FOLDERS[model["folder"]][2].values())
             here = size - weights.missing(fetched, model["folder"])
-        out.append({**about, "size": size, "here": here, "optional": "folder" in model})
+        out.append({**about, **{k: tr(about[k]) for k in ("use", "name", "what", "by", "note") if k in about}, "size": size, "here": here, "optional": "folder" in model})
     return out

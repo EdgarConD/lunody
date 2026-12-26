@@ -1,4 +1,6 @@
 """Move a song to another key. What is saved stays in the key of the recording; only the distance is kept, and applied to whatever is shown, played or exported."""
+from .translate import plural
+
 FURTHEST = 6  # semitones either way, which reaches every key
 
 
@@ -41,4 +43,4 @@ def melody(notes: list[dict], by: int) -> list[dict]:
 def said(song: dict) -> str:
     """How far a moved song is from the recording, for whoever reads it on paper."""
     by = distance(song)
-    return f"{by:+d} {'semitono' if abs(by) == 1 else 'semitonos'}".replace("-", "−")
+    return plural(abs(by), "{by} semitono", "{by} semitonos", by=f"{by:+d}".replace("-", "−"))

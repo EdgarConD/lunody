@@ -26,6 +26,7 @@ from .harmony import NO_CHORD, QUALITIES
 from .library import HEARD, new_chart
 from .network import allowed_host, lan_addresses
 from .store import Store, swap
+from .translate import closest, language, tr
 from .work import Dropped, Work
 
 PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".webm"}
@@ -114,8 +115,9 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
 
     @app.middleware("http")
     async def same_origin(request: Request, call_next):
-        """Other websites open in the browser must not reach this server."""
+        """Other websites open in the browser must not reach this server. The answer comes in the language of the page."""
         host, origin = request.headers.get("host", ""), request.headers.get("origin")
+        language.set(closest(request.headers.get("accept-language", "").split(",")))
         if not allowed_host(host, lan) or (origin and urlsplit(origin).netloc != host):
             return JSONResponse({"detail": "forbidden"}, 403)
         response = await call_next(request)
@@ -125,7 +127,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
 
     @app.exception_handler(KeyError)
     async def missing(request, error):
-        return JSONResponse({"detail": "Esa canción ya no está guardada."}, 404)
+        return JSONResponse({"detail": tr("Esa canción ya no está guardada.")}, 404)
 
     @app.get("/api/version")
     def version():
@@ -167,26 +169,26 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
             return song
         except UnreadableMedia:
             shutil.rmtree(folder)
-            raise HTTPException(422, "No se encontró audio en ese archivo. Prueba con un MP3, WAV, M4A o MP4.")
+            raise HTTPException(422, tr("No se encontró audio en ese archivo. Prueba con un MP3, WAV, M4A o MP4."))
         except links.BadLink as problem:
             shutil.rmtree(folder)
             raise HTTPException(422, str(problem))
         except Dropped:
             shutil.rmtree(folder)
-            raise HTTPException(409, "Se quitó de la cola antes de empezar.")
+            raise HTTPException(409, tr("Se quitó de la cola antes de empezar."))
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
 
     @app.post("/api/songs")
     def add_file(file: UploadFile, voice: Annotated[bool, Form()] = True):
-        name = Path((file.filename or "Canción").replace("\\", "/")).name
+        name = Path((file.filename or tr("Canción")).replace("\\", "/")).name
 
         def bring(folder: Path) -> tuple[Path, str]:
             media = folder / f"source{Path(name).suffix.lower()}"
             with media.open("wb") as out:
                 shutil.copyfileobj(file.file, out)
-            return media, Path(name).stem[:200] or "Canción"
+            return media, Path(name).stem[:200] or tr("Canción")
         return add(name, bring, voice)
 
     @app.post("/api/songs/link")
@@ -209,7 +211,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         song = store.load(song_id)
         first, last = math.floor(start), math.ceil(min(end, len(song["beats"])))
         if first >= last:
-            raise HTTPException(422, "Ese tramo no está en la canción.")
+            raise HTTPException(422, tr("Ese tramo no está en la canción."))
         heard = store.folder(song_id) / HEARD
         if not heard.is_file():
             with hearing:  # opening a song and touching a chord can both ask before it is ready
@@ -285,15 +287,15 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
             song = store.load(song_id)
             revision = song.get("revision", 0)
             if edits.revision != revision:
-                raise HTTPException(409, "Esta canción se corrigió en otro dispositivo o pestaña.")
+                raise HTTPException(409, tr("Esta canción se corrigió en otro dispositivo o pestaña."))
             total = len(song["beats"])
             beats = [c.beat for c in edits.chords]
             keys = [k.beat for k in edits.keys]
             for order in (beats, edits.bars, keys, [e.beat for e in edits.jazzEdits]):
                 if order != sorted(set(order)) or any(not 0 <= b < total for b in order):
-                    raise HTTPException(422, "Los acordes, los compases o las tonalidades no están en orden.")
+                    raise HTTPException(422, tr("Los acordes, los compases o las tonalidades no están en orden."))
             if keys[0] != 0:
-                raise HTTPException(422, "Falta la tonalidad del principio.")
+                raise HTTPException(422, tr("Falta la tonalidad del principio."))
             store.save({**song, **edits.model_dump(), "revision": revision + 1})
         return {"revision": revision + 1}
 
@@ -329,9 +331,9 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     def chart(song_id: str, version: Literal["original", "jazz"] = "original", with_lyrics: Annotated[bool, Query(alias="lyrics")] = False):
         lines = lyrics.kept(store.folder(song_id)).get("lines", []) if with_lyrics else []
         if with_lyrics and not lines:
-            raise HTTPException(422, "Esta canción todavía no tiene letra. Escríbela o pégala, o exporta el PDF sin ella.")
+            raise HTTPException(422, tr("Esta canción todavía no tiene letra. Escríbela o pégala, o exporta el PDF sin ella."))
         if not lettering.writes("".join(text for line in lines for *_, text in line)):
-            raise HTTPException(422, "El PDF todavía no puede escribir la letra en este alfabeto. Expórtalo sin ella.")
+            raise HTTPException(422, tr("El PDF todavía no puede escribir la letra en este alfabeto. Expórtalo sin ella."))
         if version == "original":
             song = transpose.moved(store.load(song_id))
         else:
@@ -351,7 +353,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     def voice(song_id: str):
         song, notes = in_new_key(song_id)
         if not notes:
-            raise HTTPException(422, "No se oye a nadie cantar en esta canción, así que no hay melodía que exportar.")
+            raise HTTPException(422, tr("No se oye a nadie cantar en esta canción, así que no hay melodía que exportar."))
         return Response(midi.render(song, notes), media_type="audio/midi")
 
     app.include_router(library.routes(store, writing, work, heard_so_far))

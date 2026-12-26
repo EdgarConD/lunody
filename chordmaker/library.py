@@ -13,6 +13,7 @@ from pydantic import BaseModel, StringConstraints
 from .analysis import analyse
 from .audio import UnreadableMedia, artist_of, cover_of
 from .store import Store, corrected, swap
+from .translate import tr
 from .work import Dropped, Work
 
 HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
@@ -74,7 +75,7 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
     def cover(song_id: str):
         path = store.folder(song_id) / COVER
         if not store.load(song_id).get("cover") or not path.is_file():
-            raise HTTPException(404, "Esta canción no tiene portada.")
+            raise HTTPException(404, tr("Esta canción no tiene portada."))
         return FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable"})  # the page asks for each version apart
 
     @router.put("/{song_id}/cover")
@@ -88,7 +89,7 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
         finally:
             given.unlink(missing_ok=True)
         if not version:
-            raise HTTPException(422, "No se pudo abrir esa imagen. Prueba con un JPG o un PNG.")
+            raise HTTPException(422, tr("No se pudo abrir esa imagen. Prueba con un JPG o un PNG."))
         change(song_id, cover=version)
         return {"cover": version}
 
@@ -112,7 +113,7 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
         """Hears the song again and replaces its chords. The version it had is set aside first."""
         store.load(song_id)
         if song_id in work.rehearing():
-            raise HTTPException(409, "Ya se están buscando los acordes de esta canción.")
+            raise HTTPException(409, tr("Ya se están buscando los acordes de esta canción."))
         with work.listed("chords", song=song_id) as task:
             try:
                 work.turn(task)
@@ -132,7 +133,7 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
                 swap(heard, folder / HEARD)
                 store.save({**song, **new_chart(result), "revision": song.get("revision", 0) + 1})
         except UnreadableMedia:
-            raise HTTPException(422, "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.")
+            raise HTTPException(422, tr("No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban."))
         except FileNotFoundError:
             raise KeyError(song_id)  # deleted meanwhile
         finally:
