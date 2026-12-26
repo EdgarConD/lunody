@@ -1,8 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Conflict, getSong, saveSong } from "./api";
+import { Conflict, getSong, saveSong, Unreachable } from "./api";
 import { moveChords, moveEdits, moveKeys, type Chart, type Song } from "./music";
 
 const AGAIN = 4000; // milliseconds between attempts to save what could not be saved
+
+/** What was left to store of the songs that were closed, each with a function that tries again. */
+const left = new Map<string, () => Promise<void>>();
+
+/** Before a song is read again, what was corrected in it has to be there. If it cannot be stored now, it is tried again later. */
+export const settled = (songId: string): Promise<void> => left.get(songId)?.().catch(() => undefined) ?? Promise.resolve();
+
+/** Goes on storing a song that is no longer on the screen, until it is done or somebody else corrected it meanwhile. */
+export async function finish(songId: string, flush: () => Promise<void>) {
+  left.set(songId, flush);
+  for (;;) {
+    try {
+      await flush();
+      break;
+    } catch (error) {
+      if (!(error instanceof Unreachable)) break; // it would fail in the same way
+      await new Promise((done) => setTimeout(done, AGAIN));
+    }
+  }
+  if (left.get(songId) === flush) left.delete(songId);
+}
 
 /**
  * The editable chart, with undo and automatic saving. What is stored stays in the key of the recording. The rest of the page reads and corrects it
@@ -89,10 +110,9 @@ export function useChart(song: Song, reload: () => void) {
     const warn = (event: BeforeUnloadEvent) => { if (pending.current) event.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => {
-      window.removeEventListener("beforeunload", warn);
-      void flush().catch(() => undefined);
+      void finish(song.id, flush).finally(() => window.removeEventListener("beforeunload", warn));
     };
-  }, [flush]);
+  }, [flush, song.id]);
 
   return { chart, edit, undo, canUndo: past.length > 0, status, flush };
 }

@@ -2,8 +2,9 @@
 import secrets
 import time
 from collections.abc import Callable
+from contextvars import copy_context
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock, Thread
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, UploadFile
@@ -11,7 +12,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 
 from .analysis import analyse
-from .audio import UnreadableMedia, artist_of, cover_of
+from .audio import artist_of, cover_of
 from .store import Store, corrected, swap
 from .translate import tr
 from .work import Dropped, Work
@@ -43,7 +44,8 @@ def keep_cover(folder: Path, source: Path, duration: float = 0) -> int:
 
 def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str], dict]) -> APIRouter:
     router = APIRouter(prefix="/api/songs")
-    looking = Lock()
+    looking, asking = Lock(), Lock()
+    unheard: dict[str, str] = {}  # why the chords of a song could not be found again the last time
 
     def change(song_id: str, **fields) -> None:
         with writing:
@@ -52,7 +54,7 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
     @router.get("")
     def songs():
         listening = work.rehearing()
-        return [{**song, **heard_so_far(song["id"]), "listening": song["id"] in listening} for song in store.list()]
+        return [{**song, **heard_so_far(song["id"]), "listening": song["id"] in listening, "problem": unheard.get(song["id"])} for song in store.list()]
 
     @router.post("/covers")
     def look():
@@ -110,17 +112,29 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
 
     @router.post("/{song_id}/redetect")
     def redetect(song_id: str):
-        """Hears the song again and replaces its chords. The version it had is set aside first."""
+        """Hears the song again when its turn comes and replaces its chords. The version it had is set aside first.
+        It does not make anyone wait for the answer: a browser has only six requests going at once, and whoever asks for many songs would be left without the rest of the app."""
         store.load(song_id)
-        if song_id in work.rehearing():
-            raise HTTPException(409, tr("Ya se están buscando los acordes de esta canción."))
-        with work.listed("chords", song=song_id) as task:
-            try:
-                work.turn(task)
-                hear_again(song_id, task)
-            except Dropped:
-                return {"redetected": False}
-        return {"redetected": True}
+        listed = Event()
+
+        def hear():
+            with work.listed("chords", "waiting", song=song_id) as task:
+                listed.set()
+                try:
+                    work.turn(task)
+                    hear_again(song_id, task)
+                except (Dropped, KeyError):
+                    pass  # cancelled, or deleted meanwhile
+                except Exception:
+                    unheard[song_id] = tr("No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.")
+
+        with asking:
+            if song_id in work.rehearing():
+                raise HTTPException(409, tr("Ya se están buscando los acordes de esta canción."))
+            unheard.pop(song_id, None)
+            Thread(target=copy_context().run, args=(hear,), name="chords", daemon=True).start()
+            listed.wait()
+        return {"asked": True}
 
     def hear_again(song_id: str, task: dict) -> None:
         song, folder = store.load(song_id), store.folder(song_id)
@@ -133,8 +147,6 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
                 store.set_aside(song, HEARD)
                 swap(heard, folder / HEARD)
                 store.save({**song, **new_chart(result), "revision": song.get("revision", 0) + 1})
-        except UnreadableMedia:
-            raise HTTPException(422, tr("No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban."))
         except FileNotFoundError:
             raise KeyError(song_id)  # deleted meanwhile
         finally:

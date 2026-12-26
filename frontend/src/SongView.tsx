@@ -88,7 +88,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [playing, setPlaying] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [speed, setSpeed] = useState(1);
-  const [loop, setLoop] = useState<{ from: number; to: number } | null>(null);
+  const [asked, setLoop] = useState<{ from: number; to: number } | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState<string | null>(null);
@@ -116,6 +116,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const { beats, duration } = song;
   const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
   const bars = useMemo(() => barsOf({ ...chart, beats }), [chart, beats]);
+  // With more beats in each bar there are fewer bars, and the section can be past the last one.
+  const loop = useMemo(() => asked && { from: Math.min(asked.from, bars.length - 1), to: Math.min(asked.to, bars.length - 1) }, [asked, bars.length]);
   const { jazzKept: kept, jazzPicks: picks, jazzEdits: edits, transpose } = chart;
   // The plan comes in the key the song had when it was asked for, and the voice in the one of the recording.
   const plan = useMemo(() => found && movePlan(found, transpose - found.transpose), [found, transpose]);
@@ -441,7 +443,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3" /></svg>
                 </button>
                 {(["from", "to"] as const).map((end) => (
-                  <select key={end} aria-label={tr(end === "from" ? "Repetir desde el compás" : "Repetir hasta el compás")} value={Math.min(loop[end], bars.length - 1)}
+                  <select key={end} aria-label={tr(end === "from" ? "Repetir desde el compás" : "Repetir hasta el compás")} value={loop[end]}
                     onChange={(e) => setLoop({ ...loop, [end]: Number(e.target.value) })}>
                     {bars.map((b, i) => <option key={b.first} value={i}>{b.number}</option>)}
                   </select>

@@ -135,9 +135,9 @@ export class Singer {
     // Safari only works on what reaches the output, so it does, in silence.
     this.tap = new AudioWorkletNode(context, "tap", { numberOfInputs: 2, numberOfOutputs: 1 });
     this.tap.connect(context.destination);
+    for (const one of [recording, chords]) one.connect(this.tap, 0, 1); // before anything that can fail, because stop() takes them apart
     this.source = context.createMediaStreamSource(this.stream!);
     this.source.connect(this.tap, 0, 0);
-    for (const one of [recording, chords]) one.connect(this.tap, 0, 1);
     this.worker = new Worker(new URL("./listener.ts", import.meta.url), { type: "module" });
     this.worker.onmessage = ({ data }: MessageEvent<Told>) => this.hear(data);
     this.worker.onerror = () => this.fail(tr(UNABLE));

@@ -9,6 +9,7 @@ import type { Song } from "./music";
 import { SongView } from "./SongView";
 import "./style.css";
 import { tagOf, useTongue } from "./translate";
+import { settled } from "./useChart";
 
 function App() {
   const tongue = useTongue();
@@ -32,7 +33,7 @@ function App() {
     const mine = ++latest.current; // whoever went to another song, or back, before this one came does not want it any more
     setError("");
     if (!id || `#${id}` === MODELS) return show(null);
-    getSong(id).then((song) => { if (mine === latest.current) show(song); }, (reason: Error) => {
+    settled(id).then(() => getSong(id)).then((song) => { if (mine === latest.current) show(song); }, (reason: Error) => {
       if (mine !== latest.current) return;
       setError(reason.message);
       show(null);

@@ -24,7 +24,7 @@ from .audio import Sound, UnreadableMedia, artist_of, encode, has_video
 from .harmony import NO_CHORD, QUALITIES
 from .library import HEARD, new_chart
 from .network import allowed_host, lan_addresses
-from .store import Store, swap
+from .store import HALF, Store, swap
 from .translate import closest, language, tr
 from .work import Dropped, Work, breathe
 
@@ -159,6 +159,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         song_id = secrets.token_hex(6)
         folder = store.folder(song_id)
         folder.mkdir()
+        (folder / HALF).touch()
         try:
             media, title = bring(folder)
             task["name"] = title
@@ -173,6 +174,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
                     "media": media.name, "video": has_video(media), **origin, **looks, **wishes, **new_chart(result)}
             work.settle(task)
             store.save(song)
+            (folder / HALF).unlink(missing_ok=True)
             return song
         except UnreadableMedia:
             shutil.rmtree(folder)
@@ -324,6 +326,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         with writing:
             song = store.load(song_id)
             revision = song.get("revision", 0)
+            if edits.revision == revision - 1 and all(song.get(name) == value for name, value in edits.model_dump(exclude={"revision"}).items()):
+                return {"revision": revision}  # it was stored, but the answer was lost on the way and the page tries again
             if edits.revision != revision:
                 raise HTTPException(409, tr("Esta canción se corrigió en otro dispositivo o pestaña."))
             total = len(song["beats"])
@@ -339,7 +343,12 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
 
     @app.delete("/api/songs/{song_id}")
     def delete(song_id: str):
-        store.delete(song_id)
+        for task in work.now():
+            if task["song"] == song_id:
+                work.drop(task["id"])
+        desk.stop(song_id)
+        with writing:
+            store.delete(song_id)
         return {"deleted": True}
 
     @app.get("/api/songs/{song_id}/media")

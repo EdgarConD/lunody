@@ -63,6 +63,20 @@ export function Home({ notice }: { notice: string }) {
 
   const { tasks, look } = useWork(useCallback(() => void listSongs().then(setSongs, () => undefined), []));
 
+  // How it went with the songs whose chords were being detected again. Each one keeps how many versions it had, because a new one means that it went well.
+  const again = useRef(new Map<string, number>());
+  useEffect(() => {
+    for (const { id, listening, earlier, problem } of songs ?? []) {
+      const had = again.current.get(id);
+      if (listening) again.current.set(id, had ?? earlier);
+      else if (had !== undefined) {
+        again.current.delete(id);
+        if (earlier > had) setFresh((all) => [...all, id]);
+        else if (problem) setError(problem);
+      }
+    }
+  }, [songs]);
+
   const shown = useMemo(() => ordered((songs ?? []).filter((s) => matches(s, search)), order), [songs, search, order]);
 
   // Each song shows as soon as it is ready. A song added on its own opens after it is seen among the others, unless the person went to another meanwhile.
@@ -129,7 +143,7 @@ export function Home({ notice }: { notice: string }) {
     setAsked(null);
     setError("");
     setSongs((all) => all && all.map((s) => (s.id === id ? { ...s, listening: true } : s)));
-    redetect(id).then((done) => { if (done) setFresh((all) => [...all, id]); }, fail).finally(() => void refresh());
+    redetect(id).then(look, fail).finally(() => void refresh());
   }
 
   function cancel({ file, task, lyrics, sending }: Item) {

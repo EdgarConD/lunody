@@ -15,7 +15,10 @@ sealed class Uninstaller
 {
     const string Entry = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Harmoscope"; // in the list of apps of Windows
     static readonly string[] Fetched = [".venv", ".python", "chord_maker.egg-info"];
-    static readonly string[] Shipped = ["chordmaker", "frontend", "launcher", "licenses", "tests", "tools", ".gitattributes", ".gitignore", "LICENSE", "README.md", "iniciar.sh", "pyproject.toml", "Harmoscope.exe"];
+    // The last three are how the program knows its folder, so they go last: if something was open, this can be asked for again.
+    static readonly string[] Shipped = ["frontend", "launcher", "licenses", "tests", "tools", ".gitattributes", ".gitignore", "LICENSE", "README.md", "iniciar.sh", "chordmaker", "pyproject.toml", "Harmoscope.exe"];
+    // Next to the songs. One by one, because until version 0.41 that folder could be one that the person already had.
+    static readonly string[] Beside = [@"models\placer", @"models\writer", @"secure\certificate.pem", @"secure\key.pem", "other-devices"];
 
     readonly string folder;
 
@@ -36,7 +39,7 @@ sealed class Uninstaller
     static bool IsSong(string path) => File.Exists(Path.Combine(path, "song.json"));
 
     /// <summary>What this deletes besides the songs, in bytes.</summary>
-    public long Size() => Own.Concat(Libraries.Select(one => Path.Combine(one, "models"))).Sum(Weigh);
+    public long Size() => Own.Concat(Libraries.SelectMany(one => Beside.Select(name => Path.Combine(one, name)))).Sum(Weigh);
 
     IEnumerable<string> Own => (Source ? Fetched : Fetched.Concat(Shipped)).Select(name => Path.Combine(folder, name));
 
@@ -49,7 +52,8 @@ sealed class Uninstaller
         foreach (var path in Own) Delete(path);
         foreach (var library in Libraries)
         {
-            foreach (var name in new[] { "models", "secure", "other-devices" }) Delete(Path.Combine(library, name));
+            foreach (var name in Beside) Delete(Path.Combine(library, name));
+            foreach (var name in new[] { "models", "secure" }) DeleteEmpty(Path.Combine(library, name));
             // A song that was left halfway has no song.json, but its name is one that the app gives.
             if (songs && Directory.Exists(library))
                 foreach (var song in Directory.GetDirectories(library))

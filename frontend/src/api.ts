@@ -16,6 +16,8 @@ export interface SongSummary {
   earlier: number;
   /** Its chords are being detected again, or wait for it. */
   listening: boolean;
+  /** Why they could not be, the last time. */
+  problem: string | null;
   /** The notes of the voice. `silent` is when nobody sings. */
   voice: "ready" | "silent" | "none";
   /** Nobody asked for them when the song was added, so they are not looked for on opening it. */
@@ -115,8 +117,8 @@ export function changeCover(id: string, picture: File) {
 }
 export const describeSong = (id: string, title: string, artist: string) =>
   call(`/${id}/details`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, artist }) });
-/** Hears the song again. It takes as long as adding it. The version it replaces is kept. False if it was cancelled. */
-export const redetect = (id: string): Promise<boolean> => call(`/${id}/redetect`, { method: "POST" }).then((r) => r.json()).then((body) => body.redetected);
+/** Has the program hear the song again when it can. It answers at once. The version it replaces is kept. */
+export const redetect = (id: string) => call(`/${id}/redetect`, { method: "POST" });
 export const getEarlier = (id: string): Promise<Earlier[]> => call(`/${id}/earlier`).then((r) => r.json());
 export const bringBack = (id: string, moment: number) => call(`/${id}/earlier/${moment}`, { method: "POST" });
 

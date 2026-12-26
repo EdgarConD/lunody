@@ -2,13 +2,19 @@
 from __future__ import annotations  # inside Store, `list` is also the name of a method
 
 import json
+import os
 import re
 import shutil
+import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 
 from .harmony import detect_keys
 from .transpose import moved
+
+HALF = "half"  # in the folder of a song that is not whole: one that is being added or that was deleted. It counts only without a song.json
+STALE = 24 * 3600  # seconds after which nobody is working on it any more
 
 
 def upgrade(song: dict) -> dict:
@@ -34,6 +40,14 @@ def swap(draft: Path, path: Path) -> None:
             time.sleep(wait)
 
 
+def write(draft: Path, song: dict) -> None:
+    """All of it on the disk before it takes the place of another: a power cut could otherwise leave the new name with nothing inside."""
+    with draft.open("w", encoding="utf-8") as out:
+        out.write(json.dumps(song, ensure_ascii=False))
+        out.flush()
+        os.fsync(out.fileno())
+
+
 def corrected(song: dict) -> int | None:
     """How many chords a person wrote or took out. Not known for songs from before version 0.2."""
     if "detected" not in song:
@@ -54,10 +68,25 @@ def shape(song: dict, steps: int = 16) -> list[int | None]:
     return out
 
 
+def sweep(folder: Path) -> None:
+    """Deletes what it can of a song that is no more. The mark goes last, so that what stays is found the next time."""
+    for path in folder.iterdir():
+        if path.is_dir():
+            shutil.rmtree(path, ignore_errors=True)
+        elif path.name != HALF:
+            with suppress(OSError):
+                path.unlink()
+    if [path.name for path in folder.iterdir()] == [HALF]:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 class Store:
     def __init__(self, root: Path):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
+        for mark in root.glob(f"*/{HALF}"):  # the app was closed while it added a song, or another program had a file of a deleted one
+            if not (mark.parent / "song.json").exists() and time.time() - mark.stat().st_mtime > STALE:
+                sweep(mark.parent)
 
     def folder(self, song_id: str) -> Path:
         if not re.fullmatch(r"[0-9a-f]{12}", song_id):
@@ -73,21 +102,30 @@ class Store:
     def save(self, song: dict) -> None:
         path = self.folder(song["id"]) / "song.json"
         draft = path.with_suffix(".tmp")
-        draft.write_text(json.dumps(song, ensure_ascii=False), "utf-8")
+        write(draft, song)
         swap(draft, path)
 
     def list(self) -> list[dict]:
-        songs = [upgrade(json.loads(p.read_text("utf-8"))) for p in self.root.glob("*/song.json")]
+        songs = []
+        for path in self.root.glob("*/song.json"):
+            try:
+                songs.append(upgrade(json.loads(path.read_text("utf-8"))))
+            except FileNotFoundError:
+                continue  # deleted meanwhile
+            except (ValueError, KeyError) as problem:  # one damaged song does not hide the others
+                print(f"{path}: {problem!r}", file=sys.stderr)
         songs.sort(key=lambda s: s["created"], reverse=True)
         return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": moved(s)["keys"][0],
                  "artist": s.get("artist", ""), "cover": s.get("cover"), "file": s.get("file", s["title"]), "size": s.get("size"), "shape": shape(s), "corrected": corrected(s),
                  "earlier": len(self.earlier(s["id"])), "voiceLater": s.get("voiceLater", False)} for s in songs]
 
     def delete(self, song_id: str) -> None:
+        """In one step for everybody else. Windows does not delete a file that is open, as when another device plays the song, so some can stay until the app opens another day."""
         folder = self.folder(song_id)
-        if not folder.is_dir():
+        if not (folder / "song.json").is_file():
             raise KeyError(song_id)
-        shutil.rmtree(folder)
+        swap(folder / "song.json", folder / HALF)
+        sweep(folder)
 
     # Hearing a song again would lose the corrections, so the version it replaces is set aside, whole, in a folder of its own.
 
@@ -114,7 +152,7 @@ class Store:
             if (folder / name).is_file():
                 shutil.copyfile(folder / name, place / name)
         draft = place / "song.tmp"
-        draft.write_text(json.dumps(song, ensure_ascii=False), "utf-8")
+        write(draft, song)
         swap(draft, place / "song.json")  # last, because a version without it does not count
 
     def bring_back(self, song_id: str, moment: int, *companions: str) -> None:

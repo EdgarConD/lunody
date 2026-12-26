@@ -164,6 +164,61 @@ def test_delete(client, tmp_path):
     added = client.post("/api/songs", files={"file": ("a.wav", (tmp_path / "a.wav").read_bytes())}).json()
     assert client.delete(f"/api/songs/{added['id']}").status_code == 200
     assert client.get(f"/api/songs/{added['id']}").status_code == 404
+    assert client.delete(f"/api/songs/{added['id']}").status_code == 404
+
+
+def test_a_song_that_is_playing_is_deleted_whole_for_everybody(tmp_path, monkeypatch):
+    """Windows does not delete a file that another device is listening to. What stays is not a song, and goes later."""
+    shelf, folder = store.Store(tmp_path), tmp_path / ("a" * 12)
+    (folder / "earlier" / "1").mkdir(parents=True)
+    shelf.save({"id": folder.name, "chords": []})
+    (folder / "source.mp3").write_bytes(b"sound")
+    whole = Path.unlink
+    with monkeypatch.context() as windows:
+        windows.setattr(Path, "unlink", lambda self, **more: whole(self, **more) if self.name != "source.mp3" else exec("raise PermissionError"))
+        shelf.delete(folder.name)
+    assert sorted(p.name for p in folder.iterdir()) == ["half", "source.mp3"] and shelf.list() == []
+    with pytest.raises(KeyError):
+        shelf.load(folder.name)
+    store.Store(tmp_path)
+    assert folder.exists()  # it could be a song that another window adds now
+    os.utime(folder / "half", (0, 0))
+    store.Store(tmp_path)
+    assert not folder.exists()
+
+
+def test_what_was_left_halfway_never_takes_a_song_with_it(tmp_path):
+    song = {"id": "b" * 12, "title": "Mía", "duration": 1, "tempo": 100, "created": 1, "keys": [{"beat": 0, "tonic": 0, "mode": "major"}], "beats": [0.0], "chords": []}
+    (tmp_path / song["id"]).mkdir()
+    store.Store(tmp_path).save(song)
+    (tmp_path / song["id"] / "half").touch()
+    os.utime(tmp_path / song["id"] / "half", (0, 0))
+    (tmp_path / ("c" * 12)).mkdir()
+    (tmp_path / ("c" * 12) / "song.json").write_text("")  # a power cut
+    assert [s["title"] for s in store.Store(tmp_path).list()] == ["Mía"]
+
+
+def test_deleting_a_song_stops_what_was_being_done_with_it(client, short, monkeypatch):
+    song, began = upload(client, short / "plain.mp3"), Event()
+
+    def forever(*given):
+        began.set()
+        while True:
+            work.breathe()
+            time.sleep(0.02)
+    monkeypatch.setattr(library, "analyse", forever)
+    assert client.post(f"/api/songs/{song['id']}/redetect").status_code == 200 and began.wait(10)
+    assert client.delete(f"/api/songs/{song['id']}").status_code == 200
+    until(lambda: client.app.state.work.tasks == [])
+    assert not client.app.state.store.folder(song["id"]).exists()
+
+
+def test_a_correction_whose_answer_was_lost_is_no_conflict(client, song):
+    url = f"/api/songs/{song['id']}"
+    mine = edits(client.get(url).json())
+    first = client.put(url, json=mine).json()
+    assert client.put(url, json=mine).json() == first == {"revision": mine["revision"] + 1}
+    assert client.put(url, json={**mine, "title": "De otro dispositivo"}).status_code == 409
 
 
 def test_steady_pulse_ignores_a_jump_to_triplets():
@@ -1155,6 +1210,13 @@ def until(true):
     raise AssertionError("it never happened")
 
 
+def again(client, url):
+    """Finds the chords of a song again and waits for it."""
+    asked = client.post(url + "/redetect")
+    assert asked.status_code == 200, asked.text
+    until(lambda: not [t for t in client.get("/api/work").json() if t["kind"] == "chords"])
+
+
 def listed(client, song_id):
     return next(s for s in client.get("/api/songs").json() if s["id"] == song_id)
 
@@ -1224,14 +1286,14 @@ def test_hearing_a_song_again_can_be_undone(client, short, tmp_path):
     (folder / "heard.npz").write_bytes(b"mine")
     assert listed(client, song["id"])["corrected"] == 1 and listed(client, song["id"])["earlier"] == 0
 
-    assert client.post(url + "/redetect").status_code == 200
+    again(client, url)
     fresh = client.get(url).json()
     assert fresh["chords"] == song["chords"] and fresh["jazzKept"] == [] and fresh["jazzLevel"] == 3 and fresh["revision"] == 2
     assert (folder / "heard.npz").read_bytes() != b"mine"
     assert client.put(url, json=mine).status_code == 409  # another device must see the new chords first
     client.put(url + "/details", json={"title": "Otro nombre", "artist": "Edy"})
 
-    assert client.post(url + "/redetect").status_code == 200  # twice in a row does not lose the corrections either
+    again(client, url)  # twice in a row does not lose the corrections either
     kept = client.get(url + "/earlier").json()
     assert [version["corrected"] for version in kept] == [0, 1] and kept[0]["moment"] > kept[1]["moment"]
     assert client.post(f"{url}/earlier/{kept[1]['moment']}").status_code == 200
@@ -1252,8 +1314,10 @@ def test_a_song_that_cannot_be_heard_again_keeps_its_chords(client, short):
     url, folder = f"/api/songs/{song['id']}", client.app.state.store.folder(song["id"])
     (folder / song["media"]).write_bytes(b"broken")
     before = client.get(url).json()
-    assert client.post(url + "/redetect").status_code == 422
+    assert listed(client, song["id"])["problem"] is None
+    again(client, url)
     assert client.get(url).json() == before and client.get(url + "/earlier").json() == [] and listed(client, song["id"])["listening"] is False
+    assert "siguen como estaban" in listed(client, song["id"])["problem"]
 
 
 def test_songs_find_their_chords_one_at_a_time_and_any_can_be_cancelled():
@@ -1303,9 +1367,8 @@ def test_the_home_screen_knows_what_is_going_on(client, short, monkeypatch):
     url = f"/api/songs/{song['id']}"
     monkeypatch.setattr(library, "analyse", slowly)
     answers = []
-    again = Thread(target=lambda: answers.append(client.post(url + "/redetect").json()))
     more = Thread(target=lambda: answers.append(client.post("/api/songs", files={"file": ("Otra.mp3", (short / "plain.mp3").read_bytes())}).json()))
-    again.start()
+    assert client.post(url + "/redetect").json() == {"asked": True} and listed(client, song["id"])["listening"]  # without waiting for it
     assert started.wait(10)
     more.start()
     until(lambda: [t["status"] for t in client.get("/api/work").json()] == ["working", "waiting"])
@@ -1318,8 +1381,8 @@ def test_the_home_screen_knows_what_is_going_on(client, short, monkeypatch):
     more.join(10)
     assert "Se canceló" in answers[0]["detail"] and len(list(client.app.state.store.root.iterdir())) == songs - 1
     free.set()
-    again.join(20)
-    assert answers[1] == {"redetected": True} and client.get("/api/work").json() == [] and not listed(client, song["id"])["listening"]
+    until(lambda: client.get("/api/work").json() == [])
+    assert not listed(client, song["id"])["listening"] and listed(client, song["id"])["earlier"] == 1
 
 
 def test_what_is_going_on_can_be_cancelled_and_leaves_no_trace(client, short, monkeypatch):
@@ -1347,12 +1410,12 @@ def test_what_is_going_on_can_be_cancelled_and_leaves_no_trace(client, short, mo
         assert client.delete(f"/api/work/{going()[0]['id']}").json() == {"dropped": True}
         for one in asking:
             one.join(5)
-        assert going() == []
+        until(lambda: going() == [])
         return answers
 
     before, files = client.get(url).json(), sorted(p.name for p in (root / song["id"]).iterdir())
     held(analysis, "tuning_of")
-    assert cancel(url + "/redetect")[0].json() == {"redetected": False}
+    assert cancel(url + "/redetect")[0].json() == {"asked": True}
     songs = len(list(root.iterdir()))
     assert cancel("/api/songs", files={"file": ("Otra.mp3", (short / "plain.mp3").read_bytes())})[0].status_code == 409
     assert len(list(root.iterdir())) == songs
@@ -1935,8 +1998,14 @@ def test_the_songs_move_to_the_folder_of_the_app_only_once_and_whole(tmp_path, m
         assert place.brought(old, new) == old and not new.exists()  # Windows, with a file open
     assert place.brought(old, new) == new and not old.exists()
     assert (new / "abc" / "song.json").read_text() == "mine"
-    old.mkdir()  # never over what is there now
-    assert place.brought(old, new) == new and old.exists() and (new / "abc" / "song.json").is_file()
+    for name in ("abc", "def"):  # what an older copy of the app added later comes too, but never over what is there now
+        (old / name).mkdir(parents=True)
+        (old / name / "song.json").write_text("later")
+    assert place.brought(old, new) == new and [(new / name / "song.json").read_text() for name in ("abc", "def")] == ["mine", "later"]
+    assert (old / "abc" / "song.json").is_file()
+    own, empty = tmp_path / "someone" / "Chord Maker", tmp_path / "local" / "library"
+    (own / "models").mkdir(parents=True)  # a folder of the person that is called the same
+    assert place.brought(own, empty) == empty and own.is_dir() and not empty.exists()
     monkeypatch.setenv("CHORD_MAKER_DATA", str(tmp_path / "chosen"))
     assert place.library() == tmp_path / "chosen"
 

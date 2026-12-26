@@ -22,6 +22,7 @@ sealed class MainWindow : Form
     readonly Tongue tongue;
     Server? server;
     CancellationTokenSource? installing;
+    bool mended;
     Devices? lastDevices;
     Action? again; // shows once more what is on screen, in another language
 
@@ -122,7 +123,12 @@ sealed class MainWindow : Form
         mine.Opened += () => when(() => Running(mine));
         mine.DevicesChanged += now => when(() => ShowDevices(now));
         mine.Taken += url => when(() => AlreadyThere(url));
-        mine.Failed += () => when(() => Trouble("No se pudo abrir Harmoscope", () => T("Harmoscope se detuvo sin avisar.")));
+        mine.Failed += () => when(() =>
+        {
+            // It may be that the Python it was installed with is no longer in the computer. Installing puts another one, but once: if it was not that, the person has to know.
+            if (mine.Url == null && !mended) { mended = true; Install(); }
+            else Trouble("No se pudo abrir Harmoscope", () => T("Harmoscope se detuvo sin avisar."));
+        });
         lastDevices = null;
         try { mine.Start(Settings.Devices); }
         catch (System.ComponentModel.Win32Exception problem) { Trouble("No se pudo abrir Harmoscope", () => problem.Message); }
