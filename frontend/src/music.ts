@@ -22,6 +22,20 @@ export function noteNear(notes: SungNote[], time: number, reach: number): SungNo
   const [closest] = notes.slice(here, here + 2).sort((a, b) => distance(a) - distance(b));
   return closest && distance(closest) <= reach ? closest : undefined;
 }
+/** The lowest pitch to show while each note is sung, when `span` semitones fit in view. It moves only when what is sung, or comes within `ahead` seconds, would be out of sight. */
+export function viewFloors(notes: SungNote[], span: number, ahead: number): number[] {
+  let floor: number | undefined;
+  return notes.map(({ note, start }, i) => {
+    let [low, high] = [note, note];
+    for (let j = i + 1; j < notes.length && notes[j].start < start + ahead; j++) {
+      const [lower, higher] = [Math.min(low, notes[j].note), Math.max(high, notes[j].note)];
+      if (higher - lower > span) break; // the note that sounds comes first
+      [low, high] = [lower, higher];
+    }
+    floor ??= (low + high - span) / 2;
+    return floor = Math.max(high - span, Math.min(low, floor));
+  });
+}
 /** One way of writing a place of the jazz version: its chords, up to the beat where they stop, and what to expect from them. `clash` is there when the voice may rub against some. */
 export interface Option {
   id: string; level: Level; end: number; chords: Chord[]; why: string; effect: string; limits: string | null; voice?: string; link?: string | null; clash?: { beats: number[]; text: string };

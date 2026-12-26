@@ -1,16 +1,18 @@
 import { memo, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { clock } from "./Home";
-import { keyAt, lastAtOrBefore, noteNear, sungName, type Chord, type KeyChange, type SungNote } from "./music";
+import { keyAt, lastAtOrBefore, noteNear, sungName, viewFloors, type Chord, type KeyChange, type SungNote } from "./music";
 
 const SECOND = 6; // rem that one second takes
 const SHORT = 0.22; // seconds; the name does not fit in a shorter note
 const REST = 1.5; // seconds a note stays in view after the voice stops
+const SPAN = 14; // semitones that fit in view
+const AHEAD = 3; // seconds of what comes that are kept in view
 const LINE = 0.25; // where the fixed line is, from the left; style.css repeats it
 const REACH = 0.12; // seconds around a note that still count as touching it, because short ones are narrow
 
 interface Props { notes: SungNote[] | null; failed: boolean; time: number; beats: number[]; chords: Chord[]; keys: KeyChange[]; onSeek: (time: number) => void }
 
-/** The note the voice sings now, and the ones around it running past a fixed line. Touching one goes to where it starts. */
+/** The note the voice sings now, and the ones around it running past a fixed line. The view goes up and down with the voice. Touching one goes to where it starts. */
 export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Props) {
   const touched = useRef(0);
   const named = useMemo(() => (notes ?? []).map((note) => {
@@ -18,6 +20,8 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
     const chord = chords[lastAtOrBefore(chords, beat, (c) => c.beat)];
     return { ...note, name: sungName(note.note, chord, keyAt(keys, beat)) };
   }), [notes, beats, chords, keys]);
+
+  const floors = useMemo(() => viewFloors(named, SPAN, AHEAD), [named]);
 
   if (!named.length) {
     return (
@@ -27,7 +31,8 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
       </p>
     );
   }
-  const last = named[lastAtOrBefore(named, time, (n) => n.start)];
+  const at = lastAtOrBefore(named, time, (n) => n.start);
+  const last = named[at];
   const started = last.start <= time;
   const sings = started && time < last.end;
 
@@ -54,8 +59,10 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
       <div className="lane" role="slider" tabIndex={0} aria-label="Notas de la voz" title="Toca una nota para ir a ella"
         aria-valuemin={0} aria-valuemax={named.length} aria-valuenow={started ? named.indexOf(last) + 1 : 0} aria-valuetext={`${last.name} en ${clock(last.start)}`}
         onPointerDown={touch} onClick={() => onSeek(touched.current)} onKeyDown={press}>
-        <div className="run" style={{ transform: `translateX(${-time * SECOND}rem)` }}>
-          <Notes notes={named} now={sings ? last.start : null} />
+        <div className="climb" style={{ "--floor": floors[at] / SPAN } as React.CSSProperties}>
+          <div className="run" style={{ transform: `translateX(${-time * SECOND}rem)` }}>
+            <Notes notes={named} now={sings ? last.start : null} />
+          </div>
         </div>
       </div>
     </div>
@@ -63,13 +70,9 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
 }
 
 const Notes = memo(function Notes({ notes, now }: { notes: (SungNote & { name: string })[]; now: number | null }) {
-  // A few stray notes would squash the rest, so they stay at the edges.
-  const pitches = notes.map((n) => n.note).sort((a, b) => a - b);
-  const low = pitches[Math.floor(pitches.length * 0.02)];
-  const range = Math.max(12, pitches[Math.floor(pitches.length * 0.98)] - low);
   return notes.map(({ start, end, note, name }) => (
     <span key={start} className={start === now ? "singing" : ""}
-      style={{ left: `${start * SECOND}rem`, width: `${(end - start) * SECOND}rem`, "--height": Math.min(1, Math.max(0, (note - low) / range)) } as React.CSSProperties}>
+      style={{ left: `${start * SECOND}rem`, width: `${(end - start) * SECOND}rem`, "--height": note / SPAN } as React.CSSProperties}>
       {end - start >= SHORT && name}
     </span>
   ));

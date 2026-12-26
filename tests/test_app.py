@@ -773,6 +773,38 @@ def test_a_sung_line_becomes_notes():
     assert np.allclose([n[:2] for n in found], [(0.3, 0.9), (0.9, 1.4), (1.8, 2.5)], atol=0.06)
 
 
+def harmonics(note, seconds, loudness):
+    """A steady note with that much of each harmonic."""
+    t = np.arange(int(melody.RATE * seconds)) / melody.RATE
+    return sum(much * np.sin(2 * np.pi * n * 440 * 2 ** ((note - 69) / 12) * t) for n, much in enumerate(loudness, 1)).astype(np.float32)
+
+
+def test_a_choir_does_not_hide_a_high_note():
+    singer, choir = harmonics(77, 2, [0.02, 0.3, 0.15, 0.05]), harmonics(70, 2, [0.1, 0.05])  # F5 over Bb4: both fit a Bb3
+    pitch = melody.follow(melody.lead(singer + 0.8 * choir, singer - 0.8 * choir))
+    assert abs(np.nanmedian(pitch[20:-20]) - 77) < 0.3
+
+
+def test_a_note_that_only_shares_harmonics_is_a_ghost():
+    window = np.hanning(melody.SPECTRUM)
+    heard = harmonics(77, 1, [0.02, 0.3, 0.15, 0.05]) + harmonics(70, 1, [0.05, 0.02])
+    partials = np.abs(np.fft.rfft(heard[:melody.SPECTRUM] * window))[None, :melody.HEARD]
+    doubt = {note: melody.ghosts(partials)[0, np.abs(melody.PITCHES - 440 * 2 ** ((note - 69) / 12)).argmin()] for note in (58, 77)}
+    assert doubt[58] > 0.7 and doubt[77] < 0.1
+
+
+def test_a_singer_on_one_side_is_still_heard():
+    singer = harmonics(69, 1, [0.2, 0.1, 0.1])
+    assert np.allclose(melody.lead(singer, 0 * singer)[2000:-2000], singer[2000:-2000] / 2, atol=0.01)
+
+
+def test_only_a_lone_high_note_is_a_mistake():
+    low = [[i * 0.5, i * 0.5 + 0.5, 58, 0.0] for i in range(6)]
+    lone, leap = [3.0, 3.2, 77, 0.0], [[3.0, 3.2, 77, 0.0], [3.2, 3.5, 75, 0.0], [3.5, 3.8, 77, 0.0]]
+    assert melody.without_wild([*low, lone]) == low
+    assert melody.without_wild([*low, *leap]) == [*low, *leap]
+
+
 def test_the_melody_follows_the_corrected_chords():
     heard = [[0.0, 0.5, 60, 0.0], [0.5, 0.6, 61, 0.0], [0.6, 1.0, 62, 0.0], [2.0, 2.5, 66, 0.3], [3.0, 3.5, 68, 0.1]]
     song = {**written("C . . . | F . . ."), "beats": [b * 0.5 for b in range(8)], "duration": 4.0}
@@ -834,9 +866,10 @@ def test_every_quality_knows_what_can_be_sung_over_it():
 def test_a_song_nobody_sings_has_no_melody_and_its_chart_stays(client, song):
     folder = client.app.state.store.folder(song["id"])
     chart = (folder / "song.json").read_bytes()
-    (folder / "melody.json").unlink(missing_ok=True)
+    (folder / "voice.json").unlink(missing_ok=True)
+    (folder / "melody.json").write_text("[[0, 1, 58, 0]]")  # what an older version heard
     assert client.get(f"/api/songs/{song['id']}/melody").json() == []
-    assert (folder / "melody.json").is_file() and (folder / "song.json").read_bytes() == chart
+    assert (folder / "voice.json").is_file() and not (folder / "melody.json").exists() and (folder / "song.json").read_bytes() == chart
     assert "No se oye a nadie" in client.get(f"/api/songs/{song['id']}/reharmony").json()["answers"][5]["answer"]
 
 
@@ -913,7 +946,7 @@ def test_a_song_nobody_sings_has_no_midi(client, song):
 
 
 def test_the_melody_is_exported(client, song):
-    kept = client.app.state.store.folder(song["id"]) / "melody.json"
+    kept = client.app.state.store.folder(song["id"]) / "voice.json"
     kept.write_text("[[1.0, 1.5, 69, 0.0]]", "utf-8")
     answer = client.get(f"/api/songs/{song['id']}/midi")
     assert answer.headers["content-type"] == "audio/midi" and bytes((0x90, 69, midi.LOUDNESS)) in answer.content
@@ -1084,7 +1117,7 @@ def test_the_jazz_version_is_the_same_one_in_every_key(by, level):
 
 def test_a_moved_song_keeps_its_original(client, song):
     url = f"/api/songs/{song['id']}"
-    kept = client.app.state.store.folder(song["id"]) / "melody.json"
+    kept = client.app.state.store.folder(song["id"]) / "voice.json"
     kept.write_text("[[1.0, 1.5, 69, 0.0]]", "utf-8")
     before = client.get(url).json()
     assert before["transpose"] == 0

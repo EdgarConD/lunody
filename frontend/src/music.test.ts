@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, viewFloors, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -207,4 +207,13 @@ test("a touch finds the note under it, or a narrow one beside it", () => {
   const found = [1.2, 1.55, 1.68, 2.92, 2.2, 0.5, 9].map((t) => noteNear(notes, t, 0.12)?.note);
   expect(found).toEqual([60, 62, 62, 64, undefined, undefined, undefined]);
   expect(noteNear([], 1, 1)).toBeUndefined();
+});
+
+test("the view of the voice follows a leap, and stays still while the notes fit", () => {
+  const sung = (...pitches: number[]) => pitches.map((note, i) => ({ start: i, end: i + 0.9, note }));
+  expect(new Set(viewFloors(sung(60, 64, 67, 62, 60), 14, 3)).size).toBe(1);
+  const pitches = [58, 60, 58, 77, 77, 60, 58, 41];
+  const floors = viewFloors(sung(...pitches), 14, 3);
+  pitches.forEach((note, i) => expect(note >= floors[i] && note <= floors[i] + 14, `${note} from ${floors[i]}`).toBe(true));
+  expect(viewFloors([], 14, 3)).toEqual([]);
 });

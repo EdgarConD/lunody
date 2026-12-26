@@ -18,7 +18,17 @@ FRAME = STEP / RATE  # seconds
 PIECE, MARGIN = 2000, 10  # frames heard at once, and the ones added on each side
 CENTS = np.linspace(1200 * np.log2(32.7 / 10), 1200 * np.log2(1975.5 / 10), 360)
 SURE = 0.006  # under this the network hears no pitch
-HIGHEST = 1100.0  # Hz
+
+# The second opinion on every pitch, from the harmonics in the voice.
+LOW, HIGH = np.searchsorted(CENTS, 1200 * np.log2(np.array([70, 1190]) / 10))  # what a voice can sing, in FCPE's own steps
+PITCHES = 10 * 2 ** (CENTS[LOW:HIGH] / 1200)  # Hz
+SPECTRUM, HEARD = 2048, 700  # samples, and the bins used: up to 5.5 kHz
+HARMONICS, DOUBT = 12.0, 0.1  # how much the harmonics count beside the network, and how much it can be wrong
+GLIDE, NEAR, LEAP = 0.02, 6, 8.0  # cost of moving one step, up to six; and of going anywhere else
+# A choir under a high voice sounds like harmonics of a note nobody sings: Bb4 and F5 are the second and third of Bb3.
+# So a pitch is a ghost if nearly all its energy is in one harmonic out of two, three or five.
+GHOSTS, GHOST = {2: 0.97, 3: 0.8, 5: 0.8}, 2.0
+CENTRED = 0.5  # share of the voice in the middle of the stereo; with less, the singer is not there
 
 # Tuned on the training half of Vocadito, solo voices with annotated notes, mixed with music.
 LOWEST_NOTE, HIGHEST_NOTE = 38, 86  # D2 to D6
@@ -29,6 +39,7 @@ CHANGE_COST, SEMITONE_OFF, FAR, SILENCE = 8.0, 0.9, 3.0, 1.2
 DIP = 4.0  # dB: the voice falls this much between two syllables on the same note
 SHORTEST = 0.08  # seconds
 NEARBY, WILD, LONG = 3.0, 11, 0.6  # a note this many semitones from those around it is a mistake, unless it is long
+COMPANY, TOGETHER = 4, 0.3  # or others this near in pitch last this long in all: then the voice did leap
 TOUCHING = 0.03  # seconds
 # Notes outside both the key and the chord: ornaments join the note they lead to, and doubtful ones take the semitone that fits.
 ORNAMENT, LEANING = 0.22, 0.25
@@ -50,7 +61,8 @@ def listen(path: Path) -> list[list[float]]:
     import librosa  # slow to import, so only when a song is analysed
 
     stereo = decode(path, STEREO_RATE, 2)
-    voice, mix = (librosa.resample(y, orig_sr=STEREO_RATE, target_sr=RATE) for y in (separate(stereo), stereo.mean(0)))
+    left, right, mix = (librosa.resample(y, orig_sr=STEREO_RATE, target_sr=RATE) for y in (*voices(stereo), stereo.mean(0)))
+    voice = lead(left, right)
     pitch = smooth(follow(voice))
 
     def level(samples, window):
@@ -67,13 +79,18 @@ def listen(path: Path) -> list[list[float]]:
 
 
 def separate(stereo: np.ndarray) -> np.ndarray:
-    """The voice alone, mono. It works by blocks of twelve seconds, so long songs need no more memory than short ones."""
+    """The voice alone, mono."""
+    return voices(stereo).mean(0)
+
+
+def voices(stereo: np.ndarray) -> np.ndarray:
+    """All that is sung, in stereo. It works by blocks of twelve seconds, so long songs need no more memory than short ones."""
     vocals, music, _ = models()
     size = stereo.shape[1]
     frames = size // HOP + 1
     padded = np.pad(stereo, ((0, 0), (FFT // 2, FFT // 2 + HOP)))
     window = np.hanning(FFT + 1)[:-1].astype(np.float32)
-    out, weight = np.zeros(padded.shape[1], np.float32), np.zeros(padded.shape[1], np.float32)
+    out, weight = np.zeros(padded.shape, np.float32), np.zeros(padded.shape[1], np.float32)
     for first in range(0, frames, BLOCK):
         count = min(BLOCK, frames - first)
         starts = (first + np.arange(count)) * HOP
@@ -83,10 +100,20 @@ def separate(stereo: np.ndarray) -> np.ndarray:
         sung, played = (net.run(None, {"x": heard})[0][:, 0, :count] ** 2 for net in (vocals, music))
         spectrum[:, :, :BINS] *= (sung + 5e-11) / (sung + played + 1e-10)
         spectrum[:, :, BINS:] = 0
-        for start, piece in zip(starts, np.fft.irfft(spectrum.mean(0), FFT) * window):
-            out[start: start + FFT] += piece
+        for start, piece in zip(starts, (np.fft.irfft(spectrum, FFT) * window).swapaxes(0, 1)):
+            out[:, start: start + FFT] += piece
             weight[start: start + FFT] += window ** 2
-    return (out / np.maximum(weight, 1e-3))[FFT // 2: FFT // 2 + size]
+    return (out / np.maximum(weight, 1e-3))[:, FFT // 2: FFT // 2 + size]
+
+
+def lead(left: np.ndarray, right: np.ndarray) -> np.ndarray:
+    """The singer without the choir: the singer is in the middle of the stereo, and choirs are spread to the sides."""
+    import librosa
+
+    both, apart = (librosa.stft(y, n_fft=2048, hop_length=512) for y in ((left + right) / 2, (left - right) / 2))
+    middle = both * np.clip(1 - np.abs(apart) ** 2 / (np.abs(both) ** 2 + 1e-12), 0, 1)
+    centred = np.sum(np.abs(middle) ** 2) >= CENTRED * np.sum(np.abs(both) ** 2)
+    return librosa.istft(middle if centred else both, hop_length=512, length=len(left))
 
 
 def follow(voice: np.ndarray) -> np.ndarray:
@@ -99,20 +126,76 @@ def follow(voice: np.ndarray) -> np.ndarray:
     left = (WINDOW - STEP) // 2
     frames = len(voice) // STEP
     padded = np.pad(voice, (left, WINDOW))
-    out = []
+    whole = np.pad(voice, ((SPECTRUM - STEP) // 2, SPECTRUM))
+    wide, comb = np.hanning(SPECTRUM + 1)[:-1], teeth()
+    heard, fits = [], []
     for first in range(0, frames, PIECE):
         before, after = max(0, first - MARGIN), min(frames, first + PIECE + MARGIN)
         starts = np.arange(before, after) * STEP
         spectrum = np.fft.rfft(padded[starts[:, None] + np.arange(WINDOW)] * window)
         features = np.log(np.maximum(np.sqrt(np.abs(spectrum) ** 2 + 1e-9) @ mel.T, 1e-5)).astype(np.float32)
         likely = net.run(None, {"mel": features[None]})[0][0][first - before:][:PIECE]
-        best = likely.argmax(1)
-        around = np.clip(best[:, None] + np.arange(-4, 5), 0, len(CENTS) - 1)
-        weight = np.take_along_axis(likely, around, 1)
-        cents = (CENTS[around] * weight).sum(1) / np.maximum(weight.sum(1), 1e-9)
-        hertz = np.clip(10 * 2 ** (cents / 1200), 10, HIGHEST)
-        out.append(np.where(likely.max(1) > SURE, 69 + 12 * np.log2(hertz / 440), np.nan))
-    return np.concatenate(out)
+        starts = np.arange(first, first + len(likely)) * STEP
+        partials = np.abs(np.fft.rfft(whole[starts[:, None] + np.arange(SPECTRUM)] * wide)[:, :HEARD]).astype(np.float32)
+        shape = np.sqrt(partials)
+        shape /= np.linalg.norm(shape, axis=1, keepdims=True) + 1e-6
+        near = np.max([likely[:, LOW + d: HIGH + d] for d in (-1, 0, 1)], axis=0)
+        heard.append(likely)
+        fits.append(np.log(near + DOUBT) + HARMONICS * shape @ comb - GHOST * ghosts(partials))
+    if not heard:
+        return np.zeros(0)
+    likely, step = np.concatenate(heard), LOW + steadiest(np.concatenate(fits))
+    around = step[:, None] + np.arange(-3, 4)
+    weight = np.take_along_axis(likely, around, 1)
+    sure = weight.sum(1) > 0.05  # the network hears that note too, so it says how far in or out of tune it is
+    cents = np.where(sure, (CENTS[around] * weight).sum(1) / np.maximum(weight.sum(1), 1e-9), CENTS[step])
+    return np.where(likely.max(1) > SURE, 69 + 12 * np.log2(10 * 2 ** (cents / 1200) / 440), np.nan)
+
+
+def teeth() -> np.ndarray:
+    """For each pitch, a comb with a tooth on every harmonic and a gap between them (as in SWIPE, Camacho and Harris 2008)."""
+    places = np.arange(HEARD)[:, None] * RATE / SPECTRUM / PITCHES
+    comb = np.zeros_like(places)
+    for harmonic in range(1, 9):
+        away = np.abs(places - harmonic)
+        tooth = np.cos(2 * np.pi * away) * np.where(away < 0.25, 1, 0.5) * (away < 0.75) * (harmonic * PITCHES <= 5000)
+        comb += tooth / np.sqrt(harmonic)
+    return (comb / np.linalg.norm(np.maximum(comb, 0), axis=0)).astype(np.float32)
+
+
+def ghosts(partials: np.ndarray) -> np.ndarray:
+    """How sure it is, from 0 to 1, that each pitch is not sung and only shares harmonics with one that is."""
+    energy = np.pad(np.cumsum(partials.astype(float) ** 2, axis=1), ((0, 0), (1, 0)))
+    place = PITCHES * np.arange(1, 13)[:, None] * SPECTRUM / RATE
+    low, high = (np.clip(np.round(edge), 0, HEARD - 1).astype(int) for edge in (place * 0.975 - 0.5, place * 1.025 + 0.5))
+    each = energy[:, high + 1] - energy[:, low]
+    total = each.sum(1) + 1e-9
+    return np.max([np.maximum(0, each[:, n - 1::n].sum(1) / total - share) / (1 - share) for n, share in GHOSTS.items()], axis=0)
+
+
+def steadiest(fits: np.ndarray) -> np.ndarray:
+    """The path through the pitches that fits best and moves least."""
+    count = fits.shape[1]
+    moves = np.arange(-NEAR, NEAR + 1)
+    cost, stay = GLIDE * np.abs(moves), np.arange(count)
+    back = np.zeros(fits.shape, np.int16)
+    best = np.full(count + 2 * NEAR, -np.inf)
+    inside = best[NEAR:-NEAR]
+    inside[:] = fits[0]
+    around = np.lib.stride_tricks.sliding_window_view(best, len(moves))
+    for i in range(1, len(fits)):
+        glide = around - cost
+        move = glide.argmax(1)
+        reached = glide[stay, move]
+        source = int(inside.argmax())
+        leap = inside[source] - LEAP
+        back[i] = np.where(reached >= leap, stay + moves[move], source)
+        inside[:] = np.maximum(reached, leap) + fits[i]
+    path = np.zeros(len(fits), int)
+    path[-1] = inside.argmax()
+    for i in range(len(fits) - 1, 0, -1):
+        path[i - 1] = back[i, path[i]]
+    return path
 
 
 def smooth(pitch: np.ndarray) -> np.ndarray:
@@ -174,14 +257,24 @@ def syllables(loud: np.ndarray) -> np.ndarray:
 
 def without_wild(notes: list[list[float]]) -> list[list[float]]:
     for _ in range(2):
-        notes = [n for i, n in enumerate(notes) if n[1] - n[0] > LONG or (middle := usual(notes, i)) is None or abs(n[2] - middle) <= WILD]
+        notes = [n for i, n in enumerate(notes) if n[1] - n[0] > LONG or (middle := usual(notes, i)) is None
+                 or abs(n[2] - middle) <= WILD or company(notes, i) >= TOGETHER]
     return notes
+
+
+def neighbours(notes: list[list[float]], i: int) -> list[list[float]]:
+    start, end = notes[i][:2]
+    return [n for j, n in enumerate(notes) if j != i and n[1] > start - NEARBY and n[0] < end + NEARBY]
+
+
+def company(notes: list[list[float]], i: int) -> float:
+    """Seconds of the notes around one that are also near it in pitch."""
+    return sum(n[1] - n[0] for n in neighbours(notes, i) if abs(n[2] - notes[i][2]) <= COMPANY)
 
 
 def usual(notes: list[list[float]], i: int) -> float | None:
     """The middle of the notes sung around one, by time."""
-    start, end = notes[i][:2]
-    near = sorted((n[2], n[1] - n[0]) for j, n in enumerate(notes) if j != i and n[1] > start - NEARBY and n[0] < end + NEARBY)
+    near = sorted((n[2], n[1] - n[0]) for n in neighbours(notes, i))
     if not near:
         return None
     passed = np.cumsum([length for _, length in near])

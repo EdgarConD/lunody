@@ -301,10 +301,11 @@ video { height: 6.7rem; max-width: 14rem; background: black; border-radius: 4px;
 .sung.resting strong { color: var(--petrol-light); }
 .lane { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--petrol-dark); border-radius: 4px; }
 .lane::after { content: ""; position: absolute; inset: 0 auto 0 25%; width: 2px; background: var(--amber); }
-.run { position: absolute; inset: 0.2rem auto 0.2rem 25%; will-change: transform; }
+.climb { --step: 1.15rem; position: absolute; inset: 0.2rem 0; transform: translateY(calc(var(--floor) * (100% - var(--step)))); transition: transform 0.35s ease-out; }
+.run { position: absolute; inset: 0 auto 0 25%; will-change: transform; }
 .run span {
-  position: absolute; bottom: calc(var(--height) * (100% - 1.15rem)); height: 1.15rem; padding-left: 0.2rem; overflow: hidden; border-radius: 3px;
-  background: var(--petrol-light); color: var(--on-amber); font-size: 0.85rem; font-weight: 650; font-stretch: 75%; line-height: 1.15rem; white-space: nowrap;
+  position: absolute; bottom: calc(var(--height) * (100% - var(--step))); height: var(--step); padding-left: 0.2rem; overflow: hidden; border-radius: 3px;
+  background: var(--petrol-light); color: var(--on-amber); font-size: 0.85rem; font-weight: 650; font-stretch: 75%; line-height: var(--step); white-space: nowrap;
   border-right: 1px solid var(--petrol-dark);
 }
 .run .singing { background: var(--amber); }
@@ -605,4 +606,4 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .stage { position: static; }
   .bar { scroll-margin-top: 2rem; }
 }
-@media (prefers-reduced-motion: reduce) { .working .staff i, .listening .staff i, .play.waiting::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .working .staff i, .listening .staff i, .play.waiting::after { animation: none; } .climb { transition: none; } }
