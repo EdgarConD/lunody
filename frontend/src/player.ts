@@ -61,6 +61,14 @@ export class Player {
     return Math.min(reached, Math.max(from, from + (getOutput().context.currentTime - this.delay() - at) * speed));
   }
 
+  /** The second of the song that was heard at one of the audio clock, or null if it did not sound. */
+  secondAt(moment: number): number | null {
+    if (!this.timing) return null;
+    const { from, at, speed, reached } = this.timing;
+    const second = from + (moment - this.delay() - at) * speed;
+    return second >= from && second <= reached ? second : null;
+  }
+
   set currentTime(to: number) {
     this.rest = Math.min(Math.max(0, to), this.duration);
     this.failures = 0;

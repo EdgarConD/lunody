@@ -105,7 +105,7 @@ def web_copy(source: Path) -> Path:
     return target
 
 
-def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
+def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = False) -> FastAPI:
     app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
     store = app.state.store = Store(data)
     writing, hearing, parting, work = Lock(), Lock(), Lock(), Work()
@@ -134,7 +134,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
 
     @app.get("/api/network")
     def network():
-        return {"addresses": [f"http://{ip}:{port}" for ip in lan_addresses()] if lan else []}
+        """`secure` is the port of the https address, where other devices lend their microphone."""
+        return {"addresses": [f"http://{ip}:{port}" for ip in lan_addresses()] if lan else [], "secure": port + 1 if secure else None}
 
     @app.get("/api/models")
     def installed_models():

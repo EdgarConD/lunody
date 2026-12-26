@@ -16,7 +16,7 @@ Tus canciones y correcciones se guardan en la carpeta `Chord Maker` de tu usuari
 ### En el iPad o el teléfono
 
 Abre `iniciar-ipad.bat` (en Mac o Linux, `./iniciar.sh --lan`). La ventana muestra una dirección como `http://192.168.1.20:8765`;
-escríbela en Safari con el iPad en el mismo wifi. Si Windows pregunta por el firewall, permite las redes privadas.
+escríbela en Safari con el iPad en el mismo wifi. Debajo sale otra que empieza con `https`, para cantar con el micrófono del iPad. Si Windows pregunta por el firewall, permite las redes privadas.
 Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus canciones.
 
 ## Cómo se usa
@@ -34,7 +34,8 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Vistas:** en "Opciones" eliges cómo ver la canción, y cada dispositivo recuerda lo suyo. La flecha hacia arriba, al final del menú, lo oculta; la que queda abajo o en la esquina lo devuelve.
   - **Acordes:** la hoja. En cada compás eliges "Nombre", "Piano" o "Guitarra". Con "Nombre", el diagrama del acorde que suena sale arriba, entre su nombre y la voz. Con las otras dos, cada acorde lleva su dibujo debajo del nombre, en gris hasta que llega su compás. Un acorde que dura un pulso tiene tanto sitio como uno que dura tres, y donde hay muchos acordes seguidos esos cuatro compases se escriben en dos líneas o más, para que los dibujos se puedan leer.
   - **Voz:** las notas que se cantan en grande, con la letra y los acordes debajo, y el diagrama del acorde que suena en la esquina. Cuando viene un cambio grande de notas, la vista se aleja antes para que quepan todas, y se vuelve a acercar cuando el rango baja.
-- **Cantar con el micrófono:** en Voz, el botón del micrófono lo prende, y su luz roja se ilumina mientras escucha. Una línea dibuja las notas que haces, encima de las del cantante. Es rosa cuando vas a tono, a medio tono o menos y en cualquier octava. El sonido se escucha en el momento y no se guarda ni sale de tu navegador; el micrófono se apaga al salir de la vista. Usa audífonos, para que no oiga la canción. Los navegadores solo prestan el micrófono en páginas seguras, así que funciona en la computadora donde está la app y no en el iPad o el teléfono.
+- **Cantar con el micrófono:** en Voz, el botón del micrófono lo prende, y su luz roja se ilumina mientras escucha. Una línea dibuja las notas que haces, encima de las del cantante. Es rosa cuando vas a tono, a medio tono o menos y en cualquier octava; si cambias de octava, la línea entera se acomoda en menos de un segundo. El sonido se escucha en el momento y no se guarda ni sale de tu navegador; el micrófono se apaga al salir de la vista. Con audífonos te sigue mejor. Por bocinas, la app nota que el micrófono oye la canción, te lo dice y dibuja solo lo que suena más fuerte que ella; si está muy alta, pierde parte de tu voz.
+- **El micrófono en el iPad o el teléfono:** los navegadores solo lo prestan en páginas seguras, así que `iniciar-ipad.bat` abre también una dirección que empieza con `https`. Al tocar el micrófono en la normal, la app te ofrece ir a la segura. La primera vez Safari avisa que la conexión no es privada, porque el certificado lo hace tu propia computadora y nadie más responde por él: toca "Mostrar detalles" y luego "visitar este sitio web". Puede volver a avisar si tu computadora cambia de dirección en el wifi.
 - **Con voz o sin voz:** en Voz, "Cantante", en "Opciones", quita al cantante de la grabación. La primera vez en cada canción tarda unos segundos, y puede quedar algo de la voz o faltar algo de la música.
 - **Tocar encima:** en "Sonido", dentro de "Opciones", cambia la velocidad sin cambiar el tono y repite los compases que elijas: "Repetir", "Desde este compás", y luego ajusta cuáles junto al reproductor. Ahí también están los volúmenes de la música y de los acordes, que son los mismos en Original y en Jazz; con "Acordes" en cero solo suena la canción. En "Suenan a" eliges con qué suenan: piano de cola, piano eléctrico, órgano, guitarra, cuerdas o el sonido sencillo. La barra espaciadora reproduce y pausa, también después de hacer clic en un compás o en un botón. Si el botón de reproducir tiene un anillo que gira, está esperando el sonido.
 - **Cambiar de tono:** el botón con el tono de la canción, como `Db` o `Bm`, ofrece los doce tonos. Se mueven los acordes, los bajos, las notas de la voz, la versión jazz y la grabación, sin cambiar la velocidad, y también lo que exportas. Si la canción cambia de tonalidad a la mitad, ese cambio se conserva. Lo guardado sigue en el tono de la grabación: para volver, elige "original". La primera vez en cada tono la música tarda un poco en sonar, y la voz suena menos natural cuanto más la alejas.
@@ -91,6 +92,8 @@ Las notas de la voz son una guía, no una transcripción. En 20 voces de [Vocadi
 Si hay coros, la app sigue la voz del centro de la grabación y descarta los graves que solo se explican por la mezcla de voces. Con coros fuertes, o si el coro también está en el centro, todavía puede equivocarse de nota.
 Después la app acerca a la tonalidad o al acorde las notas breves o dudosas, y ese paso puede borrar un cromatismo real. Por eso un aviso de choque puede estar equivocado, o faltar.
 
+Tu voz en el micrófono se midió con las 40 grabaciones de Vocadito, de personas que cantan solas: la línea sigue el 92 % de lo cantado a menos de medio tono, el 97 % en las notas de más de medio segundo y el 87 % en las de menos de 0.2 segundos. Son grabaciones limpias; con ruido o por bocinas baja.
+
 La letra se midió con canciones de [JamendoLyrics](https://huggingface.co/datasets/jamendolyrics/jamendolyrics) que traen el momento de cada palabra. En las dos en español falla el 8 % y el 18 % de las palabras; en las dos en inglés, el 9 % y el 18 %. De las que acierta, entre el 97 % y el 100 % se marcan a menos de 0.3 segundos de donde se cantan. Si das la letra exacta, entre el 92 % y el 100 %.
 En coreano y japonés coloca peor las palabras que en español, inglés o chino. Donde nadie canta palabras, solo vocales largas, puede inventar alguna.
 
@@ -112,7 +115,9 @@ Los sonidos de los acordes son notas grabadas, una cada tres semitonos (`fronten
 Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
 La cola está en `chordmaker/work.py`, y `GET /api/work` la cuenta junto con las letras en curso. Los archivos que la página aún no envía solo los conoce ella (`frontend/src/adding.ts`); `frontend/src/work.ts` junta las dos listas.
 Los enlaces se descargan en `chordmaker/links.py`. Como cualquiera en tu red puede pegar uno, solo se conecta a direcciones públicas y solo abre formatos que no llevan a otros archivos.
-El micrófono se escucha en `frontend/src/singer.ts`, dentro de la página: busca el tono con el método YIN y lo compara con las notas de la canción. Para probarlo desde otro dispositivo haría falta servir la app por https.
+El micrófono lo abre `frontend/src/singer.ts`, que también dibuja la línea. `tap.ts` toma el sonido con el mismo reloj de la canción, `listener.ts` lo escucha aparte de la página y `hearing.ts` empareja el volumen y separa la voz de la canción que entra por bocinas. Las notas las oye SwiftF0, una red pequeña escrita a mano en `pitch.ts`; `tools/pitch.c` es su parte lenta, compilada en `swiftf0.wasm`.
+No actives `echoCancellation` ni `noiseSuppression`: están hechos para llamadas y borran la voz de quien canta sobre la canción, sobre todo en las notas largas.
+La dirección segura está en `chordmaker/secure.py`, en el puerto siguiente al de la app. El certificado y su clave se guardan en la carpeta `secure` de tus canciones.
 "Sin voz" es la grabación menos la voz que separa `chordmaker/melody.py`. Se hace la primera vez que se pide y queda en `band.flac`, en la carpeta de la canción; se puede borrar.
 Los diagramas se calculan en la página: `frontend/src/piano.ts` reparte las notas entre las manos y `frontend/src/guitar.ts` busca la posición más fácil, salvo las que todo el mundo aprende, que están en una lista.
 La lista de modelos está en `chordmaker/models.py`. Una prueba falla si se añade un modelo sin ponerlo ahí.
@@ -121,6 +126,7 @@ Cada canción guarda su letra en `lyrics.json`, y en `letters.npz` lo que se oy�
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
+`tools/export_pitch.py` vuelve a preparar la red que oye el micrófono.
 `tools/export_sounds.py` vuelve a preparar los sonidos de los acordes.
 `tools/export_fonts.py` vuelve a recortar las tipografías de los títulos y las letras en chino, japonés y coreano.
 `tools/practice_songs.py` y `tools/train_refiner.py` vuelven a entrenar la red que afina el tipo de acorde.
@@ -132,6 +138,7 @@ La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py
 - Pulso y compases: [Beat This!](https://github.com/CPJKU/beat_this), Foscarin et al., ISMIR 2024, convertido por [beat-this-rs](https://github.com/danigb/beat-this-rs) (MIT).
 - Voz separada de la música: [Spleeter](https://github.com/deezer/spleeter), Hennequin et al., [JOSS 2020](https://doi.org/10.21105/joss.02154) (MIT), convertido por [sherpa-onnx](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems).
 - Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
+- Nota de quien canta en el micrófono: [SwiftF0](https://github.com/lars76/swift-f0), Lars Nieradzik (MIT).
 - Letra: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), convertido por [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Momento de cada palabra: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), convertido por [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). Se descargan aparte.
 - Sonidos de los acordes: el piano de cola es [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), de Alexander Holm (CC BY 3.0); los demás salen del banco FluidR3, de Frank Wen (MIT).
 - Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada al peso normal y a los caracteres necesarios.

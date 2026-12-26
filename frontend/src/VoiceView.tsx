@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from "react";
+import { getSecurePage } from "./api";
 import { Diagram, type Instrument } from "./Diagrams";
 import { Missing, type LyricSize } from "./Looks";
 import { LyricsState } from "./LyricsRow";
@@ -32,7 +33,7 @@ export function VoiceView({ player, notes, hearing, hear, time, duration, speed,
     <section className={`view voice-view${large ? ` ${size}` : ""}${on ? " singing-along" : ""}`} aria-label="Voz">
       <div className="side">
         {ready && <Sung notes={notes} time={time} />}
-        {ready && <Microphone singer={singer} name={singer.note === null ? "–" : sungName(Math.round(singer.note), undefined, key)} />}
+        {ready && <Microphone singer={singer} name={singer.note === null ? "–" : sungName(singer.note, undefined, key)} />}
         <div className={`held ${instrument}`}>
           <strong aria-label="Acorde actual">{current ? chordName(current, key) : "\u00a0"}</strong>
           {instrument !== "none" && <Diagram instrument={instrument} chord={current} musicalKey={key} tight />}
@@ -44,7 +45,7 @@ export function VoiceView({ player, notes, hearing, hear, time, duration, speed,
       ) : <p className="unheard" role="status">{HEARING[hearing]}{hearing !== "listening" && hearing !== "silent" && <button onClick={hear}>{hearing === "later" ? "Sacarlas" : "Reintentar"}</button>}</p>}
       {large && (lines.length && desk.lyrics?.status !== "working"
         ? <Verses lines={lines} time={time} duration={duration} speed={speed} beats={beats} changes={changes} onSeek={onSeek} /> : <NoLyrics desk={desk} />)}
-      {singer.problem && <p className="notice" role="alert">{singer.problem}</p>}
+      {singer.problem && <Problem singer={singer} />}
     </section>
   );
 }
@@ -53,24 +54,14 @@ export function VoiceView({ player, notes, hearing, hear, time, duration, speed,
 function useSinger(player: Player | null, notes: NamedNote[]) {
   const [, draw] = useState(0);
   const [singer] = useState(() => new Singer(() => draw((n) => n + 1)));
-  const on = singer.state === "on";
-  useEffect(() => {
-    if (!on || !player) return;
-    let frame = 0;
-    const tick = () => {
-      singer.listen(player.paused ? null : player.currentTime, notes);
-      frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [on, singer, player, notes]);
+  useEffect(() => { Object.assign(singer, { player, notes }); }, [singer, player, notes]);
   useEffect(() => () => singer.stop(), [singer]);
   return singer;
 }
 
 /** Turns the microphone on and off. Its lamp is lit while it listens. `name` is the note the person sings. */
 function Microphone({ singer, name }: { singer: Singer; name: string }) {
-  const { state, total, hits } = singer;
+  const { state, total, hits, echo } = singer;
   const label = { off: "Cantar con el micrófono", asking: "Esperando el permiso del micrófono", on: "Apagar el micrófono" }[state];
   return (
     <div className="sing">
@@ -82,8 +73,21 @@ function Microphone({ singer, name }: { singer: Singer; name: string }) {
         <p className="you">
           <strong aria-label="Tu nota">{name}</strong>
           <span>{total > ENOUGH ? `a tono ${Math.round((hits / total) * 100)} %` : "tu nota"}</span>
+          {echo && <span className="leak">Oye la canción. Con audífonos te sigue mejor.</span>}
         </p>
       )}
+    </div>
+  );
+}
+
+/** Why the microphone does not work. On another device it needs the https address, so there is a way to it. */
+function Problem({ singer: { problem, insecure } }: { singer: Singer }) {
+  const [page, setPage] = useState<string | null>(null);
+  useEffect(() => { if (insecure) getSecurePage().then(setPage, () => undefined); }, [insecure]);
+  return (
+    <div className="notice" role="alert">
+      <p>{problem}{page ? " La primera vez avisa que no conoce la página, porque la hace tu propia computadora: toca \"Mostrar detalles\" y luego \"visitar este sitio web\"." : insecure && " Cierra Harmoscope en la computadora y ábrelo otra vez con iniciar-ipad.bat."}</p>
+      {page && <button className="primary" onClick={() => location.assign(page)}>Abrir la conexión segura</button>}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import hashlib
 import io
 import json
 import re
+import ssl
 import subprocess
 import time
 import unicodedata
@@ -14,7 +15,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, harmony, languages, lettering, library, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, store, text, transpose, underlay, weights, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, harmony, languages, lettering, library, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, secure, store, text, transpose, underlay, weights, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1769,3 +1770,24 @@ def test_every_model_is_listed_with_its_size_and_licence(tmp_path):
     letters.write_bytes(b"x")  # only complete files get their name
     now = {m["name"]: m["here"] for m in page.get("/api/models").json()["models"]}
     assert now["Omnilingual ASR CTC 300M"] == weights.PLACER[2]["tokens.txt"][0] and now["Qwen3-ASR 1.7B"] == 0
+
+
+def test_the_https_address_keeps_its_certificate_until_the_address_changes(tmp_path):
+    cert, key = secure.certificate(tmp_path, ["192.168.1.5"])
+    first = cert.read_bytes()
+    ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(cert, key)
+    secure.certificate(tmp_path, ["192.168.1.5"])
+    assert cert.read_bytes() == first
+    secure.certificate(tmp_path, ["192.168.1.9"])
+    assert cert.read_bytes() != first
+    second = cert.read_bytes()
+    secure.certificate(tmp_path, ["192.168.1.5"])  # an address from before is still good
+    assert cert.read_bytes() == second
+    cert.write_text("broken")
+    secure.certificate(tmp_path, ["192.168.1.5"])
+    ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER).load_cert_chain(cert, key)
+
+
+def test_the_page_knows_where_its_https_address_is(tmp_path):
+    ask = lambda **how: TestClient(create_app(tmp_path, 8765, **how), base_url="http://127.0.0.1:8765").get("/api/network").json()["secure"]
+    assert [ask(), ask(lan=True), ask(lan=True, secure=True)] == [None, None, 8766]

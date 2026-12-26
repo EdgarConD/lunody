@@ -65,6 +65,11 @@ export const getMidi = (id: string): Promise<Blob> => call(`/${id}/midi`).then((
 export const getOptions = (id: string, start: number, end: number): Promise<Named[]> => call(`/${id}/options?start=${start}&end=${end}`).then((r) => r.json());
 export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" });
 export const getAddresses = (): Promise<string[]> => fetch("/api/network").then((r) => r.json()).then((body) => body.addresses);
+/** Where this same page is with https, if there is such an address. */
+export const getSecurePage = async (): Promise<string | null> => {
+  const { secure } = await (await fetch("/api/network")).json();
+  return secure ? `https://${location.hostname}:${secure}/${location.hash}` : null;
+};
 /** The version of the program that answers, or null if it is too old to say. Fails if nothing answers. */
 export const getVersion = (): Promise<string | null> => fetch("/api/version", { cache: "no-store" }).then((r) => (r.ok ? r.json().then((body) => body.version) : null));
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`;
