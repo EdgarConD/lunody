@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, audio, chords, harmony, languages, lettering, library, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, store, text, transpose, underlay, weights, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, harmony, languages, lettering, library, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, store, text, transpose, underlay, weights, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -179,6 +179,12 @@ def test_pdf_handles_long_titles_and_crowded_bars():
             "beats": list(range(400)), "bars": list(range(2, 400, 4)),
             "chords": [{"beat": b, "root": b % 12, "quality": "hdim7", "bass": (b + 3) % 12} for b in range(400)]}
     assert pdf.render(song).count(b"/Type /Page\n") == 2
+
+
+def test_the_pdf_says_what_made_it_and_links_to_it(song):
+    made = pdf.render(song)
+    assert f"(https://{REPOSITORY})".encode() in made and f"/Creator ({NAME})".encode() in made
+    assert all(ord(letter) in pdf.pdfmetrics.getFont("Brand").face.charToGlyph for letter in NAME.lower())
 
 
 @pytest.mark.parametrize("title, fonts", [

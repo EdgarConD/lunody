@@ -11,7 +11,7 @@ from urllib.parse import quote, unquote, urljoin, urlsplit
 
 import certifi
 
-from . import __version__
+from . import NAME, __version__
 from .audio import UnreadableMedia, container, has_video
 
 LARGEST = 500 * 2 ** 20  # bytes: an hour of video in good quality
@@ -115,7 +115,7 @@ def ask(url: str) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]
             wire = trusted().wrap_socket(wire, server_hostname=host)
         connection = (http.client.HTTPSConnection if secure else http.client.HTTPConnection)(host, port)
         connection.sock = wire
-        connection.request("GET", parts.path + (f"?{parts.query}" if parts.query else ""), headers={"User-Agent": f"ChordMaker/{__version__}", "Accept": "*/*"})
+        connection.request("GET", parts.path + (f"?{parts.query}" if parts.query else ""), headers={"User-Agent": f"{NAME}/{__version__}", "Accept": "*/*"})
         return connection, connection.getresponse()
     except (OSError, http.client.HTTPException, UnicodeError):
         if wire:

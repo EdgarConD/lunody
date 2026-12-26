@@ -134,7 +134,7 @@ function ChooseLyrics({ lyrics, desk }: DialogProps) {
         </section>
       </div>
       <p className="note">Las dos usan un modelo que marca cada palabra ({sizeOf(placer.size)}). Escribirla necesita además otro que entiende la voz ({sizeOf(writer.size)}).
-        Se guardan en la computadora donde está Chord Maker y después funcionan sin internet. La memoria solo se usa mientras trabaja.</p>
+        Se guardan en la computadora donde está Harmoscope y después funcionan sin internet. La memoria solo se usa mientras trabaja.</p>
     </Dialog>
   );
 }

@@ -1,10 +1,10 @@
-"""Rebuild the fonts the PDF uses for titles and lyrics in Chinese, Japanese and Korean.
+"""Rebuild the fonts the PDF uses for the name of the app, and for titles and lyrics in Chinese, Japanese and Korean.
 
     pip install fonttools
     python tools/export_fonts.py
 
-Downloads Noto Sans from the Google Fonts repository, keeps the regular weight and only the characters
-each font is there for, and writes chordmaker/fonts/NotoSans*-Regular.ttf.
+Downloads Archivo and Noto Sans from the Google Fonts repository, keeps one weight and only the characters
+each font is there for, and writes chordmaker/fonts/Archivo-ExtraBold.ttf and NotoSans*-Regular.ttf.
 """
 import io
 import urllib.request
@@ -45,19 +45,20 @@ def is_simplified_or_rare(code: int) -> bool:
     return is_simplified(code) or is_han(code) and not is_japanese(code) and not is_traditional(code)
 
 
-def export(name: str, url: str, wanted) -> None:
+def export(name: str, url: str, wanted, **axes: int) -> None:
     font = TTFont(io.BytesIO(urllib.request.urlopen(SOURCE + url).read()))
     options = subset.Options(layout_features=[], hinting=False, notdef_outline=True, name_IDs=["*"])
     cut = subset.Subsetter(options)
     cut.populate(unicodes=[code for code in font.getBestCmap() if wanted(code)])
     cut.subset(font)
-    font = instancer.instantiateVariableFont(font, {"wght": 400}, updateFontNames=True)
-    path = OUT / f"{name}-Regular.ttf"
+    font = instancer.instantiateVariableFont(font, axes or {"wght": 400}, updateFontNames=True)
+    path = OUT / f"{name}.ttf"
     font.save(path)
-    print(f"{path.name}: {len(font.getBestCmap())} characters, {path.stat().st_size / 1e6:.1f} MB")
+    print(f"{path.name}: {len(font.getBestCmap())} characters, {path.stat().st_size / 1e6:.2f} MB")
 
 
-export("NotoSansKR", "notosanskr/NotoSansKR%5Bwght%5D.ttf", is_korean)
-export("NotoSansJP", "notosansjp/NotoSansJP%5Bwght%5D.ttf", is_japanese)
-export("NotoSansTC", "notosanstc/NotoSansTC%5Bwght%5D.ttf", is_traditional)
-export("NotoSansSC", "notosanssc/NotoSansSC%5Bwght%5D.ttf", is_simplified_or_rare)
+export("Archivo-ExtraBold", "archivo/Archivo%5Bwdth,wght%5D.ttf", lambda code: chr(code).isascii() and chr(code).isalpha(), wdth=100, wght=800)
+export("NotoSansKR-Regular", "notosanskr/NotoSansKR%5Bwght%5D.ttf", is_korean)
+export("NotoSansJP-Regular", "notosansjp/NotoSansJP%5Bwght%5D.ttf", is_japanese)
+export("NotoSansTC-Regular", "notosanstc/NotoSansTC%5Bwght%5D.ttf", is_traditional)
+export("NotoSansSC-Regular", "notosanssc/NotoSansSC%5Bwght%5D.ttf", is_simplified_or_rare)

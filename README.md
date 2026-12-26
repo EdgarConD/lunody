@@ -1,4 +1,4 @@
-# Chord Maker
+# Harmoscope
 
 Abre un audio o un video, mira sus acordes sincronizados, corrígelos, tócalos encima y expórtalos en PDF.
 Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a internet. Solo se conecta si le pides una canción desde un enlace.
@@ -11,7 +11,7 @@ Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior. En Windo
 - **Mac o Linux:** `./iniciar.sh`
 
 La primera vez descarga lo que necesita. Después se abre solo en el navegador, en <http://127.0.0.1:8765>.
-Tus canciones y correcciones se guardan en la carpeta `Chord Maker` de tu usuario.
+Tus canciones y correcciones se guardan en la carpeta `Chord Maker` de tu usuario, que conserva el primer nombre de la app para no mover lo que ya tienes.
 
 ### En el iPad o el teléfono
 
@@ -24,7 +24,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Tus canciones:** la pantalla de inicio las muestra con su portada. Búscalas por título, artista o tonalidad, y elige el orden. Con los dos botones de la derecha las ves como tarjetas o como lista; en la lista, toca el nombre de una columna para ordenar por ella. Cada dispositivo recuerda la vista y el orden.
 - **Añadir canciones:** elige uno o muchos archivos, una carpeta entera con "Carpeta", o suéltalos en cualquier parte de la pantalla. Entran de una en una, y mientras tanto puedes abrir y tocar las que ya están; solo hay que dejar abierta la página donde las elegiste. Las que ya tenías no se repiten, así que puedes volver a elegir la misma carpeta cuando le agregues música.
 - **Añadir desde un enlace:** en "Enlace", pega uno o varios, uno por línea. Tienen que llevar directo a un archivo de audio o video de hasta 500 MB. Los de YouTube, Bilibili, Spotify y SoundCloud no sirven, porque sus reglas no permiten que otros programas descarguen su música, tampoco con una suscripción. La música que compras en tiendas como Bandcamp o iTunes sí viene en archivos que puedes añadir.
-- **Portadas:** salen de la carátula del archivo o, en los videos, de un cuadro. Sin ninguna de las dos, la app dibuja la armonía de la canción: en ámbar y al centro el acorde de la tonalidad, y los demás, más arriba o abajo cuanto más lejos quedan en el círculo de quintas. Puedes poner tu propia imagen en "Editar información".
+- **Portadas:** salen de la carátula del archivo o, en los videos, de un cuadro. Sin ninguna de las dos, la app dibuja la armonía de la canción: en rosa y al centro el acorde de la tonalidad, y los demás, más arriba o abajo cuanto más lejos quedan en el círculo de quintas. Puedes poner tu propia imagen en "Editar información".
 - **Menú de cada canción (los tres puntos):** exporta la versión original en PDF, en PDF con la letra debajo de los acordes si ya la tiene, o en texto; edita título, artista y portada, vuelve a detectar los acordes o borra la canción.
 - **En proceso:** encima de las canciones sale la cola: las que se están añadiendo, las que buscan otra vez sus acordes, las que escuchan la voz y las que escriben su letra. Los acordes se buscan en una canción a la vez y las demás esperan su turno. Con la equis quitas una que espera o detienes una letra. La cola se ve igual desde otro dispositivo, menos los archivos que aún no se han copiado.
 - **Qué está listo de cada canción:** tres marcas dicen si están sus acordes, las notas de la voz y la letra. Llena es que está, punteada es que falta, y parpadea mientras se hace. Tócalas para leerlo con palabras.
@@ -36,8 +36,8 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Ir a una nota:** toca una nota de la voz y la canción salta a donde empieza. Con el teclado, las flechas pasan de una a otra cuando la franja de notas está seleccionada.
 - **Diagramas de acordes:** en "Opciones" eliges ver en piano o en guitarra cómo se toca el acorde que suena, u ocultarlos. Siguen lo que ves: Original o Jazz, el tono elegido y lo que corrijas. Cada dispositivo recuerda lo suyo.
   - **Piano:** la tecla de la izquierda es el bajo, que es lo que distingue `C/E` de `C`, y las demás van juntas en la mano derecha. Desde cuatro notas, la derecha no repite la del bajo, y en acordes como `C7#11` puede faltar la quinta. Si ocultas las notas de la voz, también cabe el acorde que sigue.
-  - **Guitarra:** los números son los dedos, del 1 (índice) al 4 (meñique); `x` es una cuerda que no suena y `o`, una al aire. Siempre salen el acorde de ahora y, más pequeño y sin ámbar, el que sigue. Es una posición cómoda, no la única, y puede faltarle la quinta; en acordes de cinco notas con otro bajo, a veces también la raíz.
-- **Letra:** debajo del reproductor ves el verso que se canta, con la palabra que suena en ámbar, los acordes encima de la palabra donde cambian y el verso que sigue. En las partes instrumentales espera el verso que sigue junto a una onda que se mueve con el pulso; los cuatro últimos pulsos antes de la voz la llenan uno a uno y el verso se ilumina. Toca una palabra para ir a ella.
+  - **Guitarra:** los números son los dedos, del 1 (índice) al 4 (meñique); `x` es una cuerda que no suena y `o`, una al aire. Siempre salen el acorde de ahora y, más pequeño y sin rosa, el que sigue. Es una posición cómoda, no la única, y puede faltarle la quinta; en acordes de cinco notas con otro bajo, a veces también la raíz.
+- **Letra:** debajo del reproductor ves el verso que se canta, con la palabra que suena en rosa, los acordes encima de la palabra donde cambian y el verso que sigue. En las partes instrumentales espera el verso que sigue junto a una onda que se mueve con el pulso; los cuatro últimos pulsos antes de la voz la llenan uno a uno y el verso se ilumina. Toca una palabra para ir a ella.
 - **Obtener la letra:** es opcional y está en "Opciones". Antes de descargar nada dice lo que usa cada forma. Si la app la escribe, son 2.1 GB de disco y unos 3 GB de memoria durante uno a tres minutos. Si pegas la tuya, 328 MB de disco y unos 2 GB de memoria durante un minuto. La descarga es una sola vez y después funciona sin internet. Mientras trabaja puedes detenerla. Con la descarga hecha, en "Opciones" puedes pedir que la escriba sola en cada canción que abras.
 - **Corregir o pegar la letra:** con el lápiz corriges lo que oyó mal o pegas la letra completa, un verso por línea. Al guardar, la app busca cuándo se canta cada palabra. Si la escribió en otro idioma, elígelo ahí mismo y pídele que la escriba otra vez.
 - **Exportar MIDI:** guarda la melodía de la voz en un `.mid`. Las notas conservan su duración y su momento en la grabación, y las barras de compás son las de la hoja, así que se puede abrir en un editor de partituras o junto al audio en un programa de grabación.
@@ -128,4 +128,4 @@ La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py
 - Sonidos de los acordes: el piano de cola es [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), de Alexander Holm (CC BY 3.0); los demás salen del banco FluidR3, de Frank Wen (MIT).
 - Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada al peso normal y a los caracteres necesarios.
 
-El código de Chord Maker tiene licencia MIT. Las licencias de lo demás están en `licenses/`.
+El código de Harmoscope tiene licencia MIT. Las licencias de lo demás están en `licenses/`.

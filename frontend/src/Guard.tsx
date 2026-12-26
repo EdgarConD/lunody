@@ -27,10 +27,10 @@ export function SameVersion({ children }: { children: ReactNode }) {
   }, []);
   if (server === "same") return children;
   return (
-    <Screen title={server === "older" ? "Falta reiniciar Chord Maker" : "Hay una versión nueva"}>
+    <Screen title={server === "older" ? "Falta reiniciar Harmoscope" : "Hay una versión nueva"}>
       <p>{server === "older"
-        ? "Se actualizó mientras estaba abierto. En la computadora, cierra todas las ventanas de Chord Maker y ábrelo otra vez. Después recarga esta página."
-        : "Chord Maker se actualizó en la computadora. Recarga esta página para usar la versión nueva."}</p>
+        ? "Se actualizó mientras estaba abierto. En la computadora, cierra todas las ventanas de Harmoscope y ábrelo otra vez. Después recarga esta página."
+        : "Harmoscope se actualizó en la computadora. Recarga esta página para usar la versión nueva."}</p>
       <p>Tus canciones siguen guardadas.</p>
       <button className="primary" onClick={() => location.reload()}>Recargar</button>
     </Screen>
@@ -49,7 +49,7 @@ export class Guard extends Component<{ children: ReactNode }, { failure: string 
     if (this.state.failure === null) return this.props.children;
     return (
       <Screen title="Esta pantalla falló">
-        <p>Tus canciones siguen guardadas. Recarga la página. Si vuelve a pasar, cierra Chord Maker en la computadora, ábrelo otra vez y recarga.</p>
+        <p>Tus canciones siguen guardadas. Recarga la página. Si vuelve a pasar, cierra Harmoscope en la computadora, ábrelo otra vez y recarga.</p>
         <div className="confirm">
           <button className="primary" onClick={() => location.reload()}>Recargar</button>
           <button onClick={() => { location.hash = ""; location.reload(); }}>Ir a Canciones</button>

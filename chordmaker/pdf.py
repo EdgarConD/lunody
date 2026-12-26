@@ -8,12 +8,13 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from . import lettering, transpose, underlay
+from . import NAME, REPOSITORY, lettering, transpose, underlay
 from .harmony import chord_name, key_name, key_at, numbered_bars
 from .text import artist
 
 FONTS = Path(__file__).parent / "fonts"
 pdfmetrics.registerFont(TTFont("Chord", str(FONTS / "Archivo-Condensed.ttf")))
+pdfmetrics.registerFont(TTFont("Brand", str(FONTS / "Archivo-ExtraBold.ttf")))  # only the letters from A to Z
 TEXT, BOLD = lettering.LIGHT, lettering.HEAVY
 for font in (TEXT, BOLD):
     lettering.load(font)
@@ -25,6 +26,44 @@ LINE = 50
 STAFF = 30
 LYRICS = 14  # what the lyrics add to a line
 ASTRAY = 1  # beats: the furthest a word may be from its place before the bars of its line get wider
+
+INDIGO, ROSE, PALE = "#252c66", "#f0566c", "#aeb6e4"
+
+
+def mark(page: Canvas, x: float, y: float, size: float) -> None:
+    """A lens over a chord progression, from its lower left corner. Brand.tsx draws the same one."""
+    page.saveState()
+    page.translate(x, y + size)
+    page.scale(size / 64, -size / 64)
+    heights = [37, 29, 21, 33, 25]
+    lens = page.beginPath()
+    lens.circle(32, 32, 22)
+    page.saveState()
+    page.clipPath(lens, stroke=0, fill=0)
+    page.setFillColor(PALE)
+    for i, top in enumerate(heights):
+        page.rect(12 + i * 8, top, 8, 41.2 - top, stroke=0, fill=1)
+    page.rect(12, 41, 40, 14, stroke=0, fill=1)
+    for i, top in enumerate(heights):
+        page.setFillColor(ROSE if i == 2 else INDIGO)
+        page.rect(12 + i * 8, top, 8, 7, stroke=0, fill=1)
+    page.restoreState()
+    page.setStrokeColor(INDIGO)
+    page.setLineWidth(5)
+    page.circle(32, 32, 23)
+    page.restoreState()
+
+
+def signature(page: Canvas) -> None:
+    """The name of the app at the top right corner of the first page."""
+    name, size, tight = NAME.lower(), 15.5, -0.3
+    x = WIDTH - MARGIN - pdfmetrics.stringWidth(name, "Brand", size) - tight * (len(name) - 1)
+    page.saveState()
+    page.setFillColor(INDIGO)
+    page.setFont("Brand", size)
+    page.drawString(x, HEIGHT - 35, name, charSpace=tight)
+    page.restoreState()
+    mark(page, x - 24, HEIGHT - 39, 19)
 
 
 def fit(width: float, size: float, room: float, smallest: float = 5) -> float:
@@ -98,6 +137,8 @@ def render(song: dict, lines: list[list[list]] | None = None) -> bytes:
     buffer = io.BytesIO()
     page = Canvas(buffer, pagesize=A4)
     page.setTitle(song["title"])
+    page.setCreator(NAME)
+    signature(page)
     keys = song["keys"]
     at = {c["beat"]: chord_name(c, key_at(keys, c["beat"])) for c in song["chords"]}
     room = WIDTH - 2 * MARGIN
@@ -116,7 +157,15 @@ def render(song: dict, lines: list[list[list]] | None = None) -> bytes:
 
     def footer():
         page.setFont(TEXT, 8)
-        page.drawString(MARGIN, 28, "Hecho con Chord Maker")
+        mark(page, MARGIN, 23, 14)
+        made = f"Hecho con {NAME}: "
+        page.drawString(MARGIN + 19, 28, made)
+        start = MARGIN + 19 + pdfmetrics.stringWidth(made, TEXT, 8)
+        end = start + pdfmetrics.stringWidth(REPOSITORY, TEXT, 8)
+        page.drawString(start, 28, REPOSITORY)
+        page.setLineWidth(0.4)
+        page.line(start, 26.5, end, 26.5)
+        page.linkURL(f"https://{REPOSITORY}", (start, 24, end, 37))
         page.drawRightString(WIDTH - MARGIN, 28, str(page.getPageNumber()))
 
     words = underlay.words(lines or [], song["beats"])

@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-title Chord Maker
+title Harmoscope
 if exist ".venv\listo" goto abrir
 
 set "PY="
@@ -13,7 +13,7 @@ if not defined PY (
   pause
   exit /b 1
 )
-echo Preparando Chord Maker. Solo pasa la primera vez y necesita internet...
+echo Preparando Harmoscope. Solo pasa la primera vez y necesita internet...
 %PY% -m venv .venv || goto error
 ".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -e . || goto error
 echo listo> ".venv\listo"

@@ -15,7 +15,7 @@ MODELS = [
      "note": "La licencia es la del proyecto que incluye el modelo; sus autores no dicen nada aparte sobre él. Aprendió de grabaciones comerciales, que no vienen en la app."},
     {"use": "Tipo de acorde", "name": "Red propia", "files": ["refiner.npz"],
      "what": "Afina lo que oye la anterior: distingue mejor maj7, m7b5, dim y aug.",
-     "by": "Chord Maker", "licence": "MIT",
+     "by": "Harmoscope", "licence": "MIT",
      "note": "Aprendió de canciones generadas y de las grabaciones de guitarra de GuitarSet (CC BY 4.0)."},
     {"use": "Pulso y compases", "name": "Beat This!", "files": ["beat_this_small.onnx", "mel_spectrogram.onnx"],
      "what": "Encuentra cada pulso y dónde empieza cada compás.",

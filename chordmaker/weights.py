@@ -6,7 +6,7 @@ import urllib.request
 from collections.abc import Callable
 from pathlib import Path
 
-from . import __version__
+from . import NAME, __version__
 from .links import trusted
 
 SITE = "https://huggingface.co"
@@ -69,7 +69,7 @@ def bring(url: str, part: Path, size: int, tell: Callable[[int], None]) -> None:
         if have > size:
             part.unlink()
             continue
-        request = urllib.request.Request(url, headers={"User-Agent": f"ChordMaker/{__version__}", "Range": f"bytes={have}-"})
+        request = urllib.request.Request(url, headers={"User-Agent": f"{NAME}/{__version__}", "Range": f"bytes={have}-"})
         try:
             with urllib.request.urlopen(request, timeout=PATIENCE, context=trusted()) as answer, part.open("ab" if answer.status == 206 else "wb") as out:
                 have = out.tell()

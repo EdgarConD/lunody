@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose
+from . import NAME, __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose
 from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -103,7 +103,7 @@ def web_copy(source: Path) -> Path:
 
 
 def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
-    app = FastAPI(title="Chord Maker", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
     store = app.state.store = Store(data)
     writing, hearing, work = Lock(), Lock(), Work()
     recordings = Sound()

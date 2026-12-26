@@ -39,7 +39,7 @@ export function Models({ close }: { close: () => void }) {
   return (
     <Dialog title="Modelos instalados" close={close}>
       <div className="models">
-        <p>Son los programas entrenados que escuchan tus canciones. Todos trabajan en la computadora donde está Chord Maker, sin enviar tu música a internet.</p>
+        <p>Son los programas entrenados que escuchan tus canciones. Todos trabajan en la computadora donde está Harmoscope, sin enviar tu música a internet.</p>
         {error && <p className="error" role="alert">{error}</p>}
         {found && (
           <>

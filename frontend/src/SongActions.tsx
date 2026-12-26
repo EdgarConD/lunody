@@ -85,7 +85,7 @@ export function ConfirmRedetect({ song, close, start }: Props & { start: () => v
         junto con tus cambios de compases, de tonalidad y de la versión jazz.
       </p>
       <p>La hoja que tienes ahora se guarda completa. Para recuperarla, elige "Versiones anteriores" en este mismo menú.</p>
-      <p>Tarda más o menos lo mismo que añadir la canción. Vale la pena si la añadiste con una versión anterior de Chord Maker; si no, saldrán los mismos acordes que detectó la primera vez.</p>
+      <p>Tarda más o menos lo mismo que añadir la canción. Vale la pena si la añadiste con una versión anterior de Harmoscope; si no, saldrán los mismos acordes que detectó la primera vez.</p>
       <div className="confirm">
         <button className="primary" onClick={start}>Guardar la actual y detectar</button>
         <button data-safe onClick={close}>Cancelar</button>
@@ -126,7 +126,7 @@ export function ConfirmDelete({ song, close, done }: Changing) {
       <p className="about">{shortTitle(song)}</p>
       <p>
         Se borran sus acordes{song.corrected ? `, con ${chordsCorrected(song.corrected)} a mano` : ""}, {song.earlier ? "sus versiones anteriores " : ""}y la copia
-        de la grabación que guarda Chord Maker. No se puede deshacer.
+        de la grabación que guarda Harmoscope. No se puede deshacer.
       </p>
       <p>El archivo que abriste para añadirla sigue donde estaba.</p>
       {warning}

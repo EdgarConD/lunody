@@ -3,6 +3,7 @@ import { AddLinks, Added } from "./AddLinks";
 import { choose, dropped, fromFile, fromLink, queue } from "./adding";
 import { dropTask, getAddresses, listSongs, lookForCovers, redetect, stopLyrics, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
+import { Brand } from "./Brand";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { Models } from "./Models";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
@@ -136,7 +137,7 @@ export function Home({ notice }: { notice: string }) {
     return (
       <main className="home" {...dropping}>
         <section className="open">
-          <div className="brand"><p>Chord Maker</p>{corner}</div>
+          <div className="brand"><Brand />{corner}</div>
           <h1>Abre una canción y toca sus acordes</h1>
           {(songs || error) && drop}
           {network}
@@ -157,7 +158,7 @@ export function Home({ notice }: { notice: string }) {
   return (
     <main className="home" {...dropping}>
       <header className="shelf">
-        <p>Chord Maker</p>
+        <Brand />
         <input type="search" aria-label="Buscar" placeholder="Buscar por título, artista o tonalidad" value={search} onChange={(e) => setSearch(e.target.value)} />
         {corner}
       </header>

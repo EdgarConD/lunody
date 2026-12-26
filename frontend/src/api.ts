@@ -37,7 +37,7 @@ async function call(path: string, options?: RequestInit): Promise<Response> {
   try {
     response = await fetch(`/api/songs${path}`, options);
   } catch {
-    throw new Unreachable("Chord Maker no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo.");
+    throw new Unreachable("Harmoscope no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo.");
   }
   if (!response.ok) {
     const detail = await response.json().then((body) => body.detail, () => null);
@@ -121,4 +121,4 @@ export interface Installed { models: Model[]; folders: { app: string; fetched: s
 export const getModels = (): Promise<Installed> => fetch("/api/models").then((r) => {
   if (!r.ok) throw new Error();
   return r.json();
-}).catch(() => { throw new Error("No se pudo leer la lista. Comprueba que la ventana de Chord Maker siga abierta y vuelve a intentarlo."); });
+}).catch(() => { throw new Error("No se pudo leer la lista. Comprueba que la ventana de Harmoscope siga abierta y vuelve a intentarlo."); });
