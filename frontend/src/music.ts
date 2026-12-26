@@ -22,20 +22,42 @@ export function noteNear(notes: SungNote[], time: number, reach: number): SungNo
   const [closest] = notes.slice(here, here + 2).sort((a, b) => distance(a) - distance(b));
   return closest && distance(closest) <= reach ? closest : undefined;
 }
-/** The lowest pitch to show while each note is sung, when `span` semitones fit in view. It moves only when what is sung, or comes within `ahead` seconds after it, would be out of sight. */
-export function viewFloors(notes: SungNote[], span: number, ahead: number): number[] {
-  let floor: number | undefined;
-  return notes.map(({ note, end }, i) => {
-    let [low, high] = [note, note];
-    for (let j = i + 1; j < notes.length && notes[j].start < end + ahead; j++) {
-      const [lower, higher] = [Math.min(low, notes[j].note), Math.max(high, notes[j].note)];
-      if (higher - lower > span) break; // the note that sounds comes first
+/** What the view of the voice shows from a moment on: `span` semitones up from `floor`. */
+export interface Shot { time: number; floor: number; span: number }
+/** How the view follows the voice. All that is on screen, from `behind` seconds ago to `ahead` seconds from now, has to fit.
+ * It goes back up to `widest` semitones for that, and comes closer again, down to `span`, when the voice moves less. */
+export function shotsOf(notes: SungNote[], { span, widest, ahead, behind }: { span: number; widest: number; ahead: number; behind: number }): Shot[] {
+  const edge = widest > span ? 1 : 0; // semitones left free over and under the notes
+  const shots: Shot[] = [];
+  let next = 0;
+  for (const time of [...new Set([0, ...notes.flatMap(({ start, end }) => [start - ahead, start, end + behind])])].sort((a, b) => a - b)) {
+    while (next < notes.length && notes[next].end <= time - behind) next++;
+    const seen = [];
+    for (let i = next; i < notes.length && notes[i].start <= time + ahead; i++) seen.push(notes[i]);
+    if (!seen.length) continue;
+    const now = seen.findLastIndex((n) => n.start <= time);
+    let [low, high] = [Infinity, -Infinity];
+    // What sounds comes first, then what is near to come, and what has passed is the first to be left out.
+    for (const { note } of [...seen.slice(Math.max(0, now)), ...seen.slice(0, Math.max(0, now)).reverse()]) {
+      const [lower, higher] = [Math.min(low, note - edge), Math.max(high, note + edge)];
+      if (higher - lower > widest) break;
       [low, high] = [lower, higher];
     }
-    floor ??= (low + high - span) / 2;
-    return floor = Math.max(high - span, Math.min(low, floor));
-  });
+    const before = shots.at(-1);
+    // It goes back in whole steps, and does not come closer if it would have to go back again soon: a view that never rests is tiring.
+    const room = (from: number, to: number) => Math.min(Math.max(span, widest), span + ZOOM * Math.ceil(Math.max(0, to - from - span) / ZOOM));
+    let wide = room(low, high);
+    if (before && wide < before.span) {
+      const soon = notes.slice(next).filter((n) => n.start <= time + ahead + CALM).map((n) => n.note);
+      wide = Math.min(before.span, Math.max(wide, room(Math.min(low, ...soon.map((n) => n - edge)), Math.max(high, ...soon.map((n) => n + edge)))));
+    }
+    const floor = before && wide === before.span ? Math.max(high - wide, Math.min(low, before.floor)) : (low + high - wide) / 2;
+    if (before?.floor !== floor || before.span !== wide) shots.push({ time, floor, span: wide });
+  }
+  return shots;
 }
+const ZOOM = 4; // semitones
+const CALM = 4; // seconds
 /** The first and the fifth note of the key from C2 to C7, where the view of the voice draws its lines. */
 export function rulerOf(key: Key): { note: number; name: string }[] {
   return Array.from({ length: 61 }, (_, i) => 36 + i).filter((note) => [0, 7].includes((note - key.tonic + 12) % 12))

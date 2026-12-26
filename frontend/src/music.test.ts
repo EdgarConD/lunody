@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, viewFloors, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, rulerOf, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, shotsOf, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, rulerOf, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan, type Shot } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -209,13 +209,41 @@ test("a touch finds the note under it, or a narrow one beside it", () => {
   expect(noteNear([], 1, 1)).toBeUndefined();
 });
 
-test("the view of the voice follows a leap, and stays still while the notes fit", () => {
-  const sung = (...pitches: number[]) => pitches.map((note, i) => ({ start: i, end: i + 0.9, note }));
-  expect(new Set(viewFloors(sung(60, 64, 67, 62, 60), 14, 3)).size).toBe(1);
-  const pitches = [58, 60, 58, 77, 77, 60, 58, 41];
-  const floors = viewFloors(sung(...pitches), 14, 3);
-  pitches.forEach((note, i) => expect(note >= floors[i] && note <= floors[i] + 14, `${note} from ${floors[i]}`).toBe(true));
-  expect(viewFloors([], 14, 3)).toEqual([]);
+const sung = (...pitches: number[]) => pitches.map((note, i) => ({ start: i, end: i + 0.9, note }));
+const shotAt = (shots: Shot[], time: number) => shots[lastAtOrBefore(shots, time, (s) => s.time)];
+
+test("the strip of the voice follows a leap, and stays still while the notes fit", () => {
+  const strip = { span: 14, widest: 14, ahead: 3, behind: 0 };
+  expect(shotsOf(sung(60, 64, 67, 62, 60), strip)).toHaveLength(1);
+  const notes = sung(58, 60, 58, 77, 77, 60, 58, 41);
+  for (const { start, note } of notes) {
+    const { floor } = shotAt(shotsOf(notes, strip), start);
+    expect(note >= floor && note <= floor + 14, `${note} from ${floor}`).toBe(true);
+  }
+  expect(shotsOf([], strip)).toEqual([]);
+});
+
+test("the view goes back before a big leap comes in, and closer when it has gone", () => {
+  // From G#4 down to D#3, and then some quiet notes.
+  const notes = sung(66, 68, 66, 64, 61, 59, 58, 59, 61, 51, 51, 54, 58, 59, 58, 59, 58, 59, 58, 59, 58, 59, 58, 59, 58, 59);
+  const shots = shotsOf(notes, { span: 16, widest: 28, ahead: 6, behind: 2 });
+  expect(shotAt(shots, 0).span).toBe(16);
+  for (let time = 0; time < notes.length; time += 0.25) {
+    const { floor, span } = shotAt(shots, time);
+    for (const n of notes.filter((n) => n.end > time - 2 && n.start <= time + 6)) expect(n.note > floor && n.note < floor + span, `${n.note} at ${time}`).toBe(true);
+  }
+  expect(shotAt(shots, 3).span).toBe(20);
+  expect(shotAt(shots, 20).span).toBe(16);
+  expect(shots.length).toBeLessThan(6);
+});
+
+test("the view never goes further back than its limit, and keeps what sounds", () => {
+  const notes = sung(40, 80, 40, 80);
+  const shots = shotsOf(notes, { span: 16, widest: 28, ahead: 6, behind: 2 });
+  for (const { start, note } of notes) {
+    const { floor, span } = shotAt(shots, start);
+    expect(span <= 28 && note >= floor && note <= floor + span).toBe(true);
+  }
 });
 
 test("the lines behind the voice are the first and the fifth note of the key", () => {

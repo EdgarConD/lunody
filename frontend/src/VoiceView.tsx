@@ -39,7 +39,7 @@ export function VoiceView({ player, notes, hearing, hear, time, duration, speed,
         </div>
       </div>
       {ready ? (
-        <Lane notes={notes} time={time} beats={beats} keys={keys} onSeek={onSeek} pace={PACE} span={16} line={singer.line}
+        <Lane notes={notes} time={time} beats={beats} keys={keys} onSeek={onSeek} pace={PACE} span={16} widest={32} line={singer.line}
           foot={!large && <Words lines={lines} changes={changes} now={now} sounding={changes.findLast((c) => c.start <= time + 0.02)?.start} />} />
       ) : <p className="unheard" role="status">{HEARING[hearing]}{hearing !== "listening" && hearing !== "silent" && <button onClick={hear}>{hearing === "later" ? "Sacarlas" : "Reintentar"}</button>}</p>}
       {large && (lines.length && desk.lyrics?.status !== "working"
