@@ -18,6 +18,7 @@ FRAME = STEP / RATE  # seconds
 PIECE, MARGIN = 2000, 10  # frames heard at once, and the ones added on each side
 CENTS = np.linspace(1200 * np.log2(32.7 / 10), 1200 * np.log2(1975.5 / 10), 360)
 SURE = 0.006  # under this the network hears no pitch
+HARDLY, FADED = 0.06, -8.0  # nor does it under this, where the voice is these dB under its loudest: the echo of a note that ended
 
 # The second opinion on every pitch, from the harmonics in the voice.
 LOW, HIGH = np.searchsorted(CENTS, 1200 * np.log2(np.array([70, 1190]) / 10))  # what a voice can sing, in FCPE's own steps
@@ -28,6 +29,9 @@ GLIDE, NEAR, LEAP = 0.02, 6, 8.0  # cost of moving one step, up to six; and of g
 # A choir under a high voice sounds like harmonics of a note nobody sings: Bb4 and F5 are the second and third of Bb3.
 # So a pitch is a ghost if nearly all its energy is in one harmonic out of two, three or five.
 GHOSTS, GHOST = {2: 0.97, 3: 0.8, 5: 0.8}, 2.0
+# At the end of a phrase the fundamental dies first, and the last of a Bb4 sounds like a Bb5 to the network.
+TAIL, TAIL_FALLS, AFTER = 0.5, -3.0, 0.1  # seconds it lasts at most, dB it falls in them, and seconds without voice that follow
+ODD = -26.0  # dB of the odd harmonics under the even ones: with less, the voice did go up an octave
 CENTRED = 0.5  # share of the voice in the middle of the stereo; with less, the singer is not there
 
 # Tuned on the training half of Vocadito, solo voices with annotated notes, mixed with music.
@@ -63,7 +67,8 @@ def listen(path: Path) -> list[list[float]]:
     stereo = decode(path, STEREO_RATE, 2)
     left, right, mix = (librosa.resample(y, orig_sr=STEREO_RATE, target_sr=RATE) for y in (*voices(stereo), stereo.mean(0)))
     voice = lead(left, right)
-    pitch = smooth(follow(voice))
+    raw, sure = follow(voice)
+    pitch = smooth(raw)
 
     def level(samples, window):
         found = librosa.feature.rms(y=samples, frame_length=window, hop_length=STEP)[0]
@@ -72,7 +77,7 @@ def listen(path: Path) -> list[list[float]]:
     over_mix = 20 * np.log10((level(voice, 1600) + 1e-6) / (level(mix, 1600) + 1e-6))
     loud = level(voice, 640)
     loud = 20 * np.log10(loud / (np.percentile(loud, 99) + 1e-9) + 1e-6)
-    pitch[(over_mix <= BURIED) | (loud <= QUIET)] = np.nan
+    pitch[(over_mix <= BURIED) | (loud <= QUIET) | (sure <= HARDLY) & (loud < FADED)] = np.nan
     notes = without_wild(cut(pitch, loud))
     sung = sum(end - start for start, end, *_ in notes)
     return notes if sung >= HARDLY_SINGS * stereo.shape[1] / STEREO_RATE else []
@@ -116,8 +121,8 @@ def lead(left: np.ndarray, right: np.ndarray) -> np.ndarray:
     return librosa.istft(middle if centred else both, hop_length=512, length=len(left))
 
 
-def follow(voice: np.ndarray) -> np.ndarray:
-    """The pitch every ten milliseconds as a fractional MIDI number, or NaN where there is none."""
+def follow(voice: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The pitch every ten milliseconds as a fractional MIDI number, or NaN where there is none, and how sure the network is, up to 1."""
     import librosa
 
     net = models()[2]
@@ -128,7 +133,7 @@ def follow(voice: np.ndarray) -> np.ndarray:
     padded = np.pad(voice, (left, WINDOW))
     whole = np.pad(voice, ((SPECTRUM - STEP) // 2, SPECTRUM))
     wide, comb = np.hanning(SPECTRUM + 1)[:-1], teeth()
-    heard, fits = [], []
+    heard, fits, shapes = [], [], []
     for first in range(0, frames, PIECE):
         before, after = max(0, first - MARGIN), min(frames, first + PIECE + MARGIN)
         starts = np.arange(before, after) * STEP
@@ -141,15 +146,40 @@ def follow(voice: np.ndarray) -> np.ndarray:
         shape /= np.linalg.norm(shape, axis=1, keepdims=True) + 1e-6
         near = np.max([likely[:, LOW + d: HIGH + d] for d in (-1, 0, 1)], axis=0)
         heard.append(likely)
+        shapes.append(partials)
         fits.append(np.log(near + DOUBT) + HARMONICS * shape @ comb - GHOST * ghosts(partials))
     if not heard:
-        return np.zeros(0)
+        return np.zeros(0), np.zeros(0)
     likely, step = np.concatenate(heard), LOW + steadiest(np.concatenate(fits))
     around = step[:, None] + np.arange(-3, 4)
     weight = np.take_along_axis(likely, around, 1)
     sure = weight.sum(1) > 0.05  # the network hears that note too, so it says how far in or out of tune it is
     cents = np.where(sure, (CENTS[around] * weight).sum(1) / np.maximum(weight.sum(1), 1e-9), CENTS[step])
-    return np.where(likely.max(1) > SURE, 69 + 12 * np.log2(10 * 2 ** (cents / 1200) / 440), np.nan)
+    most = likely.max(1)
+    pitch = np.where(most > SURE, 69 + 12 * np.log2(10 * 2 ** (cents / 1200) / 440), np.nan)
+    return without_flips(pitch, most, np.concatenate(shapes)), most
+
+
+def without_flips(pitch: np.ndarray, sure: np.ndarray, partials: np.ndarray) -> np.ndarray:
+    """The end of each phrase in the octave it was sung."""
+    pitch = pitch.copy()
+    energy = np.sum(partials ** 2, axis=1, dtype=float)
+    steps = np.diff(pitch)
+    for start in np.flatnonzero(np.abs(steps - 12) < 1.5) + 1:
+        moves = np.flatnonzero(~(np.abs(steps[start:]) < 1.5))
+        end = start + int(moves[0]) + 1 if len(moves) else len(pitch)
+        third = max(1, (end - start) // 3)
+        falls = 10 * np.log10((energy[end - third:end].mean() + 1e-12) / (energy[start:start + third].mean() + 1e-12))
+        louder = energy[start:end].mean() > energy[max(0, start - 20):start].mean()
+        goes_on = np.mean(np.append(sure[end:end + round(AFTER / FRAME)], 0) > HARDLY) > 0.5
+        if (end - start) * FRAME > TAIL or louder or falls > TAIL_FALLS or goes_on:
+            continue
+        rows, below = np.arange(start, end), 440 * 2 ** ((pitch[start:end] - 81) / 12)
+        odd, even = (sum(partials[rows[:, None], np.round(n * below * SPECTRUM / RATE).astype(int)[:, None] + [-1, 0, 1]].max(1) ** 2 for n in group).sum()
+                     for group in ((1, 3, 5, 7), (2, 4, 6)))
+        if 10 * np.log10((odd + 1e-12) / (even + 1e-12)) >= ODD:
+            pitch[start:end] -= 12
+    return pitch
 
 
 def teeth() -> np.ndarray:

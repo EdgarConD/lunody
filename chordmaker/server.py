@@ -32,8 +32,8 @@ PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".
 for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/mp4", ".m4a"), ("audio/flac", ".flac"),
                      ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
     mimetypes.add_type(kind, ending)
-MELODY = "voice.json"  # the notes the voice sings, as they were heard
-OLD_MELODY = "melody.json"  # as they were heard before 0.25, when a choir could hide the high ones
+MELODY = "voice-2.json"  # the notes the voice sings, as they were heard
+OLD_MELODIES = ("melody.json", "voice.json")  # as older versions heard them: they are listened to again
 Pitch = Field(ge=0, le=11)
 Semitones = Annotated[int, Field(ge=-transpose.FURTHEST, le=transpose.FURTHEST)]
 # A chord can also start halfway through a beat, as 74.5. Whole beats stay whole numbers, because they index lists.
@@ -214,7 +214,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
                 if not found.is_file():
                     with work.listed("voice", song=song["id"]):
                         melody.keep(found, melody.listen(found.with_name(song["media"])))
-                    found.with_name(OLD_MELODY).unlink(missing_ok=True)
+                    for old in OLD_MELODIES:
+                        found.with_name(old).unlink(missing_ok=True)
         return melody.tidy(melody.load(found), song)
 
     desk = lyrics.Desk(store, sung)

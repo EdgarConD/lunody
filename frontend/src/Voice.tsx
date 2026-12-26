@@ -1,6 +1,6 @@
 import { memo, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
 import { clock } from "./Home";
-import { keyAt, lastAtOrBefore, noteNear, sungName, viewFloors, type Chord, type KeyChange, type SungNote } from "./music";
+import { keyAt, lastAtOrBefore, noteNear, rulerOf, sungName, viewFloors, type Chord, type KeyChange, type SungNote } from "./music";
 
 const SECOND = 6; // rem that one second takes
 const SHORT = 0.22; // seconds; the name does not fit in a shorter note
@@ -33,6 +33,7 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
   }
   const at = lastAtOrBefore(named, time, (n) => n.start);
   const last = named[at];
+  const key = keyAt(keys, lastAtOrBefore(beats, time, (t) => t));
   const started = last.start <= time;
   const sings = started && time < last.end;
 
@@ -60,6 +61,7 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
         aria-valuemin={0} aria-valuemax={named.length} aria-valuenow={started ? named.indexOf(last) + 1 : 0} aria-valuetext={`${last.name} en ${clock(last.start)}`}
         onPointerDown={touch} onClick={() => onSeek(touched.current)} onKeyDown={press}>
         <div className="climb" style={{ "--floor": floors[at] / SPAN } as React.CSSProperties}>
+          <Ruler tonic={key.tonic} mode={key.mode} />
           <div className="run" style={{ transform: `translateX(${-time * SECOND}rem)` }}>
             <Notes notes={named} now={sings ? last.start : null} />
           </div>
@@ -69,11 +71,18 @@ export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Prop
   );
 }
 
+/** A line for each note of the key, with the name of the first and the fifth. */
+const Ruler = memo(function Ruler({ tonic, mode }: Pick<KeyChange, "tonic" | "mode">) {
+  return rulerOf({ tonic, mode }).map(({ note, name }) => (
+    <i key={note} className={name ? "named" : ""} aria-hidden="true" style={{ "--height": note / SPAN } as React.CSSProperties}>{name && <b>{name}</b>}</i>
+  ));
+});
+
 const Notes = memo(function Notes({ notes, now }: { notes: (SungNote & { name: string })[]; now: number | null }) {
   return notes.map(({ start, end, note, name }) => (
     <span key={start} className={start === now ? "singing" : ""}
       style={{ left: `${start * SECOND}rem`, width: `${(end - start) * SECOND}rem`, "--height": note / SPAN } as React.CSSProperties}>
-      {end - start >= SHORT && name}
+      <b>{end - start >= SHORT && name}</b>
     </span>
   ));
 });

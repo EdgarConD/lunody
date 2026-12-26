@@ -22,18 +22,26 @@ export function noteNear(notes: SungNote[], time: number, reach: number): SungNo
   const [closest] = notes.slice(here, here + 2).sort((a, b) => distance(a) - distance(b));
   return closest && distance(closest) <= reach ? closest : undefined;
 }
-/** The lowest pitch to show while each note is sung, when `span` semitones fit in view. It moves only when what is sung, or comes within `ahead` seconds, would be out of sight. */
+/** The lowest pitch to show while each note is sung, when `span` semitones fit in view. It moves only when what is sung, or comes within `ahead` seconds after it, would be out of sight. */
 export function viewFloors(notes: SungNote[], span: number, ahead: number): number[] {
   let floor: number | undefined;
-  return notes.map(({ note, start }, i) => {
+  return notes.map(({ note, end }, i) => {
     let [low, high] = [note, note];
-    for (let j = i + 1; j < notes.length && notes[j].start < start + ahead; j++) {
+    for (let j = i + 1; j < notes.length && notes[j].start < end + ahead; j++) {
       const [lower, higher] = [Math.min(low, notes[j].note), Math.max(high, notes[j].note)];
       if (higher - lower > span) break; // the note that sounds comes first
       [low, high] = [lower, higher];
     }
     floor ??= (low + high - span) / 2;
     return floor = Math.max(high - span, Math.min(low, floor));
+  });
+}
+/** The notes of the key from C2 to C7, where the view of the voice draws its lines. The first and the fifth carry their name. */
+export function rulerOf(key: Key): { note: number; name: string | null }[] {
+  const steps = key.mode === "major" ? [0, 2, 4, 5, 7, 9, 11] : [0, 2, 3, 5, 7, 8, 10];
+  return Array.from({ length: 61 }, (_, i) => 36 + i).flatMap((note) => {
+    const step = (note - key.tonic + 12) % 12;
+    return steps.includes(step) ? { note, name: step === 0 || step === 7 ? sungName(note, undefined, key) : null } : [];
   });
 }
 /** One way of writing a place of the jazz version: its chords, up to the beat where they stop, and what to expect from them. `clash` is there when the voice may rub against some. */

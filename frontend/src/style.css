@@ -329,7 +329,7 @@ dialog:has(.models) { width: min(46rem, calc(100vw - 2rem)); }
 .next { display: block; font-size: 1.1rem; line-height: 1.7rem; color: var(--petrol-light); }
 .next b { color: var(--on-petrol); font-size: 1.5rem; font-stretch: 80%; margin-left: 0.3rem; }
 video { height: 6.7rem; max-width: 14rem; background: black; border-radius: 4px; }
-.voice { display: flex; align-items: stretch; gap: 0.8rem; height: 3.9rem; margin: 0; min-width: 0; }
+.voice { display: flex; align-items: stretch; gap: 0.8rem; height: 4.9rem; margin: 0; min-width: 0; }
 .voice.empty { align-items: center; color: var(--petrol-light); }
 .sung { display: grid; align-content: center; flex: 0 0 4.4rem; margin: 0; }
 .sung span { color: var(--petrol-light); font-size: 0.85rem; line-height: 1.1; }
@@ -337,14 +337,23 @@ video { height: 6.7rem; max-width: 14rem; background: black; border-radius: 4px;
 .sung.resting strong { color: var(--petrol-light); }
 .lane { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--petrol-dark); border-radius: 4px; }
 .lane::after { content: ""; position: absolute; inset: 0 auto 0 25%; width: 2px; background: var(--amber); }
-.climb { --step: 1.15rem; position: absolute; inset: 0.2rem 0; transform: translateY(calc(var(--floor) * (100% - var(--step)))); transition: transform 0.35s ease-out; }
+.climb { --step: 1.25rem; --bar: 0.45rem; position: absolute; inset: 0.2rem 0; transform: translateY(calc(var(--floor) * (100% - var(--step)))); transition: transform 0.35s ease-out; }
 .run { position: absolute; inset: 0 auto 0 25%; will-change: transform; }
 .run span {
-  position: absolute; bottom: calc(var(--height) * (100% - var(--step))); height: var(--step); padding-left: 0.2rem; overflow: hidden; border-radius: 3px;
-  background: var(--petrol-light); color: var(--on-amber); font-size: 0.85rem; font-weight: 650; font-stretch: 75%; line-height: var(--step); white-space: nowrap;
-  border-right: 1px solid var(--petrol-dark);
+  position: absolute; bottom: calc(var(--height) * (100% - var(--step))); height: var(--step); overflow: hidden; border-right: 1px solid var(--petrol-dark);
+  color: var(--on-petrol); font-size: 0.85rem; font-stretch: 75%; line-height: calc(var(--step) - var(--bar)); white-space: nowrap;
 }
-.run .singing { background: var(--amber); }
+.run b { font-weight: 650; }
+.run span::after { content: ""; position: absolute; inset: auto 0 0; height: var(--bar); border-radius: 3px; background: var(--petrol-light); }
+.run .singing { color: var(--amber); }
+.run .singing::after { background: var(--amber); }
+/* One line for each note of the key, at the middle of the bar of that note. */
+.climb i { position: absolute; inset: auto 0 calc(var(--height) * (100% - var(--step)) + var(--bar) / 2); border-top: 1px solid color-mix(in srgb, var(--petrol-light) 22%, var(--petrol-dark)); }
+.climb .named { border-color: color-mix(in srgb, var(--petrol-light) 55%, var(--petrol-dark)); }
+.climb i b {
+  position: absolute; z-index: 1; left: 0; top: -0.5rem; padding: 0 0.3rem; background: var(--petrol-dark); color: var(--petrol-light);
+  font-size: 0.75rem; font-style: normal; font-weight: 600; font-stretch: 75%; line-height: 1rem;
+}
 .lane { cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 @media (hover: hover) { .run span:hover { filter: brightness(1.15); } }
 .transport { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; min-width: 0; }
@@ -593,7 +602,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   /* With a video too, the voice takes a line of its own. */
   .with-diagrams.with-video { grid-template-columns: 11rem minmax(0, 1fr) auto; }
   .with-diagrams.with-video video { grid-area: 2 / 3; }
-  .with-diagrams.with-video .voice { grid-area: 3 / 1 / auto / -1; height: 3.9rem; }
+  .with-diagrams.with-video .voice { grid-area: 3 / 1 / auto / -1; height: 4.6rem; }
   .bar { scroll-margin-top: calc(13.5rem + var(--lyrics, 0rem)); }
   /* In the list, the marks of what is ready take the place of the tempo. */
   .rows .card:not(.add), .columns { grid-template-columns: 1.8rem 3rem minmax(0, 5fr) minmax(0, 3fr) 5.6rem 4.4rem 5.6rem 2rem; }
@@ -652,7 +661,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .with-video video { grid-area: 2 / 2; justify-self: end; }
   .with-diagrams, .with-diagrams.with-video { grid-template-columns: 8.5rem minmax(0, 1fr); }
   .with-diagrams .current { font-size: min(3.4rem, calc(8.5rem / var(--letters) / 0.5)); }
-  .with-diagrams .voice, .with-diagrams.with-video .voice { grid-area: 4 / 1 / auto / -1; height: 3.9rem; }
+  .with-diagrams .voice, .with-diagrams.with-video .voice { grid-area: 4 / 1 / auto / -1; height: 4.6rem; }
   .with-diagrams.with-video video { grid-area: 2 / 2; }
   .guitar .diagrams { justify-self: end; }
   .guitar:not(.with-video) .voice { grid-row: 3; }

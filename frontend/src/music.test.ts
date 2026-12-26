@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, viewFloors, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, viewFloors, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, rulerOf, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -216,4 +216,11 @@ test("the view of the voice follows a leap, and stays still while the notes fit"
   const floors = viewFloors(sung(...pitches), 14, 3);
   pitches.forEach((note, i) => expect(note >= floors[i] && note <= floors[i] + 14, `${note} from ${floors[i]}`).toBe(true));
   expect(viewFloors([], 14, 3)).toEqual([]);
+});
+
+test("the lines behind the voice are the notes of the key, and two of them are named", () => {
+  const lines = rulerOf({ tonic: 10, mode: "major" }); // Bb
+  expect(lines.filter(({ note }) => note >= 58 && note < 70).map(({ note }) => note)).toEqual([58, 60, 62, 63, 65, 67, 69]);
+  expect(lines.filter(({ note, name }) => name && note >= 58 && note < 72).map(({ name }) => name)).toEqual(["Bb3", "F4", "Bb4"]);
+  expect(rulerOf({ tonic: 9, mode: "minor" }).some(({ note }) => note % 12 === 1)).toBe(false);
 });
