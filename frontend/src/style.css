@@ -315,14 +315,15 @@ dialog:has(.models) { width: min(46rem, calc(100vw - 2rem)); }
 
 /* Song */
 .stage {
-  position: sticky; top: 0; z-index: 2; background: var(--petrol); color: var(--on-petrol); padding: 0.5rem max(1rem, calc(50vw - 38rem)) 0.6rem;
+  position: sticky; top: 0; z-index: 2; background: var(--petrol); color: var(--on-petrol);
+  --edge-right: max(1rem, calc(50vw - 38rem)); padding: 0.5rem var(--edge-right) 0.6rem max(1rem, calc(50vw - 38rem));
   display: grid; grid-template-columns: 20rem minmax(0, 1fr); column-gap: 1.2rem; row-gap: 0.45rem; align-items: center;
 }
 .stage:has(.panel) { z-index: 4; } /* over the editor */
 /* The menu is a single line where it fits, the same in every view: the song, the player and what changes the sheet. */
 .controls {
   grid-column: 1 / -1; position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.2rem; min-width: 0;
-  margin-inline: calc(1rem - max(1rem, calc(50vw - 38rem))); /* from side to side, also where the sheet is narrower */
+  margin-inline: calc(1rem - max(1rem, calc(50vw - 38rem))) calc(1rem - var(--edge-right)); /* from side to side, also where the sheet is narrower */
 }
 .top { flex: 1 1 17rem; display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
 .tools { flex: none; display: flex; align-items: center; gap: 0.8rem; }
@@ -539,7 +540,10 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .folding { overflow: clip; align-content: flex-end; pointer-events: none; }
 .bare .slim { padding-block: 0; }
 .floating { position: fixed; top: 0.8rem; right: 0.8rem; z-index: 5; display: flex; align-items: center; gap: 0.6rem; }
-.song:not(.whole) > .floating { top: auto; bottom: 0.8rem; } /* the bar that sounds is never at the bottom */
+/* Something stays in the line of the menu, so that what has no line of its own does not go up to it, over the chord. */
+.bare .stage:not(.slim)::before { content: ""; grid-area: 1 / 1 / auto / -1; }
+.bare .controls { grid-row: 1; }
+.bare .stage:not(.slim) { --edge-right: max(7.7rem, calc(50vw - 38rem)); min-height: 4.35rem; } /* room for the two buttons */
 .floating button:not(.play) { border: 1px solid var(--petrol-light); background: var(--petrol); color: var(--on-petrol); }
 .view { display: grid; min-height: 0; overflow: hidden; }
 .view .lane { --step: 2rem; border-radius: 0; }
@@ -794,6 +798,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .with-diagrams .current { height: 4.4rem; font-size: min(4.4rem, calc(11rem / var(--letters) / 0.5)); }
   .piano .diagrams svg { width: 20rem; }
   .piano .diagrams .following svg { width: 11rem; }
+  .bare .piano:has(.voice) .diagrams svg { width: 14rem; }
   /* With a video too, the voice takes a line of its own. */
   .with-diagrams.with-video { grid-template-columns: 11rem minmax(0, 1fr) auto; }
   .with-diagrams.with-video video { grid-area: 2 / 3; }
@@ -815,6 +820,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .voice-view { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .voice-view .side { flex-direction: row; align-items: center; justify-content: space-between; padding-block: 0.4rem 0.7rem; }
   .voice-view .held { grid-template-columns: auto auto; align-items: center; gap: 1rem; margin: 0; }
+  .bare .voice-view .side { padding-right: 7.7rem; }
   .voice-view .sing { margin: 0 auto 0 1rem; }
   .voice-view.large { grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr); }
   .voice-view.huge { grid-template-rows: auto minmax(0, 1fr) minmax(0, 3fr); }
@@ -888,7 +894,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .held strong { font-size: 1.5rem; line-height: 1; }
   .held svg { width: 8.5rem; }
   .held.guitar svg { height: 4.6rem; }
-  .side { padding-inline: 0.8rem; }
+  .side, .bare .voice-view .side { padding-inline: 0.8rem; }
   .sing { margin: 0; }
   .voice-view .sing { flex: 1; gap: 0.5rem; margin: 0 0.6rem; min-width: 0; }
   .mic { gap: 0.4rem; padding: 0 0.6rem 0 0.4rem; }
@@ -902,9 +908,15 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .with-diagrams .voice, .with-diagrams.with-video .voice { grid-area: 4 / 1 / auto / -1; height: 4.6rem; }
   .with-diagrams.with-video video { grid-area: 2 / 2; }
   .guitar .diagrams { justify-self: end; }
+  /* Only the line of the chord leaves room for the two buttons: the voice goes under it. */
+  .bare .stage:not(.slim) { --edge-right: 1rem; }
+  .bare .stage:is(.guitar, .with-video):not(.slim) { grid-template-columns: 8.5rem minmax(0, 1fr) 5.9rem; }
+  .bare .stage:not(.slim) .voice { grid-area: 4 / 1 / auto / -1; }
+  .bare .guitar .following { display: none; }
+  .bare .voice-view .side { padding-top: 4.1rem; }
   .guitar:not(.with-video) .voice { grid-row: 3; }
   .piano .diagrams, .with-diagrams.with-video .diagrams { grid-area: 3 / 1 / auto / -1; }
-  .piano .diagrams svg { width: 100%; }
+  .piano .diagrams svg, .bare .piano:has(.voice) .diagrams svg { width: 100%; }
   .piano .diagrams figure { flex: 1; }
   .piano .following { display: none; }
   .analysis dl div, .proposal dl { grid-template-columns: 1fr; }
