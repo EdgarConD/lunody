@@ -4,6 +4,7 @@ import { choose, dropped, fromFile, fromLink, queue } from "./adding";
 import { getAddresses, listSongs, lookForCovers, redetect, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
+import { Models } from "./Models";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
 
@@ -14,6 +15,7 @@ const ICONS: Record<View, string> = { cards: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H
 export function Home({ notice }: { notice: string }) {
   const [songs, setSongs] = useState<SongSummary[] | null>(null);
   const [linking, setLinking] = useState(false);
+  const [listing, setListing] = useState(false);
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   const [addresses, setAddresses] = useState<string[]>([]);
@@ -127,6 +129,8 @@ export function Home({ notice }: { notice: string }) {
       <Added result={adding} close={queue.clear} />
     </>
   );
+  const corner = <div className="corner"><button onClick={() => setListing(true)}>Modelos</button><Appearance /></div>;
+  const models = listing && <Models close={() => setListing(false)} />;
   const links = linking && (
     <AddLinks start={adding.refused.flatMap((one) => one.link ?? [])} close={() => setLinking(false)}
       add={(found) => { setLinking(false); setError(""); queue.add(found.map(fromLink)); }} />
@@ -136,13 +140,14 @@ export function Home({ notice }: { notice: string }) {
     return (
       <main className="home" {...dropping}>
         <section className="open">
-          <div className="brand"><p>Chord Maker</p><Appearance /></div>
+          <div className="brand"><p>Chord Maker</p>{corner}</div>
           <h1>Abre una canción y toca sus acordes</h1>
           {(songs || error) && drop}
           {network}
           {problem}
         </section>
         {links}
+        {models}
       </main>
     );
   }
@@ -158,7 +163,7 @@ export function Home({ notice }: { notice: string }) {
       <header className="shelf">
         <p>Chord Maker</p>
         <input type="search" aria-label="Buscar" placeholder="Buscar por título, artista o tonalidad" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <Appearance />
+        {corner}
       </header>
       <section className="library">
         <div className="heading">
@@ -194,6 +199,7 @@ export function Home({ notice }: { notice: string }) {
         {network}
       </section>
       {links}
+      {models}
       {answer && asked.action === "details" && <EditDetails {...answer} />}
       {answer && asked.action === "redetect" && <ConfirmRedetect {...answer} start={() => hearAgain(chosen.id)} />}
       {answer && asked.action === "earlier" && <EarlierVersions {...answer} />}

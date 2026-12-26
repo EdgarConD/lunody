@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import __version__, library, links, lyrics, melody, midi, pdf, reharmony, text, transpose
+from . import __version__, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose
 from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -129,6 +129,11 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     @app.get("/api/network")
     def network():
         return {"addresses": [f"http://{ip}:{port}" for ip in lan_addresses()] if lan else []}
+
+    @app.get("/api/models")
+    def installed_models():
+        fetched = data / lyrics.WEIGHTS
+        return {"models": models.installed(fetched), "folders": {"app": str(models.HERE), "fetched": str(fetched)}}
 
     def add(bring: Callable[[Path], tuple[Path, str]]) -> dict:
         """A new song. `bring` puts the file in the folder of the song, and says where it is and what to call it."""

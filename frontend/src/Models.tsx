@@ -1,0 +1,56 @@
+import { useEffect, useState } from "react";
+import { getModels, type Installed, type Model } from "./api";
+import { Dialog } from "./Dialog";
+import { sizeOf } from "./lyrics";
+
+const room = (bytes: number) => (bytes < 1e6 ? `${(bytes / 1e6).toFixed(1)} MB` : sizeOf(bytes));
+const total = (models: Model[]) => models.reduce((sum, model) => sum + model.size, 0);
+
+function state({ here, size }: Model): string {
+  return here === size ? "Instalado" : here ? `Descargado a medias, ${room(here)}` : "Sin descargar";
+}
+
+function Group({ title, about, folder, models }: { title: string; about: string; folder: string; models: Model[] }) {
+  return (
+    <section>
+      <h3>{title} <span>{sizeOf(total(models))}</span></h3>
+      <p>{about}</p>
+      <ul>
+        {models.map((model) => (
+          <li key={model.name}>
+            <h4>{model.use}</h4>
+            <p className="size"><b>{room(model.size)}</b> {state(model)}</p>
+            <p>{model.what}</p>
+            <p className="source">{model.link ? <a href={model.link} target="_blank" rel="noreferrer">{model.name}</a> : model.name}, de {model.by}. Licencia {model.licence}.</p>
+            {model.note && <p className="source">{model.note}</p>}
+          </li>
+        ))}
+      </ul>
+      {models.some((model) => model.here) && <p className="source">Están en <code>{folder}</code></p>}
+    </section>
+  );
+}
+
+/** What the app installs to listen to music, so nobody has to guess what is on their computer. */
+export function Models({ close }: { close: () => void }) {
+  const [found, setFound] = useState<Installed | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { getModels().then(setFound, (reason: Error) => setError(reason.message)); }, []);
+  return (
+    <Dialog title="Modelos instalados" close={close}>
+      <div className="models">
+        <p>Son los programas entrenados que escuchan tus canciones. Todos trabajan en la computadora donde está Chord Maker, sin enviar tu música a internet.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        {found && (
+          <>
+            <Group title="Vienen con la app" about="Se instalan junto con ella y hacen falta para usarla." folder={found.folders.app} models={found.models.filter((m) => !m.optional)} />
+            <Group title="Solo para la letra" about="Se descargan una vez, cuando pides la letra. Sin ellos, todo lo demás funciona igual." folder={found.folders.fetched} models={found.models.filter((m) => m.optional)} />
+            <p className="after">Las licencias MIT y Apache 2.0 permiten usar y compartir los modelos gratis, también con fines comerciales, si se conserva su aviso.</p>
+            <p>La app también instala otras cosas que no son modelos: ffmpeg, para abrir audio y video; bibliotecas de Python como onnxruntime, que pone en marcha los modelos; y grabaciones de instrumentos, con las que suenan los acordes.</p>
+          </>
+        )}
+        <div className="confirm"><button data-safe onClick={close}>Cerrar</button></div>
+      </div>
+    </Dialog>
+  );
+}

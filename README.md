@@ -53,6 +53,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Ideas de jazz:** en muchos acordes la app no recomienda cambiar nada, pero guarda ideas: un II–V hacia el acorde que sigue, un disminuido de paso, un bajo que camina, una inversión, una oncena o un dominante alterado. No llevan marca. "Análisis" dice en qué compases están; al tocar un compás se abren sus ideas. Si un lugar pone "nivel 3", sube el nivel para verlo.
 - **Jazz y la voz:** cada opción se compara con lo que canta la voz. Si la voz sostiene la raíz, recomienda la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`). Los acordes que pueden chocar llevan un `!`. Una nota corta que sigue por grado no cuenta como choque.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
+- **Modelos instalados:** el botón "Modelos", en la pantalla de canciones, muestra cada modelo que usa la app: para qué sirve, cuánto ocupa, si ya está descargado, en qué carpeta está, quién lo hizo y su licencia.
 - **Claro u oscuro:** se elige con el botón del círculo a medio llenar, en la pantalla de canciones, o en "Opciones" dentro de una. "Como el dispositivo" sigue lo que uses en Windows o en el iPad. Cada dispositivo recuerda lo suyo. El PDF sale siempre en blanco, para imprimirlo.
 
 ## Qué tan preciso es
@@ -100,6 +101,7 @@ Los sonidos de los acordes son notas grabadas, una cada tres semitonos (`fronten
 Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
 Los enlaces se descargan en `chordmaker/links.py`. Como cualquiera en tu red puede pegar uno, solo se conecta a direcciones públicas y solo abre formatos que no llevan a otros archivos.
 Los diagramas se calculan en la página: `frontend/src/piano.ts` reparte las notas entre las manos y `frontend/src/guitar.ts` busca la posición más fácil, salvo las que todo el mundo aprende, que están en una lista.
+La lista de modelos está en `chordmaker/models.py`. Una prueba falla si se añade un modelo sin ponerlo ahí.
 La letra está en `chordmaker/lyrics.py`: `writer.py` la escribe a partir de la voz separada, `placer.py` busca cuándo suena cada palabra y `languages.py` reconoce el idioma. Los dos modelos no vienen con la app: `weights.py` los descarga una vez en la carpeta `models` de tus canciones, en una versión fija y comprobando cada archivo.
 Cada canción guarda su letra en `lyrics.json`, y en `letters.npz` lo que se oyó en la voz, para que una corrección se coloque enseguida.
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.

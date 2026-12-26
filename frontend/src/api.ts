@@ -99,3 +99,11 @@ export const getLyrics = (id: string): Promise<Lyrics> => call(`/${id}/lyrics`).
 export const hearLyrics = (id: string, language: string | null): Promise<Lyrics> => call(`/${id}/lyrics`, json("POST", { language })).then((r) => r.json());
 /** Gives the lyrics written by a person, to find when each word is sung. */
 export const giveLyrics = (id: string, text: string): Promise<Lyrics> => call(`/${id}/lyrics`, json("PUT", { text })).then((r) => r.json());
+
+/** Something trained that the app uses to listen. `here` is how many of its bytes are on the computer now, and `note` what its licence leaves unclear or what else there is to know. */
+export interface Model { use: string; name: string; what: string; by: string; licence: string; link?: string; note?: string; size: number; here: number; optional: boolean }
+export interface Installed { models: Model[]; folders: { app: string; fetched: string } }
+export const getModels = (): Promise<Installed> => fetch("/api/models").then((r) => {
+  if (!r.ok) throw new Error();
+  return r.json();
+}).catch(() => { throw new Error("No se pudo leer la lista. Comprueba que la ventana de Chord Maker siga abierta y vuelve a intentarlo."); });

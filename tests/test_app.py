@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, audio, chords, harmony, languages, lettering, links, lyrics, melody, midi, notes, pdf, placer, refine, reharmony, store, text, transpose, weights, writer
+from chordmaker import analysis, audio, chords, harmony, languages, lettering, links, lyrics, melody, midi, models, notes, pdf, placer, refine, reharmony, store, text, transpose, weights, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1444,3 +1444,20 @@ def test_a_correction_does_not_wait_for_another_song(tmp_path):
     free.set()
     desk.listening.shutdown()
     assert desk.saved(first)
+
+
+def test_every_model_is_listed_with_its_size_and_licence(tmp_path):
+    page = TestClient(create_app(tmp_path), base_url="http://localhost")
+    found = page.get("/api/models").json()
+    shipped = {p.name: p.stat().st_size for p in models.HERE.iterdir()}
+    assert sorted(name for m in models.MODELS for name in m.get("files", [])) == sorted(shipped)  # a new one has to be told too
+    assert sorted(m["folder"] for m in models.MODELS if "folder" in m) == sorted(weights.FOLDERS)
+    assert all(m[k] for m in found["models"] for k in ("use", "name", "what", "by", "licence", "size"))
+    assert sum(m["size"] for m in found["models"] if not m["optional"]) == sum(shipped.values())
+    assert {m["here"] == m["size"] for m in found["models"] if not m["optional"]} == {True}
+    assert {m["here"] for m in found["models"] if m["optional"]} == {0}
+    letters = tmp_path / "models" / "placer" / "tokens.txt"
+    letters.parent.mkdir(parents=True)
+    letters.write_bytes(b"x")  # only complete files get their name
+    now = {m["name"]: m["here"] for m in page.get("/api/models").json()["models"]}
+    assert now["Omnilingual ASR CTC 300M"] == weights.PLACER[2]["tokens.txt"][0] and now["Qwen3-ASR 1.7B"] == 0

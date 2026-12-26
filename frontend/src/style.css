@@ -85,6 +85,7 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 /* Home, before the first song */
 .open { min-height: 100vh; background: var(--petrol); color: var(--on-petrol); padding: 1.5rem max(1.5rem, calc(50vw - 34rem)) 3.5rem; }
 .brand { display: flex; align-items: center; justify-content: space-between; margin: 0 0 3rem; }
+.corner { display: flex; gap: 0.5rem; }
 .brand p, .shelf p { margin: 0; font-weight: 700; font-stretch: 115%; white-space: nowrap; }
 .open h1 { margin: 0 0 2rem; max-width: 14ch; font-size: clamp(2.6rem, 7vw, 5rem); line-height: 0.98; font-weight: 800; font-stretch: 75%; letter-spacing: -0.01em; }
 .drop { position: relative; display: grid; justify-items: start; align-content: center; gap: 0.6rem; min-height: 11rem; padding: 1.5rem; }
@@ -241,6 +242,20 @@ dialog .confirm { margin-top: 1.2rem; }
 .fields textarea { resize: vertical; line-height: 1.4; }
 .fields .error, .fields p { margin: 0; }
 .fields .confirm { margin-top: 0.3rem; }
+dialog:has(.models) { width: min(46rem, calc(100vw - 2rem)); }
+.models p { margin: 0 0 0.5rem; }
+.models h3 { display: flex; justify-content: space-between; margin: 1.6rem 0 0.2rem; font-size: 1.2rem; font-stretch: 85%; }
+.models ul { margin: 0.8rem 0; padding: 0; list-style: none; }
+.models li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.15rem 1rem; padding: 0.8rem 0; border-top: 1px solid var(--line); }
+.models li:last-child { border-bottom: 1px solid var(--line); }
+.models li > * { grid-column: 1 / -1; margin: 0; }
+.models h4 { grid-column: 1; font-size: 1.05rem; }
+.models .size { grid-area: 1 / 2; color: var(--soft); font-variant-numeric: tabular-nums; }
+.models .size b { margin-right: 0.4rem; color: var(--ink); }
+.models .source { color: var(--soft); font-size: 0.92rem; }
+.models a { color: var(--accent); text-underline-offset: 0.2em; }
+.models .after { margin-top: 1.6rem; }
+.models code { overflow-wrap: anywhere; }
 .versions-kept { margin: 0; padding: 0; list-style: none; }
 .versions-kept li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }
 .versions-kept b { display: block; }
