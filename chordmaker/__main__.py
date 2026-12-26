@@ -8,7 +8,8 @@ import uvicorn
 
 from . import NAME, window
 from .door import Door
-from .server import create_app, default_data
+from .place import library
+from .server import create_app
 from .translate import language, of_system, tr
 
 
@@ -16,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser(prog="chordmaker", description=NAME)
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true")
-    parser.add_argument("--lan", action="store_true", help="also open the app to phones and tablets on the same network, by https on the next port")
+    parser.add_argument("--lan", action="store_true", help="also open the app to phones and tablets on the same network, and by https on the next port, for their microphone")
     parser.add_argument("--window", action="store_true", help="the program that opens the app on Windows uses this to talk to it")
     args = parser.parse_args()
     language.set(of_system())
@@ -26,14 +27,14 @@ def main():
         if args.window:
             return window.say(taken=url)
         sys.exit("\n  " + tr("El puerto {port} está ocupado. Quizá {name} ya está abierto: {url}", port=args.port, name=NAME, url=url) + "\n")
-    data = default_data()
+    data = library()
     app = create_app(data, args.port)
     door = Door(app, data, args.port)
     here = socket.create_server(("127.0.0.1", args.port))
     if args.lan:
         door.open()
     if args.window:
-        window.say(url=url)
+        window.say(url=url, library=str(data))
         window.say_devices(door)
         threading.Thread(target=window.obey, args=(requests, door), daemon=True).start()
     else:
@@ -62,8 +63,6 @@ def greet(url: str, door: Door | None) -> None:
             print("  " + tr("Si no abre, prueba con:") + " " + "  ".join(door.addresses[1:]))
         if door.problem:
             print("\n  " + tr("Sin conexión segura ({reason}). Lo demás funciona, menos el micrófono en otros dispositivos.", reason=door.problem))
-        elif door.addresses:
-            print("\n  " + tr("La primera vez Safari avisa que no conoce la página: toca Mostrar detalles y luego visitar este sitio web."))
         print("\n  " + tr("Mientras esta ventana siga abierta, cualquiera en tu red puede ver y cambiar tus canciones."))
     print("\n  " + tr("Cierra esta ventana para apagarlo.") + "\n")
 

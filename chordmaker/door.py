@@ -11,8 +11,8 @@ from .network import lan_addresses
 
 
 class Door:
-    """Each device needs only one address, the https one, because without it browsers do not lend the microphone.
-    The http one stays for the links people already have, and the app sends them to the other."""
+    """Each device needs only one address, the http one. Browsers lend the microphone only by https, so the page goes there when someone wants to sing:
+    the first time they warn that they do not know the certificate, and a phone that a company manages may not let its owner go on."""
 
     def __init__(self, app: FastAPI, data: Path, port: int):
         self.app, self.data, self.port = app, data, port
@@ -28,7 +28,7 @@ class Door:
         plain, state = [], self.app.state
         for ip in found:
             try:
-                plain.append(socket.create_server((ip, self.port)))
+                plain.append((ip, socket.create_server((ip, self.port))))
             except OSError:  # a network that has just gone, for example
                 pass
         try:
@@ -40,10 +40,8 @@ class Door:
             state.secure, self.problem = False, str(reason)
         state.lan = True
         if plain:
-            self.serve(plain)
-        if state.secure or plain:
-            scheme, port = ("https", self.port + 1) if state.secure else ("http", self.port)
-            self.addresses = [f"{scheme}://{ip}:{port}" for ip in found]
+            self.serve([one for _, one in plain])
+            self.addresses = [f"http://{ip}:{self.port}" for ip, _ in plain]
 
     def serve(self, sockets: list[socket.socket], **how) -> None:
         server = uvicorn.Server(uvicorn.Config(self.app, log_level="warning", **how))

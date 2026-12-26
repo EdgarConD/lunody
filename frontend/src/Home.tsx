@@ -23,10 +23,13 @@ const ICONS: Record<View, string> = { cards: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H
 /** The songs as they were last seen, to show them at once on coming back from one. */
 let seen: SongSummary[] | null = null;
 
+/** The address of the list of models and credits, which the program for Windows opens. */
+export const MODELS = "#models";
+
 export function Home({ notice }: { notice: string }) {
   const [songs, setSongs] = useState(seen);
   const [linking, setLinking] = useState(false);
-  const [listing, setListing] = useState(false);
+  const [listing, setListing] = useState(location.hash === MODELS);
   const [{ wants, always }, setAnswer] = useState(savedWants);
   /** What waits to know what to get of it. Empty when the person only changes the answer. */
   const [asking, setAsking] = useState<{ files: File[]; links: string[]; known: number } | null>(null);
@@ -172,7 +175,7 @@ export function Home({ notice }: { notice: string }) {
     </>
   );
   const corner = <div className="corner"><button onClick={() => setListing(true)}>{tr("Modelos")}</button><Language /><Appearance /></div>;
-  const models = listing && <Models close={() => setListing(false)} />;
+  const models = listing && <Models close={() => { setListing(false); history.replaceState(null, "", location.pathname); }} />;
   const links = linking && (
     <AddLinks start={adding.refused.flatMap((one) => one.link ?? [])} close={() => setLinking(false)}
       add={(found) => { setLinking(false); setError(""); ask({ files: [], links: found, known: 0 }); }} />

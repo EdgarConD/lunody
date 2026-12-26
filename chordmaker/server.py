@@ -1,7 +1,6 @@
 """Local web server: the API and the built interface."""
 import math
 import mimetypes
-import os
 import secrets
 import shutil
 import subprocess
@@ -15,7 +14,7 @@ from urllib.parse import urlsplit
 
 import imageio_ffmpeg
 from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
@@ -24,7 +23,7 @@ from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, encode, has_video
 from .harmony import NO_CHORD, QUALITIES
 from .library import HEARD, new_chart
-from .network import allowed_host, is_lan, lan_addresses
+from .network import allowed_host, lan_addresses
 from .store import Store, swap
 from .translate import closest, language, tr
 from .work import Dropped, Work, breathe
@@ -122,8 +121,6 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         language.set(closest(request.headers.get("accept-language", "").split(",")))
         if not allowed_host(host, app.state.lan) or (origin and urlsplit(origin).netloc != host):
             return JSONResponse({"detail": "forbidden"}, 403)
-        if app.state.secure and request.url.scheme == "http" and is_lan(request.url.hostname or ""):
-            return RedirectResponse(request.url.replace(scheme="https", port=port + 1), 307)
         response = await call_next(request)
         if request.url.path in ("/", "/index.html"):
             response.headers["Cache-Control"] = "no-cache"  # so an update is seen on the next visit
@@ -145,8 +142,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     @app.get("/api/network")
     def network():
         """`secure` is the port of the https address, where other devices lend their microphone."""
-        scheme, door = ("https", port + 1) if app.state.secure else ("http", port)
-        return {"addresses": [f"{scheme}://{ip}:{door}" for ip in lan_addresses()] if app.state.lan else [], "secure": port + 1 if app.state.secure else None}
+        return {"addresses": [f"http://{ip}:{port}" for ip in lan_addresses()] if app.state.lan else [], "secure": port + 1 if app.state.secure else None}
 
     @app.get("/api/models")
     def installed_models():
@@ -405,7 +401,3 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     if web.is_dir():
         app.mount("/", StaticFiles(directory=web, html=True))
     return app
-
-
-def default_data() -> Path:
-    return Path(os.environ.get("CHORD_MAKER_DATA") or Path.home() / "Chord Maker")

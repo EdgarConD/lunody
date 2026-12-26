@@ -3,10 +3,16 @@ using System.Globalization;
 
 namespace Harmoscope;
 
-/// <summary>The window in the language of Windows. As in the rest of the app, the code has its texts in Spanish. Without that language, English.</summary>
+/// <summary>The window in the language the person chose, or the one of Windows, or English. As in the rest of the app, the code has its texts in Spanish.</summary>
 static class Texts
 {
-    static readonly string Language = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+    /// <summary>Each one by its own name, as in translate.ts.</summary>
+    public static readonly Dictionary<string, string> Languages = new() { ["es"] = "Español", ["en"] = "English", ["zh"] = "中文" };
+
+    static string language = Known(Settings.Language) ?? Known(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) ?? "en";
+    public static string Language { get => language; set => language = Known(value) ?? language; }
+    static string? Known(string? one) => one != null && Languages.ContainsKey(one) ? one : null;
+
     public static bool Chinese => Language == "zh";
 
     public static string T(string text, params object[] values)
@@ -25,8 +31,8 @@ static class Texts
         ["Harmoscope necesita descargar esto una sola vez, unos {0} MB:"] = ("Harmoscope needs to download this just once, about {0} MB:", "Harmoscope 需要下载以下内容，只需一次，约 {0} MB："),
         ["Python {0}, de sus autores (nuget.org)"] = ("Python {0}, from its authors (nuget.org)", "Python {0}，由其作者发布（nuget.org）"),
         ["Los paquetes que analizan el audio (pypi.org)"] = ("The packages that analyse the audio (pypi.org)", "分析音频所需的软件包（pypi.org）"),
-        ["Todo queda dentro de esta carpeta, sin permisos de administrador. Para quitarlo, borra la carpeta: tus canciones están en otra."] =
-            ("Everything stays inside this folder, with no administrator rights. To remove it, delete the folder: your songs are in another one.", "所有内容都保存在这个文件夹里，不需要管理员权限。删除文件夹即可卸载，你的歌曲保存在另一个文件夹中。"),
+        ["Todo queda dentro de esta carpeta, sin permisos de administrador. Se quita desde esta ventana o desde las aplicaciones de Windows."] =
+            ("Everything stays inside this folder, with no administrator rights. You can remove it from this window or from the apps list of Windows.", "所有内容都保存在这个文件夹里，不需要管理员权限。可以在这个窗口或 Windows 的应用列表中卸载。"),
         ["Descargar y abrir"] = ("Download and open", "下载并打开"),
         ["Preparando Harmoscope"] = ("Getting Harmoscope ready", "正在准备 Harmoscope"),
         ["Actualizando lo que usa Harmoscope"] = ("Updating what Harmoscope uses", "正在更新 Harmoscope 所需的组件"),
@@ -51,8 +57,6 @@ static class Texts
             ("While this is on, anyone on your Wi-Fi can see and change your songs.", "开启期间，同一 Wi-Fi 中的任何人都能查看和修改你的歌曲。"),
         ["Con el mismo wifi, apunta la cámara al código o escribe en el navegador:"] =
             ("On the same Wi-Fi, point the camera at the code or type this in the browser:", "连接同一个 Wi-Fi，用相机扫描二维码，或在浏览器中输入："),
-        ["La primera vez, Safari avisa que no conoce la página. Toca \"Mostrar detalles\" y luego \"visitar este sitio web\"."] =
-            ("The first time, Safari warns that it does not know the page. Tap \"Show Details\" and then \"visit this website\".", "第一次打开时，Safari 会提示不认识这个页面。请点“显示详细信息”，再点“访问此网站”。"),
         ["No hay conexión segura, así que el micrófono no funcionará en otros dispositivos. Lo demás sí."] =
             ("There is no secure connection, so the microphone will not work on other devices. Everything else will.", "无法建立安全连接，因此其他设备上不能使用麦克风，其余功能正常。"),
         ["Si Windows pregunta por el firewall, permite las redes privadas."] = ("If Windows asks about the firewall, allow private networks.", "如果 Windows 弹出防火墙提示，请允许专用网络。"),
@@ -61,9 +65,28 @@ static class Texts
         ["¿No abre?"] = ("It does not open?", "打不开？"),
         ["Tu computadora está en más de una red. Prueba con:"] = ("Your computer is on more than one network. Try:", "你的电脑连接了多个网络，请试试："),
         ["Al cerrar esta ventana, Harmoscope se apaga."] = ("Closing this window turns Harmoscope off.", "关闭这个窗口后，Harmoscope 会停止运行。"),
-        ["Carpeta de canciones"] = ("Songs folder", "歌曲文件夹"),
-        ["Código en GitHub"] = ("Code on GitHub", "GitHub 源代码"),
-        ["Donar en Ko-fi"] = ("Donate on Ko-fi", "在 Ko-fi 上捐赠"),
+        ["Idioma"] = ("Language", "语言"),
+        ["Apoyar Harmoscope en Ko-fi"] = ("Support Harmoscope on Ko-fi", "在 Ko-fi 上支持 Harmoscope"),
+        ["Canciones"] = ("Songs", "歌曲"),
+        ["Modelos y créditos"] = ("Models and credits", "模型与致谢"),
+        ["Licencias"] = ("Licences", "许可证"),
+        ["Código"] = ("Code", "源代码"),
+        ["Desinstalar"] = ("Uninstall", "卸载"),
+        ["Desinstalar Harmoscope"] = ("Uninstall Harmoscope", "卸载 Harmoscope"),
+        ["Se borra el programa, con Python y todo lo que descargó, de esta carpeta:"] = ("The program is deleted from this folder, with Python and everything it downloaded:", "将从以下文件夹中删除程序、Python 以及所有下载的内容："),
+        ["Se borra lo que el programa descargó en esta carpeta. El código se queda, porque es un repositorio de git:"] =
+            ("What the program downloaded in this folder is deleted. The code stays, because it is a git repository:", "将删除程序在这个文件夹中下载的内容。由于它是一个 git 仓库，代码会保留："),
+        ["Son {0} MB."] = ("It is {0} MB.", "共 {0} MB。"),
+        ["Borrar también mis canciones ({0})"] = ("Delete my songs too ({0})", "同时删除我的歌曲（{0}）"),
+        ["Se conservan, con los acordes que corregiste, y vuelven a aparecer si instalas Harmoscope otra vez."] =
+            ("They are kept, with the chords you corrected, and come back if you install Harmoscope again.", "歌曲和你修改过的和弦都会保留，重新安装 Harmoscope 后会再次出现。"),
+        ["Se borran para siempre, con los acordes que corregiste. No se pueden recuperar."] = ("They are deleted for good, with the chords you corrected. They cannot be recovered.", "歌曲和你修改过的和弦会被永久删除，无法恢复。"),
+        ["Desinstalando Harmoscope"] = ("Uninstalling Harmoscope", "正在卸载 Harmoscope"),
+        ["Harmoscope se desinstaló"] = ("Harmoscope was uninstalled", "Harmoscope 已卸载"),
+        ["Gracias por usarlo."] = ("Thank you for using it.", "感谢使用。"),
+        ["Tus canciones siguen en:"] = ("Your songs are still in:", "你的歌曲仍保存在："),
+        ["Cerrar"] = ("Close", "关闭"),
+        ["No se pudo quitar todo"] = ("Not everything could be removed", "未能全部删除"),
         ["Harmoscope ya estaba abierto"] = ("Harmoscope was already open", "Harmoscope 已经在运行"),
         ["Puedes usarlo así. Para manejarlo desde aquí, cierra la otra ventana de Harmoscope y pulsa \"Volver a intentarlo\"."] =
             ("You can use it as it is. To handle it from here, close the other Harmoscope window and press \"Try again\".", "可以直接使用。如果想在这里管理，请关闭另一个 Harmoscope 窗口，再点“重试”。"),

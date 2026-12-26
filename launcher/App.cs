@@ -32,6 +32,16 @@ sealed class App
     public bool UpToDate => Installed && File.ReadAllText(Stamp).Trim() == Needs;
     public void MarkInstalled() => File.WriteAllText(Stamp, Needs);
 
+    /// <summary>The environment of Python has the whole path of the Python that came with the app, which stops being true when the person moves the folder or changes its name.</summary>
+    public void FollowFolder()
+    {
+        var file = At(".venv", "pyvenv.cfg");
+        if (!File.Exists(file) || !File.Exists(At(".python", "tools", "python.exe"))) return;
+        var said = File.ReadAllText(file);
+        var before = Regex.Match(said, @"^home = (.+)\\\.python\\tools\s*$", RegexOptions.Multiline).Groups[1].Value;
+        if (before != "" && before != Folder.TrimEnd('\\')) File.WriteAllText(file, said.Replace(before, Folder.TrimEnd('\\')));
+    }
+
     string Needs
     {
         get
@@ -42,33 +52,16 @@ sealed class App
         }
     }
 
-    /// <summary>The songs of the person, as default_data() in server.py says.</summary>
-    public static string Songs
+    /// <summary>Where the songs of the person can be, as place.py says: now, and until version 0.41.</summary>
+    public static string[] Libraries
     {
         get
         {
             var chosen = Environment.GetEnvironmentVariable("CHORD_MAKER_DATA");
-            return string.IsNullOrEmpty(chosen) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Chord Maker") : chosen;
+            return !string.IsNullOrEmpty(chosen) ? [chosen]
+                : [Path.Combine(Settings.Folder, "library"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Chord Maker")];
         }
     }
-
-    /// <summary>Whether the person lets other devices in. It is remembered for the next time.</summary>
-    public static bool Devices
-    {
-        get => File.Exists(DevicesFile);
-        set
-        {
-            try
-            {
-                Directory.CreateDirectory(Songs);
-                if (value) File.WriteAllText(DevicesFile, "");
-                else File.Delete(DevicesFile);
-            }
-            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { } // it only means asking again next time
-        }
-    }
-
-    static string DevicesFile => Path.Combine(Songs, "other-devices");
 
     public string At(params string[] parts) => Path.Combine(Folder, Path.Combine(parts));
     string Said(string name) => Regex.Match(about, $"^{name} = \"(.*)\"", RegexOptions.Multiline).Groups[1].Value;

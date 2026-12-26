@@ -19,8 +19,11 @@ sealed class MainWindow : Form
     readonly App app;
     readonly FlowLayoutPanel page = new() { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink };
     readonly StringBuilder details = new();
+    readonly Tongue tongue;
     Server? server;
     CancellationTokenSource? installing;
+    Devices? lastDevices;
+    Action? again; // shows once more what is on screen, in another language
 
     // The parts of what is on screen that change while it is there.
     Label? step;
@@ -28,7 +31,7 @@ sealed class MainWindow : Form
     TextBox? log;
     FlowLayoutPanel? devices;
 
-    public MainWindow(App app, Icon? icon)
+    public MainWindow(App app, Icon? icon, Action<MainWindow> begin)
     {
         this.app = app;
         Text = "Harmoscope";
@@ -43,20 +46,24 @@ sealed class MainWindow : Form
         ClientSize = new Size(Inside + 2 * Side, Look.Px(420));
         var header = new Panel { Dock = DockStyle.Top, Height = Look.Px(64), BackColor = Look.Header };
         header.Paint += PaintHeader;
+        header.Controls.Add(tongue = new Tongue(() => again?.Invoke()) { TabIndex = 1 });
+        tongue.Location = new Point(Inside + 2 * Side - Look.Px(20) - tongue.Width, (header.Height - tongue.Height) / 2);
         page.Location = new Point(Side, header.Height + Look.Px(22));
         page.SizeChanged += (_, _) => FitHeight();
         Controls.Add(page);
         Controls.Add(header);
         HandleCreated += (_, _) => Look.DarkenBar(Handle);
-        Shown += (_, _) => Begin();
+        Shown += (_, _) => begin(this);
     }
 
     void PaintHeader(object sender, PaintEventArgs e)
     {
         var (width, height) = (((Control)sender).Width, ((Control)sender).Height);
         Look.Mark(e.Graphics, Side, Look.Px(14), Look.Px(36));
-        TextRenderer.DrawText(e.Graphics, "harmoscope", Look.Title, new Rectangle(Side + Look.Px(46), 0, width, height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(e.Graphics, app.Version, Look.Small, new Rectangle(0, 0, width - Side, height), Look.HeaderSoft, TextFormatFlags.VerticalCenter | TextFormatFlags.Right);
+        var (left, plain) = (Side + Look.Px(46), TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
+        TextRenderer.DrawText(e.Graphics, "harmoscope", Look.Title, new Rectangle(left, 0, width, height), Color.White, plain);
+        left += TextRenderer.MeasureText(e.Graphics, "harmoscope", Look.Title, new Size(width, height), plain).Width + Look.Px(10);
+        TextRenderer.DrawText(e.Graphics, app.Version, Look.Small, new Rectangle(left, Look.Px(3), width, height), Look.HeaderSoft, plain);
     }
 
     void FitHeight()
@@ -70,18 +77,24 @@ sealed class MainWindow : Form
 
     // What it does
 
-    void Begin()
+    public void Begin()
     {
+        again = Begin;
         if (!app.Exists) Show(Title(T("Falta la carpeta de Harmoscope")), Words(T("Este programa abre los archivos que tiene al lado. Déjalo en la carpeta de Harmoscope. Para tenerlo en el escritorio, crea un acceso directo.")));
         else if (!app.Installed) Offer();
-        else if (!app.UpToDate) Install();
-        else Open();
+        else
+        {
+            try { app.FollowFolder(); }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { Log(problem.Message); } // if it matters, opening it will say so
+            if (app.UpToDate) Open();
+            else Install();
+        }
     }
 
     async void Install()
     {
         var before = app.Installed;
-        Working(T(before ? "Actualizando lo que usa Harmoscope" : "Preparando Harmoscope"), T(before ? "Esta versión necesita revisar sus paquetes." : "Solo pasa la primera vez."));
+        Working(before);
         using var stop = installing = new CancellationTokenSource();
         try
         {
@@ -94,7 +107,7 @@ sealed class MainWindow : Form
             Log(problem.Message);
             if (IsDisposed) return;
             if (before) Open(); // without internet, what there was may well be enough
-            else Trouble(T("No se pudo preparar Harmoscope"), problem.Message);
+            else Trouble("No se pudo preparar Harmoscope", () => problem.Message);
         }
         finally { installing = null; }
     }
@@ -102,15 +115,17 @@ sealed class MainWindow : Form
     void Open()
     {
         server?.Dispose();
-        Show(Title(T("Abriendo Harmoscope")), Space(6), bar = new Progress(Inside));
+        Opening();
+        System.Threading.Tasks.Task.Run(() => Uninstaller.Register(app));
         var mine = server = new Server(app, Log);
         void when(Action act) => Later(() => { if (server == mine) act(); });
-        mine.Opened += () => when(() => { Running(mine.Url!); Go(mine.Url!); });
+        mine.Opened += () => when(() => { Running(mine); Go(mine.Url!); });
         mine.DevicesChanged += now => when(() => ShowDevices(now));
         mine.Taken += url => when(() => AlreadyThere(url));
-        mine.Failed += () => when(() => Trouble(T("No se pudo abrir Harmoscope"), T("Harmoscope se detuvo sin avisar.")));
-        try { mine.Start(App.Devices); }
-        catch (System.ComponentModel.Win32Exception problem) { Trouble(T("No se pudo abrir Harmoscope"), problem.Message); }
+        mine.Failed += () => when(() => Trouble("No se pudo abrir Harmoscope", () => T("Harmoscope se detuvo sin avisar.")));
+        lastDevices = null;
+        try { mine.Start(Settings.Devices); }
+        catch (System.ComponentModel.Win32Exception problem) { Trouble("No se pudo abrir Harmoscope", () => problem.Message); }
     }
 
     static void Go(string address)
@@ -119,17 +134,50 @@ sealed class MainWindow : Form
         catch (System.ComponentModel.Win32Exception) { } // without a browser, the address can still be copied
     }
 
-    static void OpenSongs()
+    public void AskToUninstall()
     {
-        Directory.CreateDirectory(App.Songs);
-        Go(App.Songs);
+        if (!app.Exists) { Begin(); return; }
+        Farewell(new Uninstaller(app), false);
     }
+
+    void Uninstall(bool songs)
+    {
+        if (!MayStop()) return;
+        server?.Dispose();
+        server = null;
+        try { Uninstaller.Leave(app, songs); }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception) { Trouble("No se pudo quitar todo", () => problem.Message); return; }
+        Close();
+    }
+
+    /// <summary>In the copy that is left alone to do it.</summary>
+    public async void Remove(bool songs)
+    {
+        again = null; // it takes a moment
+        Show(Title(T("Desinstalando Harmoscope")), Space(6), bar = new Progress(Inside));
+        try
+        {
+            var kept = removal ??= new Uninstaller(app);
+            await System.Threading.Tasks.Task.Run(() => kept.Remove(songs));
+            Gone(songs || kept.Songs == 0 ? null : kept.Libraries.First(Directory.Exists));
+        }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            Show(Title(T("No se pudo quitar todo")), Words(problem.Message, Look.Berry), Space(10),
+                Row(new Push(T("Volver a intentarlo"), Kind.Main, () => Remove(songs)), new Push(T("Cerrar"), Kind.Plain, Close)));
+        }
+    }
+
+    Uninstaller? removal;
+
+    /// <summary>Asks before losing a song that is being listened to.</summary>
+    bool MayStop() => server?.Busy() is not (> 0 and var songs)
+        || MessageBox.Show(this, songs == 1 ? T("Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Harmoscope?") : T("Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Harmoscope?", songs),
+            "Harmoscope", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (e.CloseReason == CloseReason.UserClosing && server?.Busy() is > 0 and var songs)
-            e.Cancel = MessageBox.Show(this, songs == 1 ? T("Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Harmoscope?") : T("Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Harmoscope?", songs),
-                "Harmoscope", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes;
+        if (e.CloseReason == CloseReason.UserClosing) e.Cancel = !MayStop();
         if (!e.Cancel)
         {
             installing?.Cancel();
@@ -144,6 +192,7 @@ sealed class MainWindow : Form
         {
             if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
             Activate();
+            if (m.WParam != IntPtr.Zero && installing == null && app.Exists) AskToUninstall();
         }
         base.WndProc(ref m);
     }
@@ -163,19 +212,35 @@ sealed class MainWindow : Form
 
     // What it shows
 
-    void Offer() => Show(
-        Title(T("Antes de empezar")),
-        Words(T("Harmoscope necesita descargar esto una sola vez, unos {0} MB:", Installer.TotalSize)),
-        Words("•  " + T("Python {0}, de sus autores (nuget.org)", Installer.PythonVersion)),
-        Words("•  " + T("Los paquetes que analizan el audio (pypi.org)")),
-        Words(T("Todo queda dentro de esta carpeta, sin permisos de administrador. Para quitarlo, borra la carpeta: tus canciones están en otra."), Look.Soft),
-        Space(10),
-        new Push(T("Descargar y abrir"), true, Install),
-        Links());
+    void Offer()
+    {
+        again = Offer;
+        Show(
+            Title(T("Antes de empezar")),
+            Words(T("Harmoscope necesita descargar esto una sola vez, unos {0} MB:", Installer.TotalSize)),
+            Words("•  " + T("Python {0}, de sus autores (nuget.org)", Installer.PythonVersion)),
+            Words("•  " + T("Los paquetes que analizan el audio (pypi.org)")),
+            Words(T("Todo queda dentro de esta carpeta, sin permisos de administrador. Se quita desde esta ventana o desde las aplicaciones de Windows."), Look.Soft),
+            Space(10),
+            new Push(T("Descargar y abrir"), Kind.Main, Install),
+            Foot());
+    }
 
-    void Working(string title, string why) => Show(
-        Title(title), Words(why, Look.Soft), Space(10), bar = new Progress(Inside), Space(4), step = Words(" "), Space(4),
-        Row(new Push(T("Cancelar"), false, () => installing?.Cancel()), Details()));
+    void Working(bool before)
+    {
+        again = () => Working(before);
+        Show(
+            Title(T(before ? "Actualizando lo que usa Harmoscope" : "Preparando Harmoscope")),
+            Words(T(before ? "Esta versión necesita revisar sus paquetes." : "Solo pasa la primera vez."), Look.Soft),
+            Space(10), bar = new Progress(Inside), Space(4), step = Words(" "), Space(4),
+            Row(new Push(T("Cancelar"), Kind.Plain, () => installing?.Cancel()), Details()));
+    }
+
+    void Opening()
+    {
+        again = Opening;
+        Show(Title(T("Abriendo Harmoscope")), Space(6), bar = new Progress(Inside));
+    }
 
     void Advance(string doing, double share)
     {
@@ -184,25 +249,29 @@ sealed class MainWindow : Form
         bar.Share = share;
     }
 
-    void Running(string url)
+    void Running(Server mine)
     {
+        again = () => Running(mine);
+        var url = mine.Url!;
         devices = Stack();
         Show(
             Title(T("Harmoscope está abierto")),
-            Row(new Push(T("Abrir en el navegador"), true, () => Go(url)), Address(url, false)),
+            Row(new Push(T("Abrir en el navegador"), Kind.Main, () => Go(url)), Address(url, false)),
             Words(T("Al cerrar esta ventana, Harmoscope se apaga."), Look.Soft),
-            Rule(), devices, Links());
+            Rule(), devices, Foot());
+        if (lastDevices != null) ShowDevices(lastDevices);
     }
 
     void ShowDevices(Devices now)
     {
+        lastDevices = now;
         if (devices is not { IsDisposed: false }) return;
         var parts = new List<Control>
         {
             Words(T("En el iPad u otro dispositivo"), Look.Ink, Look.Bold),
-            new Switch(T("Permitir otros dispositivos de mi wifi"), App.Devices, Inside, yes => { App.Devices = yes; server?.LetDevicesIn(yes); }),
+            new Switch(T("Permitir otros dispositivos de mi wifi"), Settings.Devices, Inside, yes => { Settings.Devices = yes; server?.LetDevicesIn(yes); }),
         };
-        if (App.Devices && now.Address == null) parts.Add(Words(T("No se encontró ninguna red. Conecta la computadora al wifi y vuelve a activarlo."), Look.Berry));
+        if (Settings.Devices && now.Address == null) parts.Add(Words(T("No se encontró ninguna red. Conecta la computadora al wifi y vuelve a activarlo."), Look.Berry));
         else if (now.Address != null)
         {
             var code = new Code(now.Code, now.Address, Look.Px(148));
@@ -212,11 +281,10 @@ sealed class MainWindow : Form
             if (now.Others.Length > 0) beside.Controls.Add(Reveal(T("¿No abre?"), T("Tu computadora está en más de una red. Prueba con:") + "\n" + string.Join("\n", now.Others), room));
             parts.AddRange([
                 Space(8), Row(code, beside), Space(6),
-                now.Problem == "" ? Words(T("La primera vez, Safari avisa que no conoce la página. Toca \"Mostrar detalles\" y luego \"visitar este sitio web\"."))
-                    : Words(T("No hay conexión segura, así que el micrófono no funcionará en otros dispositivos. Lo demás sí."), Look.Berry),
                 Words(T("Si Windows pregunta por el firewall, permite las redes privadas."), Look.Soft),
                 Words(T("Mientras esté activado, cualquiera en tu wifi puede ver y cambiar tus canciones."), Look.Soft),
             ]);
+            if (now.Problem != "") parts.Add(Words(T("No hay conexión segura, así que el micrófono no funcionará en otros dispositivos. Lo demás sí."), Look.Berry));
             if (now.Problem != "") Log(now.Problem);
         }
         var typing = devices.ContainsFocus;
@@ -226,16 +294,64 @@ sealed class MainWindow : Form
 
     void AlreadyThere(string url)
     {
-        if (!Server.IsHarmoscope(url)) { Trouble(T("No se pudo abrir Harmoscope"), T("Otro programa ya usa su dirección, {0}. Ciérralo y vuelve a intentarlo.", url)); return; }
+        if (!Server.IsHarmoscope(url)) { Trouble("No se pudo abrir Harmoscope", () => T("Otro programa ya usa su dirección, {0}. Ciérralo y vuelve a intentarlo.", url)); return; }
+        again = () => AlreadyThere(url);
         Show(
             Title(T("Harmoscope ya estaba abierto")),
             Words(T("Puedes usarlo así. Para manejarlo desde aquí, cierra la otra ventana de Harmoscope y pulsa \"Volver a intentarlo\".")),
-            Space(10), Row(new Push(T("Abrir en el navegador"), true, () => Go(url)), new Push(T("Volver a intentarlo"), false, Begin)), Links());
+            Space(10), Row(new Push(T("Abrir en el navegador"), Kind.Main, () => Go(url)), new Push(T("Volver a intentarlo"), Kind.Plain, Begin)), Foot());
     }
 
-    void Trouble(string title, string why) => Show(
-        Title(title), Words(why, Look.Berry), Space(10),
-        Row(new Push(T("Volver a intentarlo"), true, Begin), new Push(T("Copiar detalles"), false, () => Copy(details.ToString())), Details()), Links());
+    void Trouble(string title, Func<string> why)
+    {
+        again = () => Trouble(title, why);
+        Show(
+            Title(T(title)), Words(why(), Look.Berry), Space(10),
+            Row(new Push(T("Volver a intentarlo"), Kind.Main, Begin), new Push(T("Copiar detalles"), Kind.Plain, () => Copy(details.ToString())), Details()), Foot());
+    }
+
+    void Farewell(Uninstaller what, bool songs)
+    {
+        if (again is { } before && !leaving) back = before;
+        leaving = true;
+        again = () => Farewell(what, songs);
+        var parts = new List<Control>
+        {
+            Title(T("Desinstalar Harmoscope")),
+            Words(T(what.Source ? "Se borra lo que el programa descargó en esta carpeta. El código se queda, porque es un repositorio de git:"
+                : "Se borra el programa, con Python y todo lo que descargó, de esta carpeta:")),
+            Words(app.Folder, Look.Accent),
+        };
+        var size = Words(" ", Look.Soft);
+        parts.Add(size);
+        System.Threading.Tasks.Task.Run(what.Size).ContinueWith(sum =>
+        {
+            if (sum.Status == System.Threading.Tasks.TaskStatus.RanToCompletion) Later(() => { if (!size.IsDisposed) size.Text = T("Son {0} MB.", sum.Result / 1_000_000); });
+        });
+        if (what.Songs > 0)
+        {
+            parts.Add(Rule());
+            parts.Add(new Switch(T("Borrar también mis canciones ({0})", what.Songs), songs, Inside, yes => BeginInvoke(() => Farewell(what, yes))));
+            parts.Add(songs ? Words(T("Se borran para siempre, con los acordes que corregiste. No se pueden recuperar."), Look.Berry)
+                : Words(T("Se conservan, con los acordes que corregiste, y vuelven a aparecer si instalas Harmoscope otra vez."), Look.Soft));
+        }
+        parts.Add(Space(12));
+        parts.Add(Row(new Push(T("Cancelar"), Kind.Main, () => { leaving = false; if (back != null) back(); else Begin(); }), new Push(T("Desinstalar"), Kind.Plain, () => Uninstall(songs))));
+        Show([.. parts]);
+    }
+
+    bool leaving;
+    Action? back; // what was on screen before asking to uninstall
+
+    void Gone(string? songs)
+    {
+        again = () => Gone(songs);
+        var parts = new List<Control> { Title(T("Harmoscope se desinstaló")), Words(T("Gracias por usarlo.")) };
+        if (songs != null) parts.AddRange([Words(T("Tus canciones siguen en:")), Words(songs, Look.Accent)]);
+        parts.Add(Space(10));
+        parts.Add(Row(songs == null ? [new Push(T("Cerrar"), Kind.Main, Close)] : [new Push(T("Cerrar"), Kind.Main, Close), new Push(T("Canciones"), Kind.Plain, () => Go(songs))]));
+        Show([.. parts]);
+    }
 
     // Its pieces
 
@@ -307,7 +423,7 @@ sealed class MainWindow : Form
     /// <summary>An address to read or copy.</summary>
     static Control Address(string address, bool below)
     {
-        var said = Words(address.Replace("http://", ""), Look.Accent, below ? Look.Address : Look.Text);
+        var said = Words(address.Replace("http://", ""), Look.Accent, below ? Look.Large : Look.Text);
         LinkLabel copy = null!;
         copy = Link(T("Copiar"), () =>
         {
@@ -359,13 +475,16 @@ sealed class MainWindow : Form
         return link;
     }
 
-    Control Links()
+    /// <summary>What is always there: how to help, and small buttons for what is seldom needed.</summary>
+    Control Foot()
     {
-        var links = Row(
-            new Push(T("Código en GitHub"), false, () => Go(app.Repository)),
-            new Push(T("Donar en Ko-fi"), false, () => Go(app.Donations)),
-            new Push(T("Carpeta de canciones"), false, OpenSongs));
-        links.Margin = Padding.Empty;
-        return Stack(Rule(), links);
+        var small = new List<Control>();
+        void add(string text, Action press) => small.Add(new Push(T(text), Kind.Mini, press) { Margin = new Padding(0, 0, Look.Px(4), Look.Px(6)) });
+        if (App.Libraries.FirstOrDefault(Directory.Exists) is { } songs) add("Canciones", () => Go(server is { Library: not "" } now ? now.Library : songs));
+        if (server?.Url is { } url) add("Modelos y créditos", () => Go(url + "/#models"));
+        add("Licencias", () => Go(app.At("licenses")));
+        add("Código", () => Go(app.Repository));
+        if (app.Installed) add("Desinstalar", AskToUninstall);
+        return Stack(Space(14), new Push(T("Apoyar Harmoscope en Ko-fi"), Kind.Give, () => Go(app.Donations), Inside), Space(12), Row([.. small]));
     }
 }

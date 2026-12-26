@@ -38,7 +38,7 @@ export function Models({ close }: { close: () => void }) {
   const [error, setError] = useState("");
   useEffect(() => { getModels().then(setFound, (reason: Error) => setError(reason.message)); }, []);
   return (
-    <Dialog title={tr("Modelos instalados")} close={close}>
+    <Dialog title={tr("Modelos y créditos")} close={close}>
       <div className="models">
         <p>{tr("Son los programas entrenados que escuchan tus canciones. Todos trabajan en la computadora donde está Harmoscope, sin enviar tu música a internet.")}</p>
         {error && <p className="error" role="alert">{error}</p>}
@@ -48,6 +48,11 @@ export function Models({ close }: { close: () => void }) {
             <Group title={tr("Solo para la letra")} about={tr("Se descargan una vez, cuando pides la letra. Sin ellos, todo lo demás funciona igual.")} folder={found.folders.fetched} models={found.models.filter((m) => m.optional)} />
             <p className="after">{tr("Las licencias MIT y Apache 2.0 permiten usar y compartir los modelos gratis, también con fines comerciales, si se conserva su aviso.")}</p>
             <p>{tr("La app también instala otras cosas que no son modelos: ffmpeg, para abrir audio y video; bibliotecas de Python como onnxruntime, que pone en marcha los modelos; y grabaciones de instrumentos, con las que suenan los acordes.")}</p>
+            <section>
+              <h3>{tr("Sonidos y tipografías")}</h3>
+              <p>{tr("El piano de cola es Salamander Grand Piano, de Alexander Holm. Licencia CC BY 3.0. Los demás instrumentos salen del banco FluidR3, de Frank Wen. Licencia MIT.")}</p>
+              <p>{tr("Las letras de la app y del PDF son Archivo y Noto Sans, con licencia OFL, y DejaVu. El texto de todas las licencias viene en la carpeta \"licenses\" de Harmoscope.")}</p>
+            </section>
           </>
         )}
         <div className="confirm"><button data-safe onClick={close}>{tr("Cerrar")}</button></div>

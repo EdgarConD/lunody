@@ -3,7 +3,6 @@
   "En el iPad u otro dispositivo, con el mismo wifi, abre:": "在连接同一个 Wi-Fi 的 iPad 或其他设备上打开：",
   "No se encontró ninguna red para abrirlo en otros dispositivos.": "未找到可供其他设备打开的网络。",
   "Si no abre, prueba con:": "如果打不开，请试试：",
-  "La primera vez Safari avisa que no conoce la página: toca Mostrar detalles y luego visitar este sitio web.": "第一次打开时 Safari 会提示不认识这个页面：请点“显示详细信息”，再点“访问此网站”。",
   "El puerto {port} está ocupado. Quizá {name} ya está abierto: {url}": "端口 {port} 已被占用。{name} 可能已经打开：{url}",
   "Mientras esta ventana siga abierta, cualquiera en tu red puede ver y cambiar tus canciones.": "只要这个窗口开着，同一网络中的任何人都能查看和修改你的歌曲。",
   "Cierra esta ventana para apagarlo.": "关闭这个窗口即可退出。",

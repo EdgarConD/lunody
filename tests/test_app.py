@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, network, notes, opportunities, pdf, placer, refine, reharmony, secure, server, store, text, translate, transpose, underlay, weights, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, network, notes, opportunities, pdf, place, placer, refine, reharmony, secure, store, text, translate, transpose, underlay, weights, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1871,27 +1871,28 @@ def test_other_devices_have_one_address_that_opens_and_closes(tmp_path, monkeypa
         port = free.getsockname()[1]
     monkeypatch.setattr(door, "lan_addresses", lambda: ["127.0.0.2", "127.0.0.3"])  # this computer too, without needing a network
     monkeypatch.setattr(network, "is_lan", lambda host: host.startswith("127.0.0.") and host != "127.0.0.1")
-    monkeypatch.setattr(server, "is_lan", network.is_lan)
     app = create_app(tmp_path, port)
     way = door.Door(app, tmp_path, port)
     trust = ssl.create_default_context()
     ask = lambda url: httpx.get(url, verify=trust, trust_env=False)
+    safe = f"https://127.0.0.2:{port + 1}/api/network"
     for _ in range(2):  # it can open again after closing
         way.open()
-        assert way.addresses == [f"https://127.0.0.2:{port + 1}", f"https://127.0.0.3:{port + 1}"] and not way.problem
+        assert way.addresses == [f"http://127.0.0.2:{port}", f"http://127.0.0.3:{port}"] and not way.problem
+        plain = ask(way.addresses[0] + "/api/network")
+        assert plain.status_code == 200 and plain.json()["secure"] == port + 1  # where the page goes when someone wants to sing
         trust.load_verify_locations(tmp_path / "secure" / "certificate.pem")
-        assert ask(way.addresses[0] + "/api/version").status_code == 200
-        old = ask(f"http://127.0.0.2:{port}/api/version?a=1")  # what people saved from before
-        assert (old.status_code, old.headers["location"]) == (307, f"https://127.0.0.2:{port + 1}/api/version?a=1")
+        assert ask(safe).status_code == 200
         way.close()
         assert way.addresses == []
-        with pytest.raises(httpx.ConnectError):
-            ask(f"https://127.0.0.2:{port + 1}/api/version")
-    # Without a certificate the app still opens, by http.
+        for closed in (safe, f"http://127.0.0.2:{port}/api/version"):
+            with pytest.raises(httpx.ConnectError):
+                ask(closed)
+    # Without a certificate everything but the microphone still works.
     monkeypatch.setattr(secure, "certificate", lambda *_: 1 / 0)
     way.open()
     assert way.addresses[0] == f"http://127.0.0.2:{port}" and way.problem
-    assert ask(way.addresses[0] + "/api/version").status_code == 200
+    assert ask(way.addresses[0] + "/api/network").json()["secure"] is None
     way.close()
 
 
@@ -1909,7 +1910,7 @@ def test_the_window_opens_the_app_lets_devices_in_and_turns_it_off(tmp_path):
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**os.environ, "CHORD_MAKER_DATA": str(tmp_path)})
     app = start()
     hear = lambda: json.loads(app.stdout.readline())
-    assert hear() == {"url": f"http://127.0.0.1:{port}"}
+    assert hear() == {"url": f"http://127.0.0.1:{port}", "library": str(tmp_path)}
     assert hear() == {"devices": False, "address": None, "others": [], "qr": [], "problem": ""}
     second = start()
     assert json.loads(second.communicate(timeout=60)[0]) == {"taken": f"http://127.0.0.1:{port}"}
@@ -1917,9 +1918,27 @@ def test_the_window_opens_the_app_lets_devices_in_and_turns_it_off(tmp_path):
     app.stdin.flush()
     now = hear()
     if now["address"]:  # there may be no network here
-        assert now["address"].startswith("https://") and {len(row) for row in now["qr"]} == {len(now["qr"])}
+        assert now["address"].startswith("http://") and {len(row) for row in now["qr"]} == {len(now["qr"])}
     app.stdin.close()  # as when the window ends, also if it is all of a sudden
     assert app.wait(10) == 0
+
+
+def test_the_songs_move_to_the_folder_of_the_app_only_once_and_whole(tmp_path, monkeypatch):
+    old, new = tmp_path / "Chord Maker", tmp_path / "local" / "Harmoscope" / "library"
+    assert place.brought(old, new) == new and not new.exists()  # someone new
+    (old / "abc").mkdir(parents=True)
+    (old / "abc" / "song.json").write_text("mine")
+    with monkeypatch.context() as busy:
+        def refuse(*_):
+            raise PermissionError
+        busy.setattr(Path, "rename", refuse)
+        assert place.brought(old, new) == old and not new.exists()  # Windows, with a file open
+    assert place.brought(old, new) == new and not old.exists()
+    assert (new / "abc" / "song.json").read_text() == "mine"
+    old.mkdir()  # never over what is there now
+    assert place.brought(old, new) == new and old.exists() and (new / "abc" / "song.json").is_file()
+    monkeypatch.setenv("CHORD_MAKER_DATA", str(tmp_path / "chosen"))
+    assert place.library() == tmp_path / "chosen"
 
 
 def test_the_program_for_windows_says_everything_in_three_languages():
@@ -1927,7 +1946,7 @@ def test_the_program_for_windows_says_everything_in_three_languages():
     folder = Path(__file__).parents[1] / "launcher"
     text = r'"((?:[^"\\]|\\.)+)"'
     book = (folder / "Texts.cs").read_text("utf-8")
-    known = set(re.findall(r"\[" + text + r"\] =", book))
+    known = set(re.findall(r"\[" + text + r"\] =\s*\(", book))
     code = "".join(path.read_text("utf-8") for path in folder.glob("*.cs") if path.name != "Texts.cs")
     assert set(re.findall(r"\bT\(" + text, code)) <= known
     assert not {said for said in known if f'"{said}"' not in code}

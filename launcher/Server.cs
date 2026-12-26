@@ -20,6 +20,8 @@ sealed class Server(App app, Action<string> log) : IDisposable
     bool leaving;
 
     public string? Url { get; private set; }
+    /// <summary>The folder of the songs.</summary>
+    public string Library { get; private set; } = "";
     public event Action? Opened;
     public event Action<Devices>? DevicesChanged;
     /// <summary>Something else already answers at that address.</summary>
@@ -57,6 +59,7 @@ sealed class Server(App app, Action<string> log) : IDisposable
         }
         else if (said.TryGetValue("url", out var url))
         {
+            Library = (string)said["library"]!;
             Url = (string)url!;
             Opened?.Invoke();
         }

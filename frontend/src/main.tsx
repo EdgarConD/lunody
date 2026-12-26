@@ -3,7 +3,7 @@ import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { getSong } from "./api";
 import { Guard, SameVersion } from "./Guard";
-import { Home } from "./Home";
+import { Home, MODELS } from "./Home";
 import { travel } from "./motion";
 import type { Song } from "./music";
 import { SongView } from "./SongView";
@@ -31,7 +31,7 @@ function App() {
     const id = location.hash.slice(1);
     const mine = ++latest.current; // whoever went to another song, or back, before this one came does not want it any more
     setError("");
-    if (!id) return show(null);
+    if (!id || `#${id}` === MODELS) return show(null);
     getSong(id).then((song) => { if (mine === latest.current) show(song); }, (reason: Error) => {
       if (mine !== latest.current) return;
       setError(reason.message);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -15,16 +16,27 @@ static class Look
         Paper = Pick(0xffffff, 0x171a30), Ink = Pick(0x151936, 0xe9ebf7), Soft = Pick(0x555a7b, 0xa5abcb), Accent = Pick(0x2b3373, 0xb3bcff),
         Line = Pick(0xc6cae0, 0x323860), Edge = Pick(0xaab0d0, 0x565e8f), Hover = Pick(0xe0e3f2, 0x232848), Berry = Pick(0x8a5000, 0xffc56b),
         Header = Pick(0x252c66, 0x1f2558), HeaderSoft = Pick(0xaeb6e4, 0xa5aede), Under = Color.FromArgb(0x59, 0x63, 0xb0),
-        Rose = Pick(0xff93a0, 0xff93a0), RoseHover = Pick(0xffa9b3, 0xffa9b3), OnRose = Pick(0x1b1130, 0x1b1130);
+        Rose = Pick(0xff93a0, 0xff93a0), RoseHover = Pick(0xffa9b3, 0xffa9b3), Give = Pick(0x252c66, 0x3d478f), GiveHover = Pick(0x353e85, 0x4c57a6), OnRose = Pick(0x1b1130, 0x1b1130);
 
-    static readonly string Family = Texts.Chinese ? "Microsoft YaHei UI" : "Segoe UI";
-    public static readonly Font Text = new(Family, 9.75f), Small = new(Family, 9f), Bold = new(Family, 9.75f, FontStyle.Bold), Title = new(Family, 14.25f, FontStyle.Bold),
-        Address = new(Family, 10.5f, FontStyle.Bold), Link = new(Family, 9f, FontStyle.Underline);
+    /// <summary>The fonts for the language of the window.</summary>
+    public static Font Text => Written(9.75f);
+    public static Font Small => Written(9f);
+    public static Font Bold => Written(9.75f, FontStyle.Bold);
+    public static Font Large => Written(10.5f, FontStyle.Bold);
+    public static Font Title => Written(14.25f, FontStyle.Bold);
 
     static readonly float Scale = GetScale();
 
     /// <summary>A measure in the pixels of this screen.</summary>
     public static int Px(float size) => (int)Math.Round(size * Scale);
+
+    static readonly Dictionary<(string, float, FontStyle), Font> Fonts = [];
+
+    static Font Written(float size, FontStyle style = FontStyle.Regular)
+    {
+        var what = (Texts.Chinese ? "Microsoft YaHei UI" : "Segoe UI", size, style);
+        return Fonts.TryGetValue(what, out var font) ? font : Fonts[what] = new Font(what.Item1, size, style);
+    }
 
     static Color Pick(int light, int dark) => Color.FromArgb(unchecked((int)0xff000000) | (Dark ? dark : light));
 
@@ -75,28 +87,50 @@ static class Look
         g.Restore(before);
     }
 
+    public static void Heart(Graphics g, float x, float y, float size)
+    {
+        float at(float part) => part * size;
+        using var shape = new GraphicsPath();
+        shape.AddBezier(x + at(0.5f), y + at(0.95f), x - at(0.35f), y + at(0.4f), x + at(0.12f), y - at(0.2f), x + at(0.5f), y + at(0.24f));
+        shape.AddBezier(x + at(0.5f), y + at(0.24f), x + at(0.88f), y - at(0.2f), x + at(1.35f), y + at(0.4f), x + at(0.5f), y + at(0.95f));
+        shape.CloseFigure();
+        using var rose = new SolidBrush(Rose);
+        g.FillPath(rose, shape);
+    }
+
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
 }
 
-/// <summary>A button of the app: rose for the main action, with an outline for the rest.</summary>
+enum Kind
+{
+    /// <summary>The main action, in rose.</summary>
+    Main,
+    /// <summary>With an outline.</summary>
+    Plain,
+    /// <summary>For what is seldom needed.</summary>
+    Mini,
+    /// <summary>To give something to whoever makes the app: as wide as the window, with a heart.</summary>
+    Give,
+}
+
+/// <summary>A button of the app.</summary>
 sealed class Push : Button
 {
-    readonly bool main;
+    readonly Kind kind;
     bool over;
 
-    public Push(string text, bool main, Action press)
+    public Push(string text, Kind kind, Action press, int width = 0)
     {
-        this.main = main;
+        this.kind = kind;
         Text = text;
-        Font = main ? Look.Bold : Look.Text;
+        Font = kind switch { Kind.Main => Look.Bold, Kind.Give => Look.Large, Kind.Mini => Look.Small, _ => Look.Text };
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         Cursor = Cursors.Hand;
-        Size = Fits;
+        Size = new Size(width > 0 ? width : TextRenderer.MeasureText(Text, Font).Width + Look.Px(kind == Kind.Mini ? 10 : 22),
+            Look.Px(kind switch { Kind.Give => 46, Kind.Main => 40, Kind.Mini => 27, _ => 34 }));
         Margin = Padding.Empty;
         Click += (_, _) => press();
     }
-
-    public Size Fits => new(TextRenderer.MeasureText(Text, Font).Width + Look.Px(22), Look.Px(main ? 40 : 34));
 
     protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
     protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); base.OnMouseLeave(e); }
@@ -106,12 +140,103 @@ sealed class Push : Button
         var g = e.Graphics;
         g.Clear(Parent?.BackColor ?? Look.Paper);
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var shape = Look.Rounded(new RectangleF(1.5f, 1.5f, Width - 4, Height - 4), Look.Px(5));
-        using var fill = new SolidBrush(main ? over ? Look.RoseHover : Look.Rose : over ? Look.Hover : Look.Paper);
+        using var shape = Look.Rounded(new RectangleF(1.5f, 1.5f, Width - 4, Height - 4), Look.Px(kind == Kind.Give ? 8 : 5));
+        using var fill = new SolidBrush(kind switch
+        {
+            Kind.Main => over ? Look.RoseHover : Look.Rose,
+            Kind.Give => over ? Look.GiveHover : Look.Give,
+            Kind.Mini => over ? Look.Line : Look.Hover,
+            _ => over ? Look.Hover : Look.Paper,
+        });
         g.FillPath(fill, shape);
-        using var edge = new Pen(Focused && ShowFocusCues ? Look.Ink : main ? fill.Color : Look.Edge, Focused && ShowFocusCues ? 2 : 1);
+        var marked = Focused && ShowFocusCues;
+        using var edge = new Pen(marked ? kind == Kind.Give ? Look.Rose : Look.Ink : kind == Kind.Plain ? Look.Edge : fill.Color, marked ? 2 : 1);
         g.DrawPath(edge, shape);
-        TextRenderer.DrawText(g, Text, Font, ClientRectangle, main ? Look.OnRose : Look.Ink, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        var ink = kind switch { Kind.Main => Look.OnRose, Kind.Give => Color.White, _ => Look.Ink };
+        var place = ClientRectangle;
+        if (kind == Kind.Give)
+        {
+            var (heart, gap) = (Look.Px(18), Look.Px(9));
+            var start = (Width - heart - gap - TextRenderer.MeasureText(g, Text, Font, Size, TextFormatFlags.NoPadding).Width) / 2;
+            Look.Heart(g, start, (Height - heart) / 2f, heart);
+            place = new Rectangle(start + heart + gap, 0, Width, Height);
+        }
+        TextRenderer.DrawText(g, Text, Font, place, ink, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | (kind == Kind.Give ? TextFormatFlags.NoPadding : TextFormatFlags.HorizontalCenter));
+    }
+}
+
+/// <summary>The language of the window, at the right of its header.</summary>
+sealed class Tongue : Button
+{
+    bool over;
+
+    public Tongue(Action chosen)
+    {
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+        Cursor = Cursors.Hand;
+        Fit();
+        Click += (_, _) =>
+        {
+            var menu = new ContextMenuStrip { Renderer = new ToolStripProfessionalRenderer(new MenuColors()) { RoundedEdges = false }, BackColor = Look.Paper, ShowImageMargin = false, ShowCheckMargin = true };
+            foreach (var one in Texts.Languages)
+            {
+                var item = new ToolStripMenuItem(one.Value) { Checked = one.Key == Texts.Language, ForeColor = Look.Ink, BackColor = Look.Paper };
+                item.Click += (_, _) =>
+                {
+                    Settings.Language = Texts.Language = one.Key;
+                    Fit();
+                    chosen();
+                };
+                menu.Items.Add(item);
+            }
+            menu.Closed += (_, _) => BeginInvoke(menu.Dispose);
+            menu.Show(this, new Point(Width - menu.PreferredSize.Width, Height));
+        };
+    }
+
+    void Fit()
+    {
+        Text = Texts.Languages[Texts.Language];
+        AccessibleName = Texts.T("Idioma") + ": " + Text;
+        Font = Look.Text;
+        var right = Right;
+        Size = new Size(TextRenderer.MeasureText(Text, Font).Width + Look.Px(34), Look.Px(32));
+        Left = right - Width;
+        Invalidate();
+    }
+
+    protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); base.OnMouseLeave(e); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(Look.Header);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        using var shape = Look.Rounded(new RectangleF(1.5f, 1.5f, Width - 4, Height - 4), Look.Px(5));
+        using var fill = new SolidBrush(over ? Look.GiveHover : Look.Header);
+        using var edge = new Pen(Focused && ShowFocusCues ? Look.Rose : Look.HeaderSoft, Focused && ShowFocusCues ? 2 : 1);
+        g.FillPath(fill, shape);
+        g.DrawPath(edge, shape);
+        TextRenderer.DrawText(g, Text, Font, new Rectangle(Look.Px(9), 0, Width, Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+        using var arrow = new Pen(Color.White, Look.Px(1.5f));
+        float x = Width - Look.Px(17), y = Height / 2f - Look.Px(2), step = Look.Px(4);
+        g.DrawLines(arrow, [new PointF(x, y), new PointF(x + step, y + step), new PointF(x + 2 * step, y)]);
+    }
+
+    sealed class MenuColors : ProfessionalColorTable
+    {
+        public override Color MenuBorder => Look.Edge;
+        public override Color MenuItemBorder => Look.Hover;
+        public override Color MenuItemSelected => Look.Hover;
+        public override Color ToolStripDropDownBackground => Look.Paper;
+        public override Color ImageMarginGradientBegin => Look.Paper;
+        public override Color ImageMarginGradientMiddle => Look.Paper;
+        public override Color ImageMarginGradientEnd => Look.Paper;
+        public override Color CheckBackground => Look.Rose;
+        public override Color CheckSelectedBackground => Look.Rose;
+        public override Color CheckPressedBackground => Look.Rose;
+        public override Color ButtonSelectedBorder => Look.Rose;
     }
 }
 

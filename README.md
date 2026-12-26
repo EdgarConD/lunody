@@ -13,7 +13,9 @@ Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a
 - **Mac o Linux:** `./iniciar.sh`, con [Python](https://www.python.org/downloads/) 3.10 o posterior.
 
 En la computadora la dirección es <http://127.0.0.1:8765>.
-Tus canciones y correcciones se guardan en la carpeta `Chord Maker` de tu usuario, que conserva el primer nombre de la app para no mover lo que ya tienes.
+Tus canciones y correcciones se guardan aparte, en `%LOCALAPPDATA%\Harmoscope\library` (Windows), `~/Library/Application Support/Harmoscope/library` (Mac) o `~/.local/share/harmoscope/library` (Linux). Hasta la 0.41 estaban en la carpeta `Chord Maker` de tu usuario; la app las mueve sola la primera vez que abre.
+
+Harmoscope es el programa; chord-maker es el sistema de dentro, el que escucha la música y escribe los acordes (`chordmaker/`).
 
 `Harmoscope.exe` tiene que quedarse en esta carpeta, porque abre los archivos que tiene al lado; para tenerlo en el escritorio, crea un acceso directo. No lleva firma digital, así que Windows puede avisar que no conoce al editor si lo descargaste de internet. Su código está en `launcher/`.
 
@@ -21,8 +23,13 @@ Tus canciones y correcciones se guardan en la carpeta `Chord Maker` de tu usuari
 
 En la ventana de Harmoscope, activa "Permitir otros dispositivos de mi wifi" y apunta la cámara del iPad al código, o escribe la dirección que sale al lado. En Mac o Linux, `./iniciar.sh --lan` la muestra. Si Windows pregunta por el firewall, permite las redes privadas.
 
-Es una sola dirección, y empieza con `https` porque los navegadores solo prestan el micrófono en páginas seguras. La primera vez Safari avisa que la conexión no es privada, porque el certificado lo hace tu propia computadora y nadie más responde por él: toca "Mostrar detalles" y luego "visitar este sitio web". Puede volver a avisar si tu computadora cambia de dirección en el wifi. Las direcciones `http` de versiones anteriores llevan a la nueva.
+Para cantar con el micrófono de otro dispositivo hace falta una conexión segura, porque los navegadores solo lo prestan ahí. Al tocar el micrófono, la app te ofrece ir a ella. La primera vez Safari avisa que la conexión no es privada, porque el certificado lo hace tu propia computadora y nadie más responde por él: toca "Mostrar detalles" y luego "visitar este sitio web". Puede volver a avisar si tu computadora cambia de dirección en el wifi. Un teléfono administrado por una empresa puede no permitirlo; todo lo demás funciona igual.
 Mientras esté activado, cualquiera en tu red puede ver y cambiar tus canciones.
+
+### Desinstalar
+
+En Windows, pulsa "Desinstalar" en la ventana de Harmoscope, o búscalo en Configuración, Aplicaciones. Quita el programa, Python y todo lo que descargó. Tus canciones se conservan, a menos que elijas borrarlas también. Solo borra lo que es suyo: si guardaste algo más en la carpeta, se queda, y si la carpeta es un repositorio de git, también se queda el código. Una copia del programa de unos 100 KB hace el trabajo desde la carpeta temporal de Windows y ahí se queda hasta que Windows la limpie.
+En Mac o Linux, borra la carpeta del programa y, si quieres, la de las canciones.
 
 ## Cómo se usa
 
