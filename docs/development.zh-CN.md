@@ -1,0 +1,56 @@
+# Harmoscope 开发说明
+
+[Español](desarrollo.md) · [English](development.en.md) · **简体中文** · [返回首页](../README.zh-CN.md)
+
+```
+pip install -e ".[dev]"
+pytest
+python -m chordmaker --no-browser     # 服务器
+cd frontend && npm install && npm run dev   # 自动重新加载的界面
+npm test && npm run build                   # 编译到 chordmaker/web
+dotnet build launcher -c Release      # Harmoscope.exe，也可在 Mac 或 Linux 上编译
+```
+
+Python 分析音频并提供 API（`chordmaker/`）。界面使用 TypeScript 和 React（`frontend/`）。在 Windows 上打开它的程序使用 C#（`launcher/`），基于 Windows 自带的 .NET Framework，通过标准输入和输出与 Python 通信（`chordmaker/window.py`）。
+README 和这些指南有西班牙语、英语和中文三个版本。修改其中一个时，请同时修改另外两个。
+
+## 界面与文字
+
+- 颜色只在 `frontend/src/style.css` 开头定义，浅色和深色各一份；如果某条规则使用了单独的颜色，或文字不易阅读，`npm test` 会报告。
+- 代码中的文字是西班牙语，写在 `tr("…")` 里，翻译在 `chordmaker/translations/` 和 `frontend/src/translations/` 中，每种语言一个文件。修改文字时，翻译也要一起改：缺少任何一条都会编译失败或测试不通过。要添加语言，请加入它的两个文件，并在 `frontend/src/translate.ts` 中写上名称。
+- 和弦图在页面中计算：`frontend/src/piano.ts` 把音符分配给两只手，`frontend/src/guitar.ts` 寻找最容易的把位；人人都会学的那些把位则列在一个表里。
+
+## 声音
+
+- 录音通过 Web Audio 播放，与和弦使用同一个时钟（`frontend/src/player.ts`）：服务器解码，页面分段请求采样。
+- 如果采样不足，整首歌会一起等待，再一起继续。不要改用 `<video>` 或 `<audio>` 播放：在 Safari 中，卡顿之后声音会落后。
+- 和弦的声音是录制的音符，每三个半音一个（`frontend/src/sounds/`），由 `frontend/src/sound.ts` 播放。每个音符按自己的速度衰减，与和弦的长短无关：否则连续的和弦听起来会轻得多。
+
+## 歌曲、队列和链接
+
+- 每首歌是一个文件夹，包含 `song.json`、录音、封面（`cover.jpg`）；如果重新识别过，以前的和弦谱在 `earlier/` 中。歌曲库的路由在 `chordmaker/library.py`。
+- 队列在 `chordmaker/work.py`，`GET /api/work` 会把它和正在处理的歌词一起返回。页面尚未发送的文件只有页面自己知道（`frontend/src/adding.ts`）；`frontend/src/work.ts` 把两个列表合在一起。
+- 链接由 `chordmaker/links.py` 下载。由于同一网络中的任何人都能粘贴链接，它只连接公共地址，也只打开不会引向其他文件的格式。
+
+## 人声与麦克风
+
+- 去掉原唱时，播放的是录音减去 `chordmaker/melody.py` 分离出的人声。第一次使用时生成，保存在歌曲文件夹的 `band.flac` 中，可以删除。
+- 麦克风由 `frontend/src/singer.ts` 打开，线条也由它绘制。`tap.ts` 用歌曲的同一个时钟采集声音，`listener.ts` 在页面之外聆听，`hearing.ts` 平衡音量，并把人声与从扬声器传入的歌曲分开。音符由 SwiftF0 识别，这是在 `pitch.ts` 中手写的小型网络；`tools/pitch.c` 是其中较慢的部分，编译为 `swiftf0.wasm`。
+- 不要启用 `echoCancellation` 或 `noiseSuppression`：它们为通话而设计，会抹掉跟着歌曲演唱的声音，长音尤其明显。
+- 安全地址在 `chordmaker/secure.py`，使用应用端口的下一个端口。证书和密钥保存在歌曲目录的 `secure` 文件夹中。
+
+## 模型、歌词和爵士版
+
+- 模型列表在 `chordmaker/models.py`。添加模型却没有写进去时，会有一项测试失败。
+- 歌词在 `chordmaker/lyrics.py`：`writer.py` 根据分离出的人声写歌词，`placer.py` 寻找每个词的时间，`languages.py` 识别语言。这两个模型不随应用提供：`weights.py` 会把固定版本下载一次到歌曲目录的 `models` 文件夹，并校验每个文件。
+- 每首歌的歌词保存在 `lyrics.json`，从人声中听到的内容保存在 `letters.npz`，这样修改后的歌词可以立即定位。
+- 爵士版来自 `chordmaker/reharmony.py` 中编写的和声规则，不使用模型。`ideas.py` 提供不会主动推荐的想法，`opportunities.py` 回答“分析”中的问题，`roles.py` 说明每个和弦在调性中的作用。
+
+## 工具
+
+- `tools/export_btc.py` 从原始仓库重新生成和弦模型。
+- `tools/export_melody.py` 重新生成聆听人声的模型。
+- `tools/export_pitch.py` 重新准备聆听麦克风的网络。
+- `tools/export_sounds.py` 重新准备和弦的声音。
+- `tools/export_fonts.py` 重新裁剪用于中文、日文和韩文歌名与歌词的字体。
+- `tools/practice_songs.py` 和 `tools/train_refiner.py` 重新训练用于细分和弦类型的网络。

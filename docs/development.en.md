@@ -1,0 +1,56 @@
+# Developing Harmoscope
+
+[Español](desarrollo.md) · **English** · [简体中文](development.zh-CN.md) · [Back to the start](../README.en.md)
+
+```
+pip install -e ".[dev]"
+pytest
+python -m chordmaker --no-browser     # server
+cd frontend && npm install && npm run dev   # interface that reloads by itself
+npm test && npm run build                   # builds it into chordmaker/web
+dotnet build launcher -c Release      # Harmoscope.exe, also from Mac or Linux
+```
+
+Python analyses the audio and serves the API (`chordmaker/`). The interface is TypeScript with React (`frontend/`). The program that opens it on Windows is C# (`launcher/`), on the .NET Framework that Windows already has; it talks to Python through its input and output (`chordmaker/window.py`).
+The README and these guides are in Spanish, English and Chinese. When you change one, change the other two as well.
+
+## Interface and texts
+
+- The colors are only at the beginning of `frontend/src/style.css`, one list for light and one for dark; `npm test` warns if a rule uses a color of its own or if a text is hard to read.
+- The texts are in Spanish in the code, inside `tr("…")`, and their translations in `chordmaker/translations/` and `frontend/src/translations/`, one file per language. When you change a text you have to change it there too: if one is missing, it does not compile or the tests fail. To add a language, add its two files and its name in `frontend/src/translate.ts`.
+- The diagrams are worked out in the page: `frontend/src/piano.ts` shares the notes between the hands and `frontend/src/guitar.ts` looks for the easiest position, except for the ones everybody learns, which are in a list.
+
+## Sound
+
+- The recording plays through Web Audio, with the same clock as the chords (`frontend/src/player.ts`): the server decodes it and the page asks for the samples in stretches.
+- If samples are missing, the whole song waits and goes on together. Do not play it through a `<video>` or `<audio>`: in Safari, its sound falls behind after a hiccup.
+- The sounds of the chords are recorded notes, one every three semitones (`frontend/src/sounds/`), played by `frontend/src/sound.ts`. Each note dies away at its own pace, however long the chord lasts: if it depended on the chord, chords in quick succession would sound much quieter.
+
+## Songs, queue and links
+
+- Each song is a folder with `song.json`, the recording, its cover (`cover.jpg`) and, if it was detected again, the earlier sheets in `earlier/`. The routes of the library are in `chordmaker/library.py`.
+- The queue is in `chordmaker/work.py`, and `GET /api/work` tells it together with the lyrics under way. Files the page has not sent yet are known only to the page (`frontend/src/adding.ts`); `frontend/src/work.ts` joins the two lists.
+- Links are downloaded in `chordmaker/links.py`. Since anyone on your network can paste one, it only connects to public addresses and only opens formats that do not lead to other files.
+
+## Voice and microphone
+
+- Without the singer, the recording is played minus the voice that `chordmaker/melody.py` separates. It is made the first time someone asks for it and stays in `band.flac`, in the folder of the song; it can be deleted.
+- The microphone is opened by `frontend/src/singer.ts`, which also draws the line. `tap.ts` takes the sound with the same clock as the song, `listener.ts` listens to it apart from the page, and `hearing.ts` evens out the volume and tells the voice from the song that comes in through the speakers. The notes are heard by SwiftF0, a small network written by hand in `pitch.ts`; `tools/pitch.c` is its slow part, compiled into `swiftf0.wasm`.
+- Do not turn on `echoCancellation` or `noiseSuppression`: they are made for calls and erase the voice of whoever sings over the song, especially in long notes.
+- The secure address is in `chordmaker/secure.py`, on the port after the one of the app. The certificate and its key are kept in the `secure` folder of your songs.
+
+## Models, lyrics and jazz version
+
+- The list of models is in `chordmaker/models.py`. A test fails if a model is added without putting it there.
+- The lyrics are in `chordmaker/lyrics.py`: `writer.py` writes them from the separated voice, `placer.py` finds when each word sounds and `languages.py` recognizes the language. The two models do not come with the app: `weights.py` downloads them once into the `models` folder of your songs, in a fixed version and checking each file.
+- Each song keeps its lyrics in `lyrics.json`, and in `letters.npz` what was heard in the voice, so that a correction is placed at once.
+- The jazz version comes from rules of harmony written in `chordmaker/reharmony.py`, without a model. `ideas.py` adds the ideas that are not recommended by themselves, `opportunities.py` answers the questions of "Analysis" and `roles.py` tells what each chord does in its key.
+
+## Tools
+
+- `tools/export_btc.py` generates the chord model again from the original repository.
+- `tools/export_melody.py` generates again the models that listen to the voice.
+- `tools/export_pitch.py` prepares again the network that hears the microphone.
+- `tools/export_sounds.py` prepares again the sounds of the chords.
+- `tools/export_fonts.py` trims again the fonts for titles and lyrics in Chinese, Japanese and Korean.
+- `tools/practice_songs.py` and `tools/train_refiner.py` train again the network that refines the type of chord.
