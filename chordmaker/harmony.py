@@ -36,10 +36,12 @@ QUALITIES = {
     "7#5b9": ("7#5b9", (0, 4, 8, 10, 1)),
     "maj9#5": ("maj9#5", (0, 4, 8, 11, 2)),
     "minmaj9": ("m(maj9)", (0, 3, 7, 11, 2)),
+    "min11": ("m11", (0, 3, 7, 10, 5)),
+    "maj7#11": ("maj7#11", (0, 4, 7, 11, 6)),
 }
 LETTERS_ABOVE = (0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6)  # from the root to the note this many semitones above
 # Where that letter would be wrong: C7#11 has an F#, not a Gb. Charts also write Cmaj7b5/F#.
-OTHER_LETTERS = {("dim7", 9): 6, ("7#9", 3): 1, ("7#11", 6): 3, ("maj7b5", 6): 3}
+OTHER_LETTERS = {("dim7", 9): 6, ("7#9", 3): 1, ("7#11", 6): 3, ("maj7b5", 6): 3, ("maj7#11", 6): 3}
 NO_CHORD = "N"
 KEY_CHANGE_COST = 10.0  # high enough to ignore passing chords borrowed from other keys
 

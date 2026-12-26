@@ -462,7 +462,7 @@ def test_a_minor_chord_held_two_bars_walks_down():
 
 def test_songs_that_are_already_rich_get_no_passing_chords():
     rich = "Cmaj9 . . . | Am9 . . . | Dm9 . . . | G13 . . . | Cmaj9 . . ."
-    assert reharmony.reharmonise(written(rich))["changes"] == []
+    assert advised(reharmony.reharmonise(written(rich))) == []
 
 
 def test_waltzes_and_silence_are_left_whole():
@@ -494,18 +494,18 @@ def test_each_level_dares_more_than_the_one_before(line, expected):
 
 def test_a_place_offers_several_options():
     assert ways("C . . . | G7 . C .", 0) == ["Cmaj9", "Cmaj7", "C6"]
-    assert ways("E . . . | Am . . .", 0, level=1) == ["E7"] and ways("E . . . | Am . . .", 0) == ["E7b9", "E7", "E7sus4"]
-    assert ways("Dm . . . | G . . . | C . . .", 4) == ["G7", "G7sus4"]
-    assert ways("Em . . . | G . . . | C . . .", 4) == ["Dm7 G7", "G7sus4 G7", "G7", "G7sus4"]
-    assert ways("F . . . | C . . .", 2) == ["Fm6", "G7", "G7sus4", "Fmaj9#5"] and ways("F . . . | C . . .", 2, level=1) == []
-    assert ways("C . . . | F . . . | G . . .", 2) == ["C7", "C7sus4", "Cmaj7/E", "Cmaj9#5"]  # G# walks up to the A of F
-    assert ways("C . . . | F . . . | G . . .", 2, level=2) == ["C7", "C7sus4", "Cmaj7/E"]
+    assert ways("E . . . | Am . . .", 0, level=1) == ["E7"] and ways("E . . . | Am . . .", 0, level=2) == ["E7b9", "E7", "E7sus4", "Bm7b5 E7b9"]
+    assert ways("Dm . . . | G . . . | C . . .", 4, level=2) == ["G7", "G7sus4", "G13"]
+    assert ways("Em . . . | G . . . | C . . .", 4, level=2) == ["Dm7 G7", "G7sus4 G7", "G7", "G7sus4", "G13", "G7/D"]
+    assert ways("F . . . | C . . .", 2)[:4] == ["Fm6", "G7", "G7sus4", "Fmaj9#5"] and ways("F . . . | C . . .", 2, level=1) == []
+    assert ways("C . . . | F . . . | G . . .", 2)[:4] == ["C7", "C7sus4", "Cmaj7/E", "Cmaj9#5"]  # G# walks up to the A of F
+    assert ways("C . . . | F . . . | G . . .", 2, level=2) == ["C7", "C7sus4", "Cmaj7/E", "Gm7 C7", "Edim7"]
     assert ways("C . . . | Dm . . . | C . . .", 3, level=2) == ["C#dim7", "A7b9", "A7", "A7sus4", "Cmaj7/E"]
 
 
 def test_the_bold_colour_on_one_bar_goes_with_the_voice():
     plain = lambda plan: [c["beat"] for c in plan["changes"] if any(o["id"] == "colour" for o in c["options"])]
-    advice = lambda plan: [c["beat"] for c in plan["changes"] if c["options"][0]["id"] == "colour"]
+    advice = lambda plan: [c["beat"] for c in plan["changes"] if c["options"][0]["id"] == "colour" and "optional" not in c]
     line = "Fmaj7 . . . | G7 . . . | " * 6 + "C . . ."  # the C# of Fmaj9#5 walks up to the D of G7
     _, silent = sung_over(line, jazzLevel=3)
     assert advice(silent) == [2, 34]  # eight bars apart while nobody sings
@@ -525,7 +525,89 @@ def test_no_option_breaks_what_a_musician_already_ruled_out():
             original = [c for c in plan["base"] if c["beat"] <= change["beat"]][-1]
             for c in (c for o in change["options"] for c in o["chords"]):
                 assert not (original["quality"] == "min" and c["root"] == original["root"] and c["quality"] in reharmony.DOMINANTS)
-                assert c["quality"] not in ("9", "13")  # the song has no dominant with a ninth
+                assert c["quality"] != "9"  # the song has no dominant with a ninth
+        assert not any(c["options"][0]["id"] == "13" for c in plan["changes"] if "optional" not in c)
+
+
+def test_an_optional_place_changes_nothing_until_the_person_picks_an_idea():
+    line = "C . . . | A7 . . . | Dm . . . | G7 . . . | C . . ."
+    plan = reharmony.reharmonise(written(line))
+    ideas = next(c for c in plan["changes"] if c["beat"] == 4)
+    assert ideas["optional"] and reharmony.chosen(ideas, {}) is None and [o["id"] for o in ideas["options"]] == ["ii-V", "smooth"]
+    assert " | A7 . . . | " in jazz(line) and " | Em7b5 . A7 . | " in jazz(line, picked={4: "ii-V"})
+    assert jazz(line, picked={4: "ii-V"}, kept=[4]) == jazz(line)
+    assert not any("compás 2," in said for said in text.reasons(written(line), plan))
+
+
+@pytest.mark.parametrize("line, beat, expected", [
+    ("C . . . | A7 . . . | Dm . . .", 4, {"ii-V": "Em7b5 A7", "tritone": "Em7b5 Eb7", "7#5b9": "A7#5b9", "7#9": "A7#9", "smooth": "A7/C#"}),
+    ("Dm . . . | G7 . . . | C . . .", 4, {"tritone": "Db7", "7b9": "G7b9", "7#5": "G7#5", "7#11": "G7#11", "13": "G13"}),  # the ii is there already
+    ("Dm . . . | C . . . | F . . .", 2, {"diminished-down": "C#dim7", "leading": "Bdim7"}),
+    ("C . . . | Am . . . | F . . .", 2, {"walk": "Cmaj7/B", "ii-V": "Bm7b5 E7b9"}),
+    ("C . . . | Am . . . | F . . .", 6, {"walk": "Am7/G", "ii-V": "Gm7 C7", "leading": "Edim7"}),
+    ("C . . . | . . . . | G7 . . .", 4, {"common": "Cdim7 Cmaj9"}),
+    ("C . . . | F . . . | C . . . | Em . . . | Am . . .", 12, {"smooth": "Em7/B"}),  # C, B, A in the bass
+    ("Am . . . | F . . . | C . . .", 4, {"maj7#11": "Fmaj7#11"}), ("Dm . . . | F . . . | C . . .", 0, {"min11": "Dm11"}),
+])
+def test_jazz_ideas_come_from_what_each_chord_does(line, beat, expected):
+    song = {**written(line), "jazzLevel": 3}
+    change = next(c for c in reharmony.reharmonise(song)["changes"] if c["beat"] == beat)
+    found = {o["id"]: " ".join(harmony.chord_name(c, song["keys"][0]) for c in o["chords"]) for o in change["options"]}
+    assert expected.items() <= found.items()
+
+
+def test_an_idea_never_resolves_before_the_song_nor_moves_a_written_bass():
+    offered = lambda line: {o["id"] for c in reharmony.reharmonise({**written(line), "jazzLevel": 3})["changes"] if c["beat"] in (1, 2, 3) for o in c["options"]}
+    assert not offered("Gm . . . | C . . . | Am . . .") & {"ii-V", "tritone", "7", "leading", "7#5"}  # Gm already prepares C
+    assert not offered("C/E . . . | F . . . | C/E . . .")
+    assert not any(o.startswith(("Db7", "Dm7 Db7")) for o in ways("Em . . . | G7 . . . | C/E . . .", 4))  # the bass would not go down to C
+
+
+def test_the_adventurous_level_swaps_a_dominant_now_and_then():
+    line = "Dm . . . | G7 . . . | C . . . | Am . . . | " * 4
+    swapped = lambda *notes: [c["beat"] for c in sung_over(line, *notes, jazzLevel=3)[1]["changes"] if c["options"][0]["id"] == "tritone" and "optional" not in c]
+    assert swapped() == [20, 52]  # eight bars apart, and away from the bold colours
+    assert 20 not in swapped((10.0, 11.9, 72))  # C against the Db of Db7
+
+
+def test_an_altered_dominant_is_recommended_where_the_voice_sings_its_note():
+    line = "Dm . . . | E7 . . . | Am . . . | F . . ."
+    altered = next(o for o in advised(sung_over(line, (2.0, 3.9, 72), jazzLevel=3)[1]) if o["chords"][0]["beat"] == 4)  # C is the b13 of E7
+    assert altered["id"] == "7#5b9" and "La voz ya canta la nota alterada." in altered["why"]
+    assert not any(o["id"] == "7#5b9" for o in advised(sung_over(line, (2.0, 3.9, 71), jazzLevel=3)[1]))
+
+
+def test_the_voice_can_sing_the_tension_of_a_chord():
+    _, plan = sung_over("C . . . | Dm . . . | F . . .", (2.0, 3.9, 76))
+    ninth = next(o for c in plan["changes"] if c["beat"] == 4 for o in c["options"] if o["id"] == "min9")
+    assert "E5 (la novena)" in ninth["voice"]
+    assert answer(plan, "¿Canta la voz tensiones?")["places"] == [{"beat": 4, "bar": 2, "name": "Dm, la novena", "level": 1}]
+
+
+def test_a_short_note_that_moves_by_step_is_no_clash():
+    line = "C . . . | . . . . | G7 . C ."
+    _, plan = sung_over(line, (2.0, 2.4, 71), (2.4, 2.9, 69))  # B over Csus4 goes down to A
+    held = next(c for c in plan["changes"] if c["beat"] == 4)["options"][0]
+    assert "clash" not in held and "roza solo de paso y resuelve en A4" in held["voice"]
+    _, plan = sung_over(line, (2.0, 2.4, 71), (2.4, 2.9, 67))  # it leaps away
+    assert "clash" in next(c for c in plan["changes"] if c["beat"] == 4)["options"][0]
+
+
+def test_an_option_says_how_it_reaches_the_next_chord():
+    plan = reharmony.reharmonise({**written("Dm . . . | G7 . . . | C . . ."), "jazzLevel": 3})
+    links = {o["id"]: o["link"] for c in plan["changes"] if c["beat"] == 4 for o in c["options"]}
+    assert links["tritone"] == "Hacia Cmaj9: B sigue sonando, Db baja a C, F baja a E y Ab baja a G."
+    assert plan["changes"][-1]["options"][0].get("link") is None
+
+
+def test_the_analysis_says_in_which_bars():
+    plan = reharmony.reharmonise(written("C . . . | A7 . . . | Dm . . . | G7 . . . | C . . ."))
+    assert answer(plan, "¿Tiene dominantes secundarios?")["answer"].startswith("Ya tiene 1 (V7/ii).")
+    assert answer(plan, "¿Tiene II–V–I?")["places"][0] == {"beat": 8, "bar": 3, "name": "Dm – G7 – C", "level": 1}
+    assert [p["name"] for p in answer(plan, "¿Se puede cambiar un dominante por su sustituto tritonal?")["places"]] == ["Em7b5 – Eb7", "Db7"]
+    assert answer(reharmony.reharmonise(written("F . . . | C . . .")), "¿Tiene dominantes secundarios?")["places"] == []  # G7 leads to the tonic
+    beats = {c["beat"] for level in (2, 3) for c in reharmony.reharmonise({**written("C . . . | A7 . . . | Dm . . . | G7 . . . | C . . ."), "jazzLevel": level})["changes"]}
+    assert all(p["beat"] in beats for a in plan["answers"] for p in a.get("places", []) if a["question"].startswith(("¿Dónde", "¿Se")))
 
 
 def test_the_person_picks_another_option():
@@ -605,7 +687,7 @@ def test_the_jazz_version_is_saved_and_exported(client, song):
     again = client.get(url).json()
     assert again["jazzKept"] == [left_out] and again["jazzPicks"] == picked and again["jazzLevel"] == 3 and again["chords"] == now["chords"]
     sheet = client.get(url + "/text?version=jazz").text
-    assert "(versión jazz)" in sheet and "maj9" in sheet and sheet.count("# compás") == len(changes) - 1
+    assert "(versión jazz)" in sheet and "maj9" in sheet and sheet.count("# compás") == len(reharmony.in_use(changes, [left_out], reharmony.picks(again)))
     assert "versión jazz" not in client.get(url + "/text").text
     assert client.get(url + "/pdf?version=jazz").content.startswith(b"%PDF")
     assert client.get(url + "/pdf?version=blues").status_code == 422
@@ -666,7 +748,11 @@ def test_the_melody_follows_the_corrected_chords():
 
 def advised(plan):
     """The recommended option of each place."""
-    return [c["options"][0] for c in plan["changes"]]
+    return [c["options"][0] for c in plan["changes"] if "optional" not in c]
+
+
+def answer(plan, question):
+    return next(a for a in plan["answers"] if a["question"] == question)
 
 
 def sung_over(line, *notes, **options):
@@ -680,7 +766,7 @@ def test_the_sixth_replaces_the_seventh_under_its_own_root():
     names = [harmony.chord_name(c, song["keys"][0]) for c in reharmony.played(plan)]
     assert names == ["C6", "Fmaj7", "G7", "Cmaj7"]  # over F the root only passes
     assert "C5" in advised(plan)[0]["why"] and not any("clash" in c for c in advised(plan))
-    assert "En 1 acorde" in plan["answers"][-1]["answer"]
+    assert "En 1 acorde" in answer(plan, "¿Choca con la voz?")["answer"]
 
 
 def test_a_clash_with_the_voice_is_marked_and_written():
@@ -688,7 +774,7 @@ def test_a_clash_with_the_voice_is_marked_and_written():
     assert [c.get("clash") for c in advised(plan)][1] == {"beats": [4], "text": "Puede chocar con la voz, que canta B4 sobre Csus4."}
     assert any("Puede chocar con la voz" in line for line in text.reasons(song, plan))
     kept, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 71), jazzKept=[4])
-    assert plan["answers"][-1]["answer"] == "Ningún cambio choca con ella."
+    assert answer(plan, "¿Choca con la voz?")["answer"] == "Ningún cambio choca con ella."
     _, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 73))  # it already clashed with the original
     assert not any("clash" in c for c in advised(plan))
 
@@ -715,7 +801,7 @@ def test_a_song_nobody_sings_has_no_melody_and_its_chart_stays(client, song):
     (folder / "melody.json").unlink(missing_ok=True)
     assert client.get(f"/api/songs/{song['id']}/melody").json() == []
     assert (folder / "melody.json").is_file() and (folder / "song.json").read_bytes() == chart
-    assert "No se oye a nadie" in client.get(f"/api/songs/{song['id']}/reharmony").json()["answers"][-1]["answer"]
+    assert "No se oye a nadie" in client.get(f"/api/songs/{song['id']}/reharmony").json()["answers"][5]["answer"]
 
 
 def test_notes_are_named_with_their_octave():

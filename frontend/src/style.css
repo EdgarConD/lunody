@@ -378,7 +378,11 @@ button, a, select, .beat { touch-action: manipulation; }
 .instrument .panel b { min-width: 4.4rem; }
 .sound .panel label:not(.check) { display: grid; grid-template-columns: 4.5rem 13rem; }
 .sound .panel input[type="range"] { width: 100%; margin: 0; height: 2rem; }
-.analysis .panel { width: min(60rem, calc(100vw - 2rem)); }
+.analysis .panel { width: min(60rem, calc(100vw - 2rem)); max-height: calc(100dvh - 15.5rem); overflow-y: auto; overscroll-behavior: contain; }
+.analysis h3 { margin: 0 0 0.3rem; font-size: 1.05rem; }
+.analysis summary { width: fit-content; padding: 0.2rem 0; color: var(--accent); cursor: pointer; }
+.analysis .places { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-bottom: 0.4rem; }
+.analysis .places button { padding: 0.3rem 0.6rem; font-size: 0.95rem; }
 .analysis dl { display: grid; gap: 0.35rem; margin: 0; }
 .analysis dl div { display: grid; grid-template-columns: 19rem 1fr; gap: 0 1rem; }
 .analysis dt { font-weight: 650; }
@@ -447,9 +451,11 @@ button, a, select, .beat { touch-action: manipulation; }
 .proposal .row button { padding: 0.35rem 0.7rem; font-size: 1.15rem; font-weight: 650; font-stretch: 85%; white-space: normal; }
 .proposal .row small { font-size: 0.8rem; font-weight: 450; font-stretch: 100%; }
 .proposal .rubs:not([aria-pressed="true"]) small:last-child, .proposal dd strong { color: var(--berry); }
-.proposal dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem 1.6rem; margin: 0.7rem 0 0; }
+.proposal dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.5rem 1.6rem; margin: 0.7rem 0 0; }
 .proposal dt { font-weight: 650; }
 .proposal dd { margin: 0; }
+.proposal .near { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.7rem 0 0; }
+.proposal .near button { padding: 0.25rem 0.6rem; font-size: 0.95rem; }
 .choices { display: grid; gap: 0.35rem; }
 .row { position: relative; display: flex; flex-wrap: wrap; gap: 0.3rem; padding-left: 3.7rem; }
 .kind { position: absolute; left: 0; padding: 0.3rem 0; }
@@ -547,7 +553,7 @@ button, a, select, .beat { touch-action: manipulation; }
   .piano .following { display: none; }
   .facts { flex-wrap: wrap; min-height: 10.3rem; white-space: normal; } /* what the original needs */
   .facts > :last-child { margin-left: 0; }
-  .analysis .panel { right: auto; left: 0; }
+  .analysis .panel { right: auto; left: 0; max-height: none; }
   .analysis dl div, .proposal dl { grid-template-columns: 1fr; }
 }
 @media (max-height: 520px) {

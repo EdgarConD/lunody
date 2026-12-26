@@ -85,7 +85,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const plan = useMemo(() => found && movePlan(found, transpose - found.transpose), [found, transpose]);
   const melody = useMemo(() => (heard && transpose ? heard.map((n) => ({ ...n, note: n.note + transpose })) : heard), [heard, transpose]);
   const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept, picks) : chart.chords), [jazz, plan, kept, picks, chart.chords]);
-  const used = useMemo(() => (jazz && plan ? plan.changes.filter((c) => !kept.includes(c.beat)).map((c) => chosen(c, picks)) : []), [jazz, plan, kept, picks]);
+  const used = useMemo(() => (jazz && plan ? plan.changes.flatMap((c) => (kept.includes(c.beat) ? [] : chosen(c, picks) ?? [])) : []), [jazz, plan, kept, picks]);
   const changed = useMemo(() => new Set(used.flatMap((c) => c.chords.map((one) => one.beat))), [used]);
   const clashing = useMemo(() => new Set(used.flatMap((c) => c.clash?.beats ?? [])), [used]);
   const onset = useCallback((b: number) => secondsAt(beats, b, duration), [beats, duration]);
@@ -366,7 +366,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
       {/* Both versions take one line here, so changing between them does not move the sheet. */}
       <div className="facts">
-        {jazz ? <Answers plan={plan} used={used} level={chart.jazzLevel} /> : (
+        {jazz ? <Answers plan={plan} used={used} level={chart.jazzLevel} onGo={select} /> : (
           <>
             <label title="Corrige cómo se escriben las notas. Para mover la canción, usa Tono">Escrita en
               <select value={`${key.tonic} ${key.mode}`} onChange={(e) => edit({ keys: putKey(chart.keys, key.beat, readKey(e.target.value)) })}>
@@ -395,7 +395,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
       {selected !== null && jazz && plan && (
         <Proposal beat={selected} plan={plan} chords={shown} keys={chart.keys} beats={beats} bars={bars} kept={kept} picks={picks}
-          onChoose={(jazzKept, jazzPicks) => edit({ jazzKept, jazzPicks })} onClose={() => setSelected(null)} />
+          onGo={select} onChoose={(jazzKept, jazzPicks) => edit({ jazzKept, jazzPicks })} onClose={() => setSelected(null)} />
       )}
       {selected !== null && !jazz && (
         <Editor key={`${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={chart.chords} keys={chart.keys}

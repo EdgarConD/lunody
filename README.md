@@ -44,9 +44,10 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Nivel de la versión jazz:** junto a "Jazz" eliges cuánto se arriesga. Se guarda con cada canción y empieza en el 2.
   1. **Conservador:** solo añade séptimas, sextas y novenas a los acordes que ya están.
   2. **Jazz:** añade acordes de paso, dominantes que llevan al acorde siguiente, el ii-V, y mueve los acordes que duran dos compases.
-  3. **Atrevido:** añade colores con notas de fuera de la tonalidad, como `m(maj9)` y `maj9#5`. Los recomienda en acordes de dos compases y, en los de uno, solo donde la voz canta una nota del color o, si nadie canta, donde sube hacia el acorde que sigue. En los demás quedan como opción.
-- **Elegir otra opción:** en pausa, toca un acorde subrayado. Salen el original y las opciones de ese lugar, primero la recomendada; toca una para oírla y usarla. Debajo se explica por qué encaja, cómo queda con la voz, qué se oye y qué tener en cuenta. El texto exportado lleva la misma explicación.
-- **Jazz y la voz:** cada opción se compara con lo que canta la voz. Si la voz sostiene la raíz, recomienda la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`). Los acordes que pueden chocar llevan un `!`.
+  3. **Atrevido:** añade colores con notas de fuera de la tonalidad, como `m(maj9)` y `maj9#5`. Los recomienda en acordes de dos compases y, en los de uno, solo donde la voz canta una nota del color o, si nadie canta, donde sube hacia el acorde que sigue. En los demás quedan como opción. También cambia de vez en cuando un dominante por su sustituto tritonal (`Dm7 – Db7 – Cmaj7`), y usa un dominante alterado donde la voz ya canta la nota alterada.
+- **Elegir otra opción:** en pausa, toca un acorde subrayado. Salen el original y las opciones de ese lugar, primero la recomendada; toca una para oírla y usarla. Debajo se explica por qué encaja, cómo queda con la voz, qué se oye, cómo enlaza con el acorde que sigue y qué tener en cuenta. El texto exportado lleva la misma explicación.
+- **Ideas de jazz:** en muchos acordes la app no recomienda cambiar nada, pero guarda ideas: un II–V hacia el acorde que sigue, un disminuido de paso, un bajo que camina, una inversión, una oncena o un dominante alterado. No llevan marca. "Análisis" dice en qué compases están; al tocar un compás se abren sus ideas. Si un lugar pone "nivel 3", sube el nivel para verlo.
+- **Jazz y la voz:** cada opción se compara con lo que canta la voz. Si la voz sostiene la raíz, recomienda la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`). Los acordes que pueden chocar llevan un `!`. Una nota corta que sigue por grado no cuenta como choque.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 - **Claro u oscuro:** se elige con el botón del círculo a medio llenar, arriba a la derecha. "Como el dispositivo" sigue lo que uses en Windows o en el iPad. Cada dispositivo recuerda lo suyo. El PDF sale siempre en blanco, para imprimirlo.
 
@@ -91,7 +92,7 @@ Si faltan muestras, la canción entera espera y sigue junta. No la pases por un 
 Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
 Los enlaces se descargan en `chordmaker/links.py`. Como cualquiera en tu red puede pegar uno, solo se conecta a direcciones públicas y solo abre formatos que no llevan a otros archivos.
 Los diagramas se calculan en la página: `frontend/src/piano.ts` reparte las notas entre las manos y `frontend/src/guitar.ts` busca la posición más fácil, salvo las que todo el mundo aprende, que están en una lista.
-La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo.
+La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
 `tools/export_fonts.py` vuelve a recortar las tipografías de los títulos en chino, japonés y coreano.

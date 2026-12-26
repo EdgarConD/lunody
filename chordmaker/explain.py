@@ -22,6 +22,12 @@ COLOURS = {
             "La b9 es áspera: si te suena dura, prueba la séptima sola."),
     "7sus4": ("Le añade la séptima al suspendido.", "Deja la tensión flotando, sin decidirse.", "No tiene tercera, así que empuja menos que la séptima sola."),
     "7#5": ("Le añade la séptima al aumentado, que resuelve una cuarta arriba.", "Crea una tensión brillante que tira hacia arriba.", None),
+    "13": ("Le añade la séptima y la trecena.", "Crea tensión con un color más dulce que la séptima sola.", "Deja fuera la novena, que en un dominante puede sonar rara."),
+    "7#9": ("Dominante alterado con #9.", "Suena áspero y bluesero.", "Junta la tercera mayor con la menor: es un choque buscado, no para un momento delicado."),
+    "7#5b9": ("Dominante alterado con b13 y b9.", "Es la tensión más oscura, y la resolución se siente como un alivio.", "Casi todo en él pide moverse: no lo alargues."),
+    "7#11": ("Dominante con #11.", "Suena brillante y un poco flotante, menos terco que la séptima sola.", None),
+    "min11": ("Le añade la séptima y la oncena al acorde menor.", "Suena abierto y moderno.", "Son varias notas: con muchos instrumentos puede sonar cargado."),
+    "maj7#11": ("Le añade la séptima mayor y la oncena aumentada.", "Suena luminoso, como de película.", "Si la voz canta la quinta justo ahí, las dos notas rozan."),
     "hdim7": ("Le añade la séptima al disminuido, como pide la tonalidad.", "Suena inestable, pero más suave que el disminuido solo.", None),
     "dim7": ("Disminuido completo, como acorde de paso.", "Suena inestable y pide moverse enseguida.", "Si dura mucho pierde el sentido de paso."),
 }
@@ -34,6 +40,12 @@ MOVES = {
     "colour": ("Una nota sube medio tono y el acorde se vuelve más tenso y cinematográfico.", "Es un color fuerte: puede distraer si la voz está en su momento más delicado."),
     "ii-V": ("La llegada a la tónica se prepara en dos pasos.", "Los acordes cambian el doble de rápido en ese compás."),
     "minor-iv": ("La llegada suena más nostálgica.", None),
+    "tritone": ("El bajo baja por semitono hasta el acorde que sigue: es uno de los giros más reconocibles del jazz.", "Cambia el bajo de la canción: si tocas con un bajista, tiene que saberlo."),
+    "leading": ("Empuja medio tono hacia arriba hasta el acorde que sigue, con más drama que un dominante.", "Es corto a propósito: si se alarga, suena a tensión sin resolver."),
+    "diminished-down": ("El bajo baja por semitonos y une los dos acordes.", "Es corto a propósito: si se alarga, suena a tensión sin resolver."),
+    "common": ("El acorde se oscurece un momento y vuelve, como una sombra que pasa.", "Se nota mucho si la voz está en una nota larga."),
+    "walk": ("Se oye una línea de bajo que baja paso a paso.", "Necesita que el bajo se oiga; sin él no se nota."),
+    "smooth": ("Los acordes se enlazan con más suavidad y el bajo canta su propia línea.", "Pesa menos que con la raíz abajo: no conviene donde la canción descansa."),
     "diminished": ("El bajo sube por semitonos y une los dos acordes.", "Es corto a propósito: si se alarga, suena a tensión sin resolver."),
     "inversion": ("El bajo camina hacia el acorde que sigue, casi sin cambiar la armonía.", "Necesita que el bajo se oiga; sin él no se nota."),
 }
@@ -58,6 +70,50 @@ def unanswered(quality: str, c: dict, following: dict | None) -> str | None:
     return f"Esta tensión espera un {awaited} y llega {chord_name(following, c['key'])}, así que queda en el aire."
 
 
+TENSIONS = {2: "la novena", 5: "la oncena", 6: "la oncena aumentada", 9: "la sexta o trecena", 10: "la séptima", 11: "la séptima mayor"}
+NUMERALS = {"major": {0: "I", 2: "II", 4: "III", 5: "IV", 7: "V", 9: "VI", 11: "VII"}, "minor": {0: "I", 2: "II", 3: "III", 5: "IV", 7: "V", 8: "VI", 10: "VII"}}
+
+
+def degree_of(root: int, minor: bool, key: dict) -> str:
+    """The chord by its name and, in the key, by its numeral: Dm (ii)."""
+    name = chord_name({"root": root, "quality": "min" if minor else "maj"}, key)
+    numeral = NUMERALS[key["mode"]].get((root - key["tonic"]) % 12)
+    return f"{name} ({numeral.lower() if minor else numeral})" if numeral else name
+
+
+def numeral_of(c: dict, following: dict) -> str | None:
+    """V7/ii: a dominant named by the chord it leads to."""
+    numeral = NUMERALS[following["key"]["mode"]].get((following["acts"] - following["key"]["tonic"]) % 12)
+    return f"V7/{numeral.lower() if following['quality'].startswith('min') or following['quality'] == 'hdim7' else numeral}" if numeral else None
+
+
+def altered(quality: str, target: int, minor: bool) -> str:
+    """Where the altered notes of a dominant go when it resolves."""
+    goes = {"b9": "La b9 baja medio tono a la quinta del acorde que sigue", "#9": "La #9 baja hasta la quinta del acorde que sigue",
+            "b13": "La b13 se queda como tercera del acorde que sigue" if minor else "La #5, o b13, sube medio tono a la tercera del acorde que sigue",
+            "#11": "La #11 baja medio tono a la raíz del acorde que sigue"}
+    notes = {"7b9": ("b9",), "7#9": ("#9",), "7#5": ("b13",), "7#11": ("#11",), "7#5b9": ("b13", "b9")}[quality]
+    first, *rest = (goes[n] for n in notes)
+    return ". ".join([first, *rest]) + "."
+
+
+def link(c: dict, following: dict, key: dict) -> str | None:
+    """How the notes of a chord reach the next one: which stay and which move by semitone. Leading notes go up and the rest go down, if both ways are open."""
+    if c["root"] is None or following["root"] is None:
+        return None
+    ours, theirs = ([(x["root"] + step) % 12 for step in QUALITIES[x["quality"]][1]] for x in (c, following))
+    name = lambda note, x: sung_name(60 + note, x, key)[:-1]
+    stay = [name(n, c) for n in ours if n in theirs]
+    moves = {}
+    for n in ours:
+        ways = (1, -1) if (n - c["root"]) % 12 in (4, 8, 11) else (-1, 1)
+        way = next((w for w in ways if n not in theirs and (n + w) % 12 in theirs and (n + w) % 12 not in moves), None)
+        if way:
+            moves[(n + way) % 12] = f"{name(n, c)} {'sube' if way == 1 else 'baja'} a {name((n + way) % 12, following)}"
+    said = [*([f"{listed(stay)} {'sigue sonando' if len(stay) == 1 else 'siguen sonando'}"] if stay else []), *list(moves.values())[:3]]
+    return f"Hacia {chord_name(following, key)}: {listed(said)}." if said else None
+
+
 def outside(chords: list[dict], original: dict, key: dict) -> str | None:
     """The notes the chords bring from outside the key, if the original did not have them."""
     had = [] if original["root"] is None else [(original["root"] + step) % 12 for step in QUALITIES[original["quality"]][1]]
@@ -74,11 +130,11 @@ def degree(note: int, c: dict) -> str:
     if step == 3:
         return "la #9" if 4 in has else "la tercera"
     if step == 5:
-        return "la cuarta" if 5 in has or 4 not in has and 3 not in has else "la oncena"
+        return "la cuarta" if 4 not in has and 3 not in has else "la oncena"
     if step == 6:
         return "la quinta" if 6 in has and 7 not in has else "la #11"
     if step == 8:
-        return "la quinta" if 8 in has else "la b13"
+        return "la quinta" if 8 in has and 10 not in has else "la b13"
     if step == 9:
         return "la séptima" if quality == "dim7" else "la sexta"
     return {0: "la raíz", 1: "la b9", 2: "la segunda" if quality == "sus2" else "la novena", 4: "la tercera", 7: "la quinta", 10: "la séptima", 11: "la séptima mayor"}[step]

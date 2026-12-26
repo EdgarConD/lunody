@@ -161,6 +161,14 @@ test("another option can be picked, and one that is not there falls back to the 
   expect(jazz([0], [{ beat: 0, option: "maj6" }])).toEqual(jazz([0]));
 });
 
+test("an optional place keeps the chord until one of its ideas is picked", () => {
+  const ideas: Plan = { ...plan, changes: [plan.changes[0], { ...place(2, 4, chord(2, 9, "7")), optional: true }] };
+  const names = (kept: number[], picks: Choice[]) => jazzChords(ideas, kept, picks).map((c) => c.quality);
+  expect(names([], [])).toEqual(["maj7", "maj"]);
+  expect(names([], [{ beat: 2, option: "7" }])).toEqual(["maj7", "7", "maj"]);
+  expect(names([2], [{ beat: 2, option: "7" }])).toEqual(["maj7", "maj"]);
+});
+
 test("a ninth never sticks out above the other chords", () => {
   expect(upperNotes(6, "maj9")).toEqual([54, 58, 61, 65, 68]);
   expect(upperNotes(8, "9").sort()).toEqual([58, 60, 63, 66]); // Ab9 over its bass

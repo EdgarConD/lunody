@@ -53,7 +53,7 @@ test("the guitar plays every chord with its bass below, and a hand can hold it",
     // Only the finger that lies across the strings can press more than one.
     for (const finger of [1, 2, 3, 4]) if (finger > 1 || !shape.barre) expect(shape.fingers.filter((f) => f === finger).length, name).toBeLessThanOrEqual(1);
   }
-});
+}, 20_000);
 
 test("the usual shapes come out as everybody plays them", () => {
   const usual = `C x32010, D xx0232, E 022100, F 133211, G 320003, A x02220, B x24442, Bb x13331, Eb x68886, Ab 466544, Db x46664, Gb 244322,

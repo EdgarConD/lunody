@@ -22,11 +22,13 @@ export function noteNear(notes: SungNote[], time: number, reach: number): SungNo
 }
 /** One way of writing a place of the jazz version: its chords, up to the beat where they stop, and what to expect from them. `clash` is there when the voice may rub against some. */
 export interface Option {
-  id: string; level: Level; end: number; chords: Chord[]; why: string; effect: string; limits: string | null; voice?: string; clash?: { beats: number[]; text: string };
+  id: string; level: Level; end: number; chords: Chord[]; why: string; effect: string; limits: string | null; voice?: string; link?: string | null; clash?: { beats: number[]; text: string };
 }
-/** A place where the harmony can change. The first option is the recommended one. */
-export interface Change { beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; options: Option[] }
-export interface Plan { transpose: number; answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[] }
+/** A place where the harmony can change. The first option is the recommended one, except in an optional place, where it is the original. */
+export interface Change { beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; optional?: boolean; options: Option[] }
+/** An answer about the song, with the places on the sheet where it happens or could happen, and the first level that offers each. */
+export interface Answer { question: string; answer: string; places?: { beat: number; bar: number; name: string; level: Level }[] }
+export interface Plan { transpose: number; answers: Answer[]; base: Chord[]; changes: Change[] }
 export interface Bar { first: number; last: number; number: number }
 
 const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -64,12 +66,14 @@ export const QUALITIES: Record<string, [string, number[], string[]]> = {
   "7#5b9": ["7#5b9", [0, 4, 8, 10, 1], ["7b9#5", "aug7b9", "+7b9"]],
   "maj9#5": ["maj9#5", [0, 4, 8, 11, 2], ["M9#5", "Maj9#5", "Δ9#5"]],
   minmaj9: ["m(maj9)", [0, 3, 7, 11, 2], ["mmaj9", "mM9"]],
+  min11: ["m11", [0, 3, 7, 10, 5], ["min11", "-11"]],
+  "maj7#11": ["maj7#11", [0, 4, 7, 11, 6], ["M7#11", "Maj7#11", "Δ7#11"]],
 };
 
 /** Menu order, from the most to the least common. */
 export const QUALITY_ORDER = [
   "maj", "min", "7", "maj7", "min7", "hdim7", "maj6", "min6", "sus4", "sus2", "dim", "dim7", "aug",
-  "9", "maj9", "min9", "13", "add9", "7sus4", "7b9", "7#9", "7#5", "7#5b9", "7#11", "min9b5", "maj7b5", "minmaj7", "minmaj9", "maj9#5",
+  "9", "maj9", "min9", "13", "add9", "7sus4", "7b9", "7#9", "7#5", "7#5b9", "7#11", "min9b5", "maj7b5", "minmaj7", "minmaj9", "maj9#5", "min11", "maj7#11",
 ];
 
 export function noteNames({ tonic, mode }: Key): string[] {
@@ -99,7 +103,7 @@ function rootName(root: number, quality: string, key: Key): string {
 /** Letters from the root to the note this many semitones above. */
 const LETTERS_ABOVE = [0, 1, 1, 2, 2, 3, 4, 4, 4, 5, 6, 6];
 /** Where that letter would be wrong: C7#11 has an F#, not a Gb. Charts also write Cmaj7b5/F#. */
-const OTHER_LETTERS: Record<string, Record<number, number>> = { dim7: { 9: 6 }, "7#9": { 3: 1 }, "7#11": { 6: 3 }, maj7b5: { 6: 3 } };
+const OTHER_LETTERS: Record<string, Record<number, number>> = { dim7: { 9: 6 }, "7#9": { 3: 1 }, "7#11": { 6: 3 }, maj7b5: { 6: 3 }, "maj7#11": { 6: 3 } };
 
 /** Spell a note by its place in the chord, so the third of D is F# in every key. */
 function chordNote(rootLetter: string, root: number, note: number, quality: string): string | undefined {
@@ -256,9 +260,9 @@ export function shortlist(written: Named, likeliest: Named[]): Named[] {
 }
 
 /** The option a person picked in this place, or the recommended one. */
-export function chosen(change: Change, picks: Choice[]): Option {
+export function chosen(change: Change, picks: Choice[]): Option | null {
   const picked = picks.find((p) => p.beat === change.beat)?.option;
-  return change.options.find((o) => o.id === picked) ?? change.options[0];
+  return change.options.find((o) => o.id === picked) ?? (change.optional ? null : change.options[0]);
 }
 
 /** The jazz version with what the person picked, and the original where they kept it. chordmaker/reharmony.py repeats this for the PDF and the text. */
@@ -266,7 +270,7 @@ export function jazzChords(plan: Plan, kept: number[], picks: Choice[]): Chord[]
   const at = new Map(plan.base.map((c) => [c.beat, c]));
   for (const change of plan.changes) {
     if (kept.includes(change.beat)) continue;
-    for (const c of chosen(change, picks).chords) at.set(c.beat, { ...c, doubtful: at.get(c.beat)?.doubtful ?? false });
+    for (const c of chosen(change, picks)?.chords ?? []) at.set(c.beat, { ...c, doubtful: at.get(c.beat)?.doubtful ?? false });
   }
   const sorted = [...at.values()].sort((a, b) => a.beat - b.beat);
   return sorted.filter((c, i) => i === 0 || !same(c, sorted[i - 1]));

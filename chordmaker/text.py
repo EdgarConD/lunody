@@ -58,19 +58,16 @@ def corrections(song: dict) -> list[str]:
 
 def reasons(song: dict, plan: dict) -> list[str]:
     """What the jazz version does in each place, why, and what to expect from it."""
-    kept, picked, lines = song.get("jazzKept", []), reharmony.picks(song), []
+    lines = []
     bar_of = {beat: (number, first) for number, first, last in numbered_bars(song) for beat in range(first, last)}
-    for change in plan["changes"]:
-        if change["beat"] in kept:
-            continue
-        use = reharmony.chosen(change, picked)
+    for change, use in reharmony.in_use(plan["changes"], song.get("jazzKept", []), reharmony.picks(song)):
         before = [c for c in plan["base"] if c["beat"] <= change["beat"]][-1]
         named = lambda chords: " – ".join(chord_name(c, key_at(song["keys"], change["beat"])) for c in chords)
         number, first = bar_of[int(change["beat"])]
         others = [named(o["chords"]) for o in change["options"] if o is not use]
         lines += [f"# compás {number}, pulso {place(change['beat'], first)}: {named([before])} -> {named(use['chords'])}. {use['why']}",
                   *(f"#     {label}: {said}" for label, said in (
-                      ("Con la voz", " ".join(filter(None, (use.get("voice"), use.get("clash", {}).get("text"))))), ("Efecto", use["effect"]),
+                      ("Con la voz", " ".join(filter(None, (use.get("voice"), use.get("clash", {}).get("text"))))), ("Cómo enlaza", use.get("link")), ("Efecto", use["effect"]),
                       ("Ten en cuenta", use["limits"]), ("También puede ser", " | ".join(others))) if said)]
     level = reharmony.jazz_level(song)
     return [f"# Nivel de la versión jazz: {level}, {explain.LEVELS[level]}.",
