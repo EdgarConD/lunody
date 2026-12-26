@@ -13,13 +13,15 @@ import { useChart } from "./useChart";
 import { Voice } from "./Voice";
 
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
-/** How loud the recording and the chords sound, from 0 to 1. Each version remembers its own. */
+/** How loud the recording and the chords sound, from 0 to 1, the same in both versions. Kept on each device. */
 interface Levels { song: number; chords: number }
-const LEVELS = { original: { song: 1, chords: 0 }, jazz: { song: 0.5, chords: 0.6 } };
+const LEVELS: Levels = { song: 0.5, chords: 0.6 };
 
-function savedLevels(): typeof LEVELS {
+function savedLevels(): Levels {
   try {
-    return { ...LEVELS, ...JSON.parse(localStorage.getItem("levels") ?? "{}") };
+    const read = (name: string) => JSON.parse(localStorage.getItem(name) ?? "null");
+    // Up to 0.11.2 each version had its own; those of the jazz version are where both could be heard.
+    return { ...LEVELS, ...(read("volume") ?? read("levels")?.jazz) };
   } catch {
     return LEVELS;
   }
@@ -65,8 +67,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [melody, setMelody] = useState<SungNote[] | null>(null);
   const [unheard, setUnheard] = useState(false);
   const [showVoice, setShowVoice] = useState(savedVoice);
-  const [allLevels, setAllLevels] = useState(savedLevels);
-  const levels: Levels = allLevels[jazz ? "jazz" : "original"];
+  const [levels, setLevels] = useState(savedLevels);
   const withChords = levels.chords > 0;
   const [early, setEarly] = useState(savedEarly);
 
@@ -180,9 +181,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   };
 
   const setLevel = (which: keyof Levels, value: number) => {
-    const next = { ...allLevels, [jazz ? "jazz" : "original"]: { ...levels, [which]: value } };
-    setAllLevels(next);
-    remember("levels", JSON.stringify(next));
+    const next = { ...levels, [which]: value };
+    setLevels(next);
+    remember("volume", JSON.stringify(next));
   };
 
   const toggle = useCallback(() => {
