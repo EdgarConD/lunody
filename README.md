@@ -21,7 +21,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 
 ## Cómo se usa
 
-- **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas. En "Sonido" están los volúmenes de la música y de los acordes, que son los mismos en Original y en Jazz; con "Acordes" en cero solo suena la canción. La barra espaciadora reproduce y pausa.
+- **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas. En "Sonido" están los volúmenes de la música y de los acordes, que son los mismos en Original y en Jazz; con "Acordes" en cero solo suena la canción. La barra espaciadora reproduce y pausa. Si el botón de reproducir tiene un anillo que gira, está esperando el sonido.
 - **Notas de la voz:** mientras suena la canción ves la nota que canta la voz, con su octava (`A4` es el la de 440 Hz), y las que vienen después. La primera vez que abres una canción tarda unos segundos en escucharlas, también en las que ya tenías guardadas. Se escriben según la tonalidad y los acordes, así que cambian si los corriges. Se ocultan en "Sonido".
 - **Ir a una nota:** toca una nota de la voz y la canción salta a donde empieza. Con el teclado, las flechas pasan de una a otra cuando la franja de notas está seleccionada.
 - **Exportar MIDI:** guarda la melodía de la voz en un `.mid`. Las notas conservan su duración y su momento en la grabación, y las barras de compás son las de la hoja, así que se puede abrir en un editor de partituras o junto al audio en un programa de grabación.

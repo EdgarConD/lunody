@@ -162,6 +162,10 @@ input[type="range"] { accent-color: var(--amber); }
 button, a, select, .beat { touch-action: manipulation; }
 .play { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 50%; background: var(--amber); }
 .play svg { width: 1.5rem; fill: var(--on-amber); }
+/* It was asked to play and the sound has not arrived yet. */
+.play.waiting { position: relative; }
+.play.waiting::after { content: ""; position: absolute; inset: -5px; border: 3px solid var(--amber); border-top-color: transparent; border-radius: 50%; animation: turn 0.9s linear infinite; }
+@keyframes turn { to { rotate: 1turn; } }
 .loop { display: inline-flex; align-items: center; gap: 0.5rem; }
 .loop button[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--on-amber); font-weight: 650; }
 
@@ -306,4 +310,4 @@ button, a, select, .beat { touch-action: manipulation; }
   .stage { position: static; }
   .bar { scroll-margin-top: 2rem; }
 }
-@media (prefers-reduced-motion: reduce) { .working .staff i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .working .staff i, .play.waiting::after { animation: none; } }

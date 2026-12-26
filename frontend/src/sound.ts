@@ -30,7 +30,7 @@ export function getOutput(): Output {
 
 /** Let the output sound. It has to come from a click. */
 export function wake() {
-  void getOutput().context.resume();
+  getOutput().context.resume().catch(() => undefined); // the player notices when it does not sound
 }
 
 const LOUDEST = 1.6;

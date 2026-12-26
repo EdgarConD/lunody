@@ -17,7 +17,8 @@ class Clock {
   destination = {};
   pieces: { at: number; samples: Float32Array; out: { on: boolean } }[] = [];
   notes: { at: number; out: { on: boolean } }[] = [];
-  resume = () => Promise.resolve();
+  resumed = 0;
+  resume = () => { this.resumed++; return Promise.resolve(); };
   createGain() {
     const value = { value: 1, setTargetAtTime: () => { node.on = false; }, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
     const node = { on: true, gain: value, connect: (to: unknown) => to, disconnect() {} };
@@ -48,6 +49,7 @@ class Clock {
 
 let clock: Clock;
 let wifi: { open: boolean; waiting: (() => void)[] };
+let page: { visibilityState: string; changed: () => void };
 let player: PlayerType;
 let sound: typeof import("./sound");
 
@@ -57,7 +59,8 @@ beforeEach(async () => {
   clock = new Clock();
   wifi = { open: true, waiting: [] };
   vi.stubGlobal("AudioContext", function () { return clock; });
-  vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+  page = { visibilityState: "visible", changed: () => undefined };
+  vi.stubGlobal("document", Object.assign(page, { addEventListener: (_: string, changed: () => void) => { page.changed = changed; }, removeEventListener() {} }));
   vi.stubGlobal("window", globalThis);
   vi.stubGlobal("fetch", async (url: string) => {
     if (!wifi.open) await new Promise<void>((go) => wifi.waiting.push(go));
@@ -95,12 +98,16 @@ test("the song waits for a slow start instead of running ahead of its sound", as
   wifi.open = false;
   player.close();
   player = new (await import("./player")).Player("b", LENGTH);
+  const waiting = vi.fn();
+  player.onWaiting = waiting;
   player.play();
   await pass(3, false);
   expect(player.currentTime).toBe(0);
+  expect(waiting.mock.calls).toEqual([[true]]);
   openWifi();
   await pass(2);
   expect(player.currentTime).toBeCloseTo(1.92, 1);
+  expect(waiting.mock.calls).toEqual([[true], [false]]);
 });
 
 test("a stall in the middle stops the song and its chords, and both go on together", async () => {
@@ -157,6 +164,58 @@ test("the position leaves out what a wireless speaker holds back", async () => {
     await vi.advanceTimersByTimeAsync(25);
   }
   expect(clock.heard()! - player.currentTime).toBeCloseTo(0.2, 2);
+});
+
+test.each([
+  ["the speed changes", () => { player.playbackRate = 0.7; }],
+  ["it jumps", () => { player.currentTime = 9; }],
+])("when %s it goes on from there, also if the device stops the audio clock", async (_, change) => {
+  const waiting = vi.fn();
+  player.onWaiting = waiting;
+  player.play();
+  await pass(2);
+  change();
+  const here = player.currentTime;
+  const asked = clock.resumed;
+  await vi.advanceTimersByTimeAsync(1500); // the clock stands still
+  expect(clock.resumed).toBeGreaterThan(asked);
+  expect(waiting).toHaveBeenLastCalledWith(true);
+  expect(player.paused).toBe(false);
+  for (let i = 0; i < 40; i++) {
+    clock.currentTime += 0.025;
+    await vi.advanceTimersByTimeAsync(25);
+  }
+  expect(waiting).toHaveBeenLastCalledWith(false);
+  expect(clock.heard()).not.toBeNull();
+  expect(player.currentTime - here).toBeGreaterThan(0.6);
+});
+
+test("it goes on after leaving the page for a while and coming back", async () => {
+  player.play();
+  await pass(2);
+  page.visibilityState = "hidden";
+  await vi.advanceTimersByTimeAsync(20_000); // an iPad stops the clock meanwhile
+  expect(player.paused).toBe(false);
+  const asked = clock.resumed;
+  page.visibilityState = "visible";
+  page.changed();
+  expect(clock.resumed).toBe(asked + 1);
+  await pass(1);
+  expect(player.currentTime).toBeGreaterThan(2.8);
+});
+
+test("it pauses when the audio clock does not come back, and can be played again", async () => {
+  const playing = vi.fn();
+  player.onPlaying = playing;
+  player.play();
+  await pass(2);
+  const here = player.currentTime;
+  await vi.advanceTimersByTimeAsync(4500);
+  expect(playing).toHaveBeenLastCalledWith(false);
+  expect(player.currentTime).toBeCloseTo(here, 5);
+  player.play();
+  await pass(1);
+  expect(player.currentTime).toBeGreaterThan(here + 0.8);
 });
 
 test("without the server it says so instead of waiting for ever", async () => {

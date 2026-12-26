@@ -59,6 +59,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [pictured, setPictured] = useState(song.video);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [loop, setLoop] = useState<{ from: number; to: number } | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -99,6 +100,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   useEffect(() => {
     const opened = new Player(song.id, duration);
     opened.onPlaying = setPlaying;
+    opened.onWaiting = setWaiting;
     opened.onError = () => setError("No se pudo cargar el audio de esta canción. Comprueba que Chord Maker siga abierto y vuelve a pulsar Reproducir.");
     setPlayer(opened);
     return () => opened.close();
@@ -285,7 +287,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         {pictured && <video ref={picture} src={mediaUrl(song.id)} preload="auto" muted playsInline onError={() => setPictured(false)} />}
         {showVoice && <Voice notes={melody} failed={unheard} time={time} beats={beats} chords={chart.chords} keys={chart.keys} onSeek={visit} />}
         <div className="transport">
-          <button className="play" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}>
+          <button className={`play${waiting ? " waiting" : ""}`} aria-busy={waiting} onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /></svg>
           </button>
           <span className="time">{clock(time)}</span>

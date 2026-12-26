@@ -10,6 +10,9 @@ const PIECE = 0.2; // seconds handed over at a time
 const SOON = 0.06; // seconds from asking for a sound to its start
 const TICK = 100; // milliseconds
 const TRIES = 3;
+const NOTICED = 300; // milliseconds of silence before saying that it waits
+const NUDGE = 1000; // milliseconds between attempts to set the audio clock going again
+const REVIVED = 3500; // milliseconds it may stand still before giving up
 
 /**
  * A stretch without jumps, at one speed. Song second `from` sounds at second `at` of the audio clock, and what follows is handed over up to `until`, which is song second `reached`.
@@ -25,12 +28,17 @@ interface Run { from: number; at: number; speed: number; until: number; reached:
 export class Player {
   onPlaying: (playing: boolean) => void = () => undefined;
   onError: () => void = () => undefined;
+  /** It should sound and it does not yet. */
+  onWaiting: (waiting: boolean) => void = () => undefined;
 
   private run: Run | null = null;
   private rest = 0;
   private rate = 1;
   private timer = 0;
   private latency = 0;
+  private waiting = false;
+  /** Where the audio clock was, and when it last moved, when something last sounded and when it was last asked to go on, in milliseconds. */
+  private clock = { at: 0, moved: 0, sounded: 0, nudged: 0 };
   private blocks = new Map<number, Int16Array | "coming">();
   private failures = 0;
   private closed = false;
@@ -52,15 +60,20 @@ export class Player {
   set currentTime(to: number) {
     this.rest = Math.min(Math.max(0, to), this.duration);
     this.failures = 0;
-    if (this.run) this.start(this.rest);
-    else this.load();
+    if (this.run) {
+      this.wake();
+      this.start(this.rest);
+    } else this.load();
   }
 
   set playbackRate(rate: number) {
     if (rate === this.rate) return;
     const here = this.currentTime;
     this.rate = rate;
-    if (this.run) this.start(here);
+    if (this.run) {
+      this.wake();
+      this.start(here);
+    }
   }
 
   /** What is handed over to the output, to put something else on the same clock. It is another object after every jump or stall, and null while nothing sounds. */
@@ -74,7 +87,12 @@ export class Player {
     wake();
     this.failures = 0;
     this.start(this.rest >= this.duration - 0.05 ? 0 : this.rest);
-    this.timer = window.setInterval(() => this.fill(), TICK);
+    const now = performance.now();
+    this.clock = { at: getOutput().context.currentTime, moved: now, sounded: now, nudged: now };
+    this.timer = window.setInterval(() => {
+      this.watch();
+      this.fill();
+    }, TICK);
     this.onPlaying(true);
   }
 
@@ -84,6 +102,7 @@ export class Player {
     this.hush();
     this.run = null;
     clearInterval(this.timer);
+    this.wait(false);
     this.onPlaying(false);
   }
 
@@ -95,7 +114,36 @@ export class Player {
   }
 
   /** An iPad stops the sound of a page that is not in view. */
-  private comeBack = () => { if (this.run && document.visibilityState === "visible") wake(); };
+  private comeBack = () => { if (this.run && document.visibilityState === "visible") this.wake(); };
+
+  /** A device can stop the audio clock without being asked. Set it going again or, if it does not, pause, so that the page never says it plays in silence. */
+  private watch() {
+    const { clock, run } = this;
+    const { currentTime, state } = getOutput().context;
+    const now = performance.now();
+    const hidden = document.visibilityState !== "visible";
+    if (currentTime !== clock.at || hidden) {
+      clock.at = currentTime;
+      clock.moved = now;
+      if (run?.frames || hidden) clock.sounded = now;
+    } else if (now - clock.moved > REVIVED) return this.pause();
+    // Right after it starts it can say that it runs and take a moment to move. Asking again then only holds it back.
+    else if (now - Math.max(clock.nudged, state === "running" ? clock.moved : 0) > NUDGE) {
+      this.wake();
+    }
+    this.wait(now - clock.sounded > NOTICED);
+  }
+
+  private wake() {
+    this.clock.nudged = performance.now();
+    wake();
+  }
+
+  private wait(waiting: boolean) {
+    if (waiting === this.waiting) return;
+    this.waiting = waiting;
+    this.onWaiting(waiting);
+  }
 
   /** Speakers without a cable sound late. Small changes are only noise in the measure. */
   private delay() {
