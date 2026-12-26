@@ -83,7 +83,6 @@ h1 { margin: 0 0 2rem; max-width: 14ch; font-size: clamp(2.6rem, 7vw, 5rem); lin
 .next { display: block; font-size: 1.1rem; line-height: 1.7rem; color: var(--petrol-light); }
 .next b { color: #fff; font-size: 1.5rem; font-stretch: 80%; margin-left: 0.3rem; }
 video { height: 6.7rem; max-width: 14rem; background: #000; border-radius: 4px; }
-video.sound-only { display: none; }
 .voice { display: flex; align-items: stretch; gap: 0.8rem; height: 3.9rem; margin: 0; min-width: 0; }
 .voice.empty { align-items: center; color: var(--petrol-light); }
 .sung { display: grid; align-content: center; flex: 0 0 4.4rem; margin: 0; }

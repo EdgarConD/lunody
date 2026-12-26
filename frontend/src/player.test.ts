@@ -1,0 +1,201 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Player as PlayerType } from "./player";
+import { Stretch, type Stereo } from "./stretch";
+
+const RATE = 8000;
+const LENGTH = 30; // seconds
+
+/** Every sample of the recording tells its own second, so what sounds can be compared with what the player says. */
+const recorded = (second: number) => Math.round((second / LENGTH) * 30000);
+
+/** An audio clock moved by hand, which remembers what was handed over to it. */
+class Clock {
+  currentTime = 0;
+  sampleRate = RATE;
+  outputLatency = 0;
+  baseLatency = 0;
+  destination = {};
+  pieces: { at: number; samples: Float32Array; out: { on: boolean } }[] = [];
+  notes: { at: number; out: { on: boolean } }[] = [];
+  resume = () => Promise.resolve();
+  createGain() {
+    const value = { value: 1, setTargetAtTime: () => { node.on = false; }, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
+    const node = { on: true, gain: value, connect: (to: unknown) => to, disconnect() {} };
+    return node;
+  }
+  createBuffer(_: number, length: number, rate: number) {
+    const sides = [new Float32Array(length), new Float32Array(length)];
+    return { length, duration: length / rate, sides, copyToChannel: (from: Float32Array, side: number) => sides[side].set(from) };
+  }
+  createBufferSource() {
+    const piece = { at: 0, samples: new Float32Array(0) as Float32Array, out: { on: true } };
+    return {
+      set buffer(b: { sides: Float32Array[] }) { piece.samples = b.sides[0]; },
+      connect: (out: { on: boolean }) => { piece.out = out; },
+      start: (at: number) => { piece.at = at; clock.pieces.push(piece); },
+    };
+  }
+  createOscillator() {
+    const note = { at: 0, out: { on: true } };
+    return { frequency: { value: 0 }, connect: () => ({ connect: (out: { on: boolean }) => { note.out = out; } }), start: (at: number) => { note.at = at; clock.notes.push(note); }, stop() {} };
+  }
+  /** The second of the recording that sounds now, or null in silence. */
+  heard(): number | null {
+    const piece = this.pieces.findLast((p) => p.out.on && p.at <= this.currentTime + 1e-9 && this.currentTime < p.at + p.samples.length / RATE);
+    return piece ? (piece.samples[Math.round((this.currentTime - piece.at) * RATE)] * 32768 * LENGTH) / 30000 : null;
+  }
+}
+
+let clock: Clock;
+let wifi: { open: boolean; waiting: (() => void)[] };
+let player: PlayerType;
+let sound: typeof import("./sound");
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  clock = new Clock();
+  wifi = { open: true, waiting: [] };
+  vi.stubGlobal("AudioContext", function () { return clock; });
+  vi.stubGlobal("document", { addEventListener() {}, removeEventListener() {}, visibilityState: "visible" });
+  vi.stubGlobal("window", globalThis);
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (!wifi.open) await new Promise<void>((go) => wifi.waiting.push(go));
+    const query = new URL(url, "http://x").searchParams;
+    const [start, frames] = [Number(query.get("start")), Number(query.get("frames"))];
+    const samples = new Int16Array(Math.max(0, Math.min(frames, LENGTH * RATE - start)) * 2);
+    for (let i = 0; i < samples.length; i++) samples[i] = recorded((start + Math.floor(i / 2)) / RATE);
+    return { ok: true, arrayBuffer: async () => samples.buffer };
+  });
+  sound = await import("./sound");
+  player = new (await import("./player")).Player("a", LENGTH);
+});
+
+afterEach(() => {
+  player.close();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** Let time pass, and check all along that what sounds is what the player says. */
+async function pass(seconds: number, sounding = true) {
+  for (let i = 0; i < seconds * 40; i++) {
+    clock.currentTime += 0.025;
+    await vi.advanceTimersByTimeAsync(25);
+    const heard = clock.heard();
+    if (heard !== null) expect(Math.abs(heard - player.currentTime)).toBeLessThan(0.002);
+  }
+  if (sounding) expect(clock.heard()).not.toBeNull();
+}
+
+const release = () => wifi.waiting.splice(0).forEach((go) => go());
+const openWifi = () => { wifi.open = true; release(); };
+
+test("the song waits for a slow start instead of running ahead of its sound", async () => {
+  wifi.open = false;
+  player.close();
+  player = new (await import("./player")).Player("b", LENGTH);
+  player.play();
+  await pass(3, false);
+  expect(player.currentTime).toBe(0);
+  openWifi();
+  await pass(2);
+  expect(player.currentTime).toBeCloseTo(1.92, 1);
+});
+
+test("a stall in the middle stops the song and its chords, and both go on together", async () => {
+  const chords = Array.from({ length: LENGTH }, (_, i) => ({ chord: { root: 0, quality: "maj", bass: null }, start: i, end: i + 1 }));
+  wifi.open = false;
+  player.close();
+  player = new (await import("./player")).Player("c", LENGTH);
+  player.play();
+  release(); // what was already asked for arrives, and nothing else
+  const stop = sound.follow(player, chords, 0);
+  await pass(12, false);
+  const stuck = player.currentTime;
+  expect(stuck).toBe(8); // two requests of four seconds
+  expect(clock.heard()).toBeNull();
+  expect(player.timing).toBeNull();
+  openWifi();
+  clock.notes = [];
+  await pass(2.5);
+  expect(player.currentTime).toBeGreaterThan(stuck + 2);
+  const { from, at } = player.timing!;
+  const starts = [...new Set(clock.notes.map((n) => n.at))].map((t) => from + (t - at));
+  for (const start of starts.slice(1)) expect(Math.abs(start - Math.round(start))).toBeLessThan(0.001);
+  expect(starts.length).toBeGreaterThan(2);
+  stop();
+});
+
+test("jumps, pauses and the end of the song", async () => {
+  player.play();
+  await pass(1);
+  player.currentTime = 12.3;
+  expect(player.currentTime).toBeCloseTo(12.3, 5);
+  await pass(1);
+  player.pause();
+  const here = player.currentTime;
+  expect(here).toBeCloseTo(13.24, 1);
+  await pass(1, false);
+  expect(player.currentTime).toBe(here);
+  player.play();
+  await pass(1);
+  player.currentTime = LENGTH - 1;
+  await pass(1.5, false);
+  expect(player.paused).toBe(true);
+  expect(player.currentTime).toBe(LENGTH);
+  player.play();
+  await pass(0.5);
+  expect(player.currentTime).toBeLessThan(1);
+});
+
+test("the position leaves out what a wireless speaker holds back", async () => {
+  clock.outputLatency = 0.2;
+  player.play();
+  for (let i = 0; i < 40; i++) {
+    clock.currentTime += 0.025;
+    await vi.advanceTimersByTimeAsync(25);
+  }
+  expect(clock.heard()! - player.currentTime).toBeCloseTo(0.2, 2);
+});
+
+test("without the server it says so instead of waiting for ever", async () => {
+  vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+  player.close();
+  player = new (await import("./player")).Player("d", LENGTH);
+  const failed = vi.fn();
+  player.onError = failed;
+  player.play();
+  await pass(5, false);
+  expect(failed).toHaveBeenCalled();
+  expect(player.paused).toBe(true);
+});
+
+test.each([0.5, 0.7, 0.9])("slowed down to %s, every beat stays in its place and the pitch does not change", (speed) => {
+  const rate = 44100;
+  const note = 220;
+  const [clicks, tone]: Float32Array[] = [new Float32Array(rate * 60), new Float32Array(rate * 60)];
+  for (let i = 0; i < tone.length; i++) tone[i] = Math.sin((2 * Math.PI * note * i) / rate);
+  for (let beat = 1; beat < 60; beat++) for (let i = 0; i < 200; i++) clicks[beat * rate + i] = Math.exp(-i / 40);
+  const run = (samples: Float32Array) => {
+    const read = (start: number, frames: number): Stereo => {
+      const part = Float32Array.from({ length: frames }, (_, i) => samples[start + i] ?? 0);
+      return [part, part];
+    };
+    const slow = new Stretch(0, speed, rate, read);
+    const out: number[] = [];
+    while (out.length < (samples.length / speed) * 0.98) out.push(...slow.next()![0]);
+    return out;
+  };
+  const slowClicks = run(clicks);
+  for (let beat = 1; beat < 58; beat++) {
+    const middle = Math.round((beat / speed) * rate);
+    const near = slowClicks.slice(middle - 4410, middle + 4410);
+    const loudest = near.indexOf(Math.max(...near)) - 4410;
+    expect(Math.abs(loudest) / rate).toBeLessThan(0.03);
+  }
+  const slowTone = run(tone).slice(rate, rate * 11);
+  const turns = slowTone.filter((v, i) => i > 0 && v >= 0 && slowTone[i - 1] < 0).length;
+  expect(turns / 10).toBeCloseTo(note, 0);
+  expect(slowTone.reduce((most, v) => Math.max(most, Math.abs(v)), 0)).toBeLessThan(1.1);
+}, 60_000);

@@ -29,6 +29,8 @@ export const getOptions = (id: string, start: number, end: number): Promise<Name
 export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" });
 export const getAddresses = (): Promise<string[]> => fetch("/api/network").then((r) => r.json()).then((body) => body.addresses);
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`;
+/** Samples of the recording: stereo, 16 bits, from one frame on. */
+export const soundUrl = (id: string, rate: number, start: number, frames: number) => `/api/songs/${id}/sound?rate=${rate}&start=${start}&frames=${frames}`;
 export const getExport = (id: string, format: "pdf" | "text", version: "original" | "jazz"): Promise<Blob> =>
   call(`/${id}/${format}?version=${version}`).then((r) => r.blob());
 

@@ -7,7 +7,8 @@ import { KeyOptions, readKey } from "./KeyOptions";
 import { Answers, Proposal } from "./Jazz";
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
-import { follow, setChordLevel, setRecordingLevel, wake } from "./sound";
+import { Player } from "./player";
+import { follow, setChordLevel, setRecordingLevel } from "./sound";
 import { useChart } from "./useChart";
 import { Voice } from "./Voice";
 
@@ -24,12 +25,12 @@ function savedLevels(): typeof LEVELS {
   }
 }
 
-/** Milliseconds the chords go ahead of the beat, for speakers or browsers that play them late. Kept on each device. */
+/** Milliseconds the chords go ahead of the beat, for whoever likes them so. Kept on each device. */
 const EARLY = [150, 125, 100, 75, 50, 25, 0, -25, -50, -75, -100, -125, -150];
 
 function savedEarly(): number {
   try {
-    const found = Number(localStorage.getItem("early"));
+    const found = Number(localStorage.getItem("chordsEarly"));
     return EARLY.includes(found) ? found : 0;
   } catch {
     return 0;
@@ -50,8 +51,9 @@ function remember(name: string, value: string) {
 
 export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const { chart, edit, undo, canUndo, status, flush } = useChart(song, reload);
-  const media = useRef<HTMLVideoElement>(null);
-  const wanted = useRef(0);
+  const [player, setPlayer] = useState<Player | null>(null);
+  const picture = useRef<HTMLVideoElement>(null);
+  const [pictured, setPictured] = useState(song.video);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(1);
@@ -88,19 +90,25 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const doubtful = chart.chords.filter((c) => c.doubtful).length;
 
   const seek = useCallback((to: number) => {
-    const target = Math.min(Math.max(0, to), duration);
-    // Safari on iPad ignores a position set before the file has loaded, so it is applied again then.
-    wanted.current = target;
-    if (media.current?.readyState) media.current.currentTime = target;
-    setTime(target);
-  }, [duration]);
+    if (!player) return;
+    player.currentTime = to;
+    setTime(player.currentTime);
+  }, [player]);
+
+  useEffect(() => {
+    const opened = new Player(song.id, duration);
+    opened.onPlaying = setPlaying;
+    opened.onError = () => setError("No se pudo cargar el audio de esta canción. Comprueba que Chord Maker siga abierto y vuelve a pulsar Reproducir.");
+    setPlayer(opened);
+    return () => opened.close();
+  }, [song.id, duration]);
 
   // Follow the player closely while it sounds, and jump back at the end of a repeated section.
   useEffect(() => {
-    if (!playing) return;
+    if (!playing || !player) return;
     let frame = 0;
     const tick = () => {
-      const now = media.current?.currentTime ?? 0;
+      const now = player.currentTime;
       const first = loop && bars[Math.min(loop.from, loop.to)];
       const last = loop && bars[Math.max(loop.from, loop.to)];
       if (first && last) {
@@ -113,13 +121,29 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, loop, bars, beats, duration, seek]);
+  }, [player, playing, loop, bars, beats, duration, seek]);
 
-  useEffect(() => { if (media.current) media.current.playbackRate = speed; }, [speed]);
+  // The picture has no sound of its own and goes where the recording is.
+  useEffect(() => {
+    const video = picture.current;
+    if (!video || !player) return;
+    const match = () => {
+      const behind = player.currentTime - video.currentTime;
+      // While it plays, a jump would be seen, so a small distance is made up little by little.
+      video.playbackRate = playing ? speed * (1 + Math.max(-0.1, Math.min(0.1, behind / 5))) : speed;
+      if (!video.seeking && Math.abs(behind) > (playing ? 1 : 0.05)) video.currentTime = player.currentTime;
+      if (playing === video.paused) void (playing ? video.play().catch(() => undefined) : video.pause());
+    };
+    match();
+    const timer = window.setInterval(match, 500);
+    return () => clearInterval(timer);
+  }, [player, playing, speed, pictured]);
+
+  useEffect(() => { if (player) player.playbackRate = speed; }, [player, speed]);
   useEffect(() => {
     setChordLevel(levels.chords);
-    if (media.current) setRecordingLevel(media.current, levels.song, withChords);
-  }, [levels.song, levels.chords, withChords]);
+    setRecordingLevel(levels.song);
+  }, [levels.song, levels.chords]);
 
   // Get them ready, so they are there when a chord is touched. The editor reports any failure.
   useEffect(() => { getOptions(song.id, 0, 1).catch(() => undefined); }, [song.id]);
@@ -142,13 +166,12 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }, [showVoice, saved, song.id, chart.chords, chart.keys]);
 
   useEffect(() => {
-    const player = media.current;
     if (!player || !playing || !withChords) return;
     // In a repeated section nothing past its end may sound.
     const last = loop ? beats[bars[Math.max(loop.from, loop.to)]?.last] ?? duration : duration;
     const timed = shown.map((chord, i) => ({ chord, start: onset(chord.beat), end: Math.min(last, i + 1 < shown.length ? onset(shown[i + 1].beat) : duration) }));
-    return follow(player, timed.filter((c) => c.start < last - 0.02), speed, early / 1000);
-  }, [playing, withChords, shown, beats, onset, bars, loop, duration, speed, early]);
+    return follow(player, timed.filter((c) => c.start < last - 0.02), early / 1000);
+  }, [player, playing, withChords, shown, beats, onset, bars, loop, duration, early]);
 
   const showJazz = (on: boolean) => {
     setJazz(on);
@@ -157,30 +180,28 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   };
 
   const setLevel = (which: keyof Levels, value: number) => {
-    wake();
     const next = { ...allLevels, [jazz ? "jazz" : "original"]: { ...levels, [which]: value } };
     setAllLevels(next);
     remember("levels", JSON.stringify(next));
   };
 
   const toggle = useCallback(() => {
-    const player = media.current;
     if (!player) return;
     if (!player.paused) player.pause();
     else {
       setSelected(null);
-      wake(); // a browser only lets sound start from a click
-      player.play().catch(() => setError("Tu navegador no puede reproducir este archivo. Prueba con Chrome o Edge."));
+      setError("");
+      player.play();
     }
-  }, []);
+  }, [player]);
 
   const select = useCallback((to: number) => {
     seek(onset(to));
-    if (media.current?.paused) setSelected(to); // while the song plays, a click only jumps
-  }, [onset, seek]);
+    if (player?.paused) setSelected(to); // while the song plays, a click only jumps
+  }, [onset, seek, player]);
 
   const nextDoubt = () => {
-    media.current?.pause();
+    player?.pause();
     const rest = chart.chords.filter((c) => c.doubtful && c.beat !== selected);
     const found = rest.find((c) => c.beat > (selected ?? -1)) ?? rest[0];
     if (found) select(found.beat);
@@ -226,7 +247,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
   return (
     <div className={`song${selected !== null ? " editing" : ""}`}>
-      <header className={`stage${song.video ? " with-video" : ""}`}>
+      <header className={`stage${pictured ? " with-video" : ""}`}>
         <div className="top">
           <a href="#" className="back">Canciones</a>
           <input className="title" aria-label="Título" value={chart.title} maxLength={200}
@@ -259,10 +280,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <strong className="current" aria-label="Acorde actual" style={{ "--letters": current ? nameOf(current).length : 1 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
           <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
         </div>
-        <video ref={media} src={mediaUrl(song.id)} preload="auto" className={song.video ? "" : "sound-only"} playsInline
-          onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)}
-          onLoadedMetadata={(e) => { e.currentTarget.playbackRate = speed; e.currentTarget.currentTime = wanted.current; }}
-          onError={() => setError("No se pudo cargar el audio de esta canción.")} />
+        {pictured && <video ref={picture} src={mediaUrl(song.id)} preload="auto" muted playsInline onError={() => setPictured(false)} />}
         {showVoice && <Voice notes={melody} failed={unheard} time={time} beats={beats} chords={chart.chords} keys={chart.keys} />}
         <div className="transport">
           <button className="play" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}>
@@ -302,7 +320,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                 ))}
                 {withChords && (
                   <label>Entran
-                    <select aria-label="Cuándo entran los acordes" value={early} onChange={(e) => { setEarly(Number(e.target.value)); remember("early", e.target.value); }}>
+                    <select aria-label="Cuándo entran los acordes" value={early} onChange={(e) => { setEarly(Number(e.target.value)); remember("chordsEarly", e.target.value); }}>
                       {EARLY.map((ms) => <option key={ms} value={ms}>{ms === 0 ? "a tiempo" : `${Math.abs(ms)} ms ${ms > 0 ? "antes" : "después"}`}</option>)}
                     </select>
                   </label>

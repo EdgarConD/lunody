@@ -19,7 +19,7 @@ from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from . import melody, pdf, reharmony, text
 from .analysis import analyse, hear_again, options
-from .audio import UnreadableMedia, has_video
+from .audio import Sound, UnreadableMedia, has_video
 from .harmony import NO_CHORD, QUALITIES
 from .network import allowed_host, lan_addresses
 from .store import Store
@@ -81,6 +81,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     app = FastAPI(title="Chord Maker", docs_url=None, redoc_url=None, openapi_url=None)
     store = app.state.store = Store(data)
     writing, hearing = Lock(), Lock()
+    recordings = Sound()
 
     @app.middleware("http")
     async def same_origin(request: Request, call_next):
@@ -192,6 +193,13 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     def media(song_id: str):
         song = store.load(song_id)
         return FileResponse(store.folder(song_id) / song["media"])
+
+    @app.get("/api/songs/{song_id}/sound")
+    def sound(song_id: str, rate: Annotated[int, Query(ge=8000, le=192000)], start: Annotated[int, Query(ge=0)],
+              frames: Annotated[int, Query(ge=1, le=2_000_000)]):
+        """A stretch of the recording as plain samples, which the page plays by the same clock as the chords."""
+        song = store.load(song_id)
+        return Response(recordings.part(store.folder(song_id) / song["media"], rate, start, frames), media_type="application/octet-stream")
 
     @app.get("/api/songs/{song_id}/pdf")
     def chart(song_id: str, version: Literal["original", "jazz"] = "original"):

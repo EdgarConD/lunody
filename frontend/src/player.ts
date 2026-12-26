@@ -1,0 +1,211 @@
+import { soundUrl } from "./api";
+import { getOutput, wake } from "./sound";
+import { Stretch, type Stereo } from "./stretch";
+
+const BLOCK = 4; // seconds in each request
+const LOADED_AHEAD = 60; // seconds; a pause in the wifi shorter than this is not heard
+const LOADED_BEHIND = 20;
+const QUEUED = 2; // seconds handed over early, so a busy page or one in the background does not cut the sound
+const PIECE = 0.2; // seconds handed over at a time
+const SOON = 0.06; // seconds from asking for a sound to its start
+const TICK = 100; // milliseconds
+const TRIES = 3;
+
+/**
+ * A stretch without jumps, at one speed. Song second `from` sounds at second `at` of the audio clock, and what follows is handed over up to `until`, which is song second `reached`.
+ * `frames` counts what was handed over; at 0 the first samples have not arrived and nothing sounds yet.
+ */
+interface Run { from: number; at: number; speed: number; until: number; reached: number; frames: number; out: GainNode; stretch: Stretch | null }
+
+/**
+ * Plays the recording by the clock of the audio output, the same one the chords use, so nothing can come between them. A media element has its own clock,
+ * and once its sound passes through Web Audio, Safari on an iPad does not recover what it loses in a stall: the recording stays late until the next jump.
+ * Here, when samples are missing, the clock of the song stops as well.
+ */
+export class Player {
+  onPlaying: (playing: boolean) => void = () => undefined;
+  onError: () => void = () => undefined;
+
+  private run: Run | null = null;
+  private rest = 0;
+  private rate = 1;
+  private timer = 0;
+  private latency = 0;
+  private blocks = new Map<number, Int16Array | "coming">();
+  private failures = 0;
+  private closed = false;
+
+  constructor(private songId: string, readonly duration: number) {
+    this.load();
+    document.addEventListener("visibilitychange", this.comeBack);
+  }
+
+  get paused() { return !this.run; }
+
+  /** The second of the song that is heard now. */
+  get currentTime() {
+    if (!this.run) return this.rest;
+    const { from, at, speed, reached } = this.run;
+    return Math.min(reached, Math.max(from, from + (getOutput().context.currentTime - this.delay() - at) * speed));
+  }
+
+  set currentTime(to: number) {
+    this.rest = Math.min(Math.max(0, to), this.duration);
+    this.failures = 0;
+    if (this.run) this.start(this.rest);
+    else this.load();
+  }
+
+  set playbackRate(rate: number) {
+    if (rate === this.rate) return;
+    const here = this.currentTime;
+    this.rate = rate;
+    if (this.run) this.start(here);
+  }
+
+  /** What is handed over to the output, to put something else on the same clock. It is another object after every jump or stall, and null while nothing sounds. */
+  get timing(): Readonly<Pick<Run, "from" | "at" | "speed" | "reached">> | null {
+    return this.run && this.run.frames && this.run.until > getOutput().context.currentTime ? this.run : null;
+  }
+
+  /** Call it from a click, because browsers only let sound start from one. */
+  play() {
+    if (this.run) return;
+    wake();
+    this.failures = 0;
+    this.start(this.rest >= this.duration - 0.05 ? 0 : this.rest);
+    this.timer = window.setInterval(() => this.fill(), TICK);
+    this.onPlaying(true);
+  }
+
+  pause() {
+    if (!this.run) return;
+    this.rest = this.currentTime;
+    this.hush();
+    this.run = null;
+    clearInterval(this.timer);
+    this.onPlaying(false);
+  }
+
+  close() {
+    this.pause();
+    this.closed = true;
+    this.blocks.clear();
+    document.removeEventListener("visibilitychange", this.comeBack);
+  }
+
+  /** An iPad stops the sound of a page that is not in view. */
+  private comeBack = () => { if (this.run && document.visibilityState === "visible") wake(); };
+
+  /** Speakers without a cable sound late. Small changes are only noise in the measure. */
+  private delay() {
+    const { context } = getOutput();
+    const now = (context.outputLatency || 0) + (context.baseLatency || 0); // older versions of Safari only know one of them
+    if (Math.abs(now - this.latency) > 0.02) this.latency = now;
+    return this.latency;
+  }
+
+  private hush() {
+    if (!this.run) return;
+    const { out } = this.run;
+    out.gain.setTargetAtTime(0, getOutput().context.currentTime, 0.005);
+    setTimeout(() => out.disconnect(), 100);
+  }
+
+  private start(from: number) {
+    this.hush();
+    const { context, recording } = getOutput();
+    const out = context.createGain();
+    out.connect(recording);
+    const stretch = this.rate === 1 ? null : new Stretch(from * context.sampleRate, this.rate, context.sampleRate, this.read);
+    this.run = { from, at: Infinity, speed: this.rate, until: 0, reached: from, frames: 0, out, stretch };
+    this.fill();
+  }
+
+  private fill() {
+    const run = this.run;
+    if (!run) return;
+    const { context } = getOutput();
+    const { sampleRate } = context;
+    if (run.reached >= this.duration) {
+      if (this.currentTime >= this.duration) this.pause();
+      return;
+    }
+    if (run.frames && run.until < context.currentTime) return this.start(run.reached); // it ran out of samples
+    while (run.until < context.currentTime + QUEUED && run.reached < this.duration) {
+      const piece = run.stretch ? run.stretch.next() : this.read(Math.round(run.from * sampleRate) + run.frames, Math.round(PIECE * sampleRate));
+      if (!piece) {
+        if (run.frames || this.failures < TRIES) break;
+        this.pause();
+        return this.onError();
+      }
+      // Whole samples, so that the pieces join without a gap.
+      if (!run.frames) run.at = run.until = Math.ceil((context.currentTime + SOON) * sampleRate) / sampleRate;
+      const buffer = context.createBuffer(2, piece[0].length, sampleRate);
+      piece.forEach((samples, side) => buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, side));
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(run.out);
+      source.start(run.until);
+      run.frames += buffer.length;
+      run.until = run.at + run.frames / sampleRate;
+      run.reached = Math.min(this.duration, run.from + (run.until - run.at) * run.speed);
+    }
+    this.load();
+  }
+
+  /** Samples from a frame on, with silence before and after the song, or null if they have not arrived. */
+  private read = (start: number, frames: number): Stereo | null => {
+    const size = BLOCK * getOutput().context.sampleRate;
+    const out: Stereo = [new Float32Array(frames), new Float32Array(frames)];
+    for (let index = Math.max(0, Math.floor(start / size)); index < Math.min(this.count, Math.ceil((start + frames) / size)); index++) {
+      const block = this.blocks.get(index);
+      if (!block || block === "coming") return null;
+      const first = Math.max(start, index * size);
+      const last = Math.min(start + frames, index * size + block.length / 2);
+      for (let frame = first; frame < last; frame++) {
+        const at = (frame - index * size) * 2;
+        out[0][frame - start] = block[at] / 32768;
+        out[1][frame - start] = block[at + 1] / 32768;
+      }
+    }
+    return out;
+  };
+
+  private get count() { return Math.ceil(this.duration / BLOCK); }
+
+  /** Ask for the nearest samples that are missing, two requests at a time, and let go of the ones far away. */
+  private load() {
+    if (this.closed || (!this.run && this.failures >= TRIES)) return;
+    const here = this.run?.reached ?? this.rest;
+    const first = Math.floor(Math.max(0, here - 0.1) / BLOCK);
+    const last = Math.min(this.count, first + Math.ceil(LOADED_AHEAD / BLOCK));
+    let coming = 0;
+    for (const [index, block] of this.blocks) {
+      if (block === "coming") coming++;
+      else if (index < first - LOADED_BEHIND / BLOCK || index > last) this.blocks.delete(index);
+    }
+    for (let index = first; index < last && coming < 2; index++) {
+      if (this.blocks.has(index)) continue;
+      coming++;
+      void this.fetch(index);
+    }
+  }
+
+  private async fetch(index: number) {
+    const { sampleRate } = getOutput().context;
+    this.blocks.set(index, "coming");
+    try {
+      const response = await fetch(soundUrl(this.songId, sampleRate, index * BLOCK * sampleRate, BLOCK * sampleRate), { signal: AbortSignal.timeout?.(15_000) });
+      if (!response.ok) throw new Error(response.statusText);
+      this.blocks.set(index, new Int16Array(await response.arrayBuffer()));
+      this.failures = 0;
+    } catch {
+      await new Promise((done) => setTimeout(done, 1000));
+      this.blocks.delete(index);
+      if (++this.failures === TRIES && !this.run && !this.closed) this.onError();
+    }
+    if (this.run && !this.run.frames) this.fill();
+    this.load();
+  }
+}

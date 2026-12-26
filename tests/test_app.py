@@ -113,6 +113,18 @@ def test_video_and_formats_browsers_cannot_play(client, tmp_path):
     assert part.status_code == 206 and other["media"] == "media.m4a"
 
 
+def test_the_recording_is_served_in_parts_on_the_clock_of_the_chart(client, song):
+    def part(start, frames):
+        reply = client.get(f"/api/songs/{song['id']}/sound", params={"rate": 48000, "start": start, "frames": frames})
+        assert reply.status_code == 200
+        return np.frombuffer(reply.content, dtype="<i2").reshape(-1, 2)
+
+    whole = part(0, 2_000_000)
+    assert abs(len(whole) / 48000 - song["duration"]) < 0.05
+    assert np.array_equal(np.concatenate([part(0, 1000), part(1000, 1000)]), whole[:2000])
+    assert len(part(len(whole), 1000)) == 0
+
+
 def test_files_without_audio_leave_nothing_behind(client):
     before = client.get("/api/songs").json()
     response = client.post("/api/songs", files={"file": ("foto.jpg", b"not audio")})

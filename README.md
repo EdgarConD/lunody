@@ -28,7 +28,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Exportar:** elige PDF o texto; sale la versión que estás viendo, la original o la jazz. El texto guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app. En el PDF, el título puede estar en chino, japonés, coreano, cirílico o griego; en árabe, hebreo, tailandés o hindi todavía no sale bien, y los emojis se omiten.
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
 - **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Para moverlos o quitarlos, usa "Tonalidad desde aquí" en el pulso donde cambia.
-- **Versión jazz:** se cambia arriba, entre "Original" y "Jazz", también mientras suena y sin perder el punto. Propone una rearmonización a partir de los acordes de la canción; lo que encontró en ellos está en "Análisis". Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. Con los volúmenes de "Música" y "Acordes", en "Sonido", los oyes juntos o por separado; si en tu equipo los acordes entran tarde o pronto, corrígelo en "Entran". Compara cada propuesta con lo que canta la voz: si la voz sostiene la raíz, propone la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`), y los demás acordes que pueden chocar salen sobre fondo rojo.
+- **Versión jazz:** se cambia arriba, entre "Original" y "Jazz", también mientras suena y sin perder el punto. Propone una rearmonización a partir de los acordes de la canción; lo que encontró en ellos está en "Análisis". Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. Con los volúmenes de "Música" y "Acordes", en "Sonido", los oyes juntos o por separado. "Entran" adelanta o atrasa los acordes respecto al pulso, por si los prefieres así. Compara cada propuesta con lo que canta la voz: si la voz sostiene la raíz, propone la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`), y los demás acordes que pueden chocar salen sobre fondo rojo.
 - **Más atrevida:** cuando un acorde dura dos compases, el segundo cambia de color sobre la misma raíz, de m9 a m(maj9) o de maj9 a maj9#5, en lugar de abrirse con sus4 o sus2. Está apagada hasta que la marques.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 
@@ -67,6 +67,8 @@ npm test && npm run build                   # la compila en chordmaker/web
 ```
 
 Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`).
+La grabación suena por Web Audio, con el mismo reloj que los acordes (`frontend/src/player.ts`): el servidor la decodifica y la página pide las muestras por tramos.
+Si faltan muestras, la canción entera espera y sigue junta. No la pases por un `<video>` o `<audio>`: en Safari, su sonido se queda atrasado después de un tirón.
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.

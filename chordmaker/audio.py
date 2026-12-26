@@ -2,6 +2,7 @@
 import re
 import subprocess
 from pathlib import Path
+from threading import Lock
 
 import imageio_ffmpeg
 import numpy as np
@@ -25,6 +26,34 @@ def decode(path: Path, rate: int = SAMPLE_RATE, channels: int = 1) -> np.ndarray
     if len(samples) < rate * channels:
         raise UnreadableMedia(result.stderr.decode(errors="replace").strip()[-300:])
     return samples if channels == 1 else samples.reshape(-1, channels).T
+
+
+class Sound:
+    """The recordings being played, decoded the same way as for the analysis, so that a second here is the same second as in the chart."""
+    KEPT = 2  # a five minute song takes about 60 MB of memory
+
+    def __init__(self):
+        self._decoded: dict[tuple[Path, int], bytes] = {}
+        self._lock = Lock()
+
+    def part(self, path: Path, rate: int, start: int, frames: int) -> bytes:
+        """Stereo 16-bit samples from one frame on. Shorter, or empty, at the end of the song."""
+        with self._lock:
+            whole = self._decoded.pop((path, rate), None)
+            if whole is None:
+                whole = self._decode(path, rate)
+            self._decoded[path, rate] = whole  # the last one used goes last
+            while len(self._decoded) > self.KEPT:
+                del self._decoded[next(iter(self._decoded))]
+        return whole[start * 4:(start + frames) * 4]
+
+    @staticmethod
+    def _decode(path: Path, rate: int) -> bytes:
+        cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", "-i", str(path), "-map", "0:a:0", "-ac", "2", "-ar", str(rate), "-f", "s16le", "-"]
+        result = subprocess.run(cmd, capture_output=True)
+        if not result.stdout:
+            raise UnreadableMedia(result.stderr.decode(errors="replace").strip()[-300:])
+        return result.stdout
 
 
 def tuning_of(samples: np.ndarray) -> float:

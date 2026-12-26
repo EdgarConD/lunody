@@ -1,60 +1,57 @@
 import { QUALITIES, type Chord } from "./music";
+import type { Player } from "./player";
 
 type Named = Pick<Chord, "root" | "quality" | "bass">;
 
-let context: AudioContext | undefined;
+interface Output { context: AudioContext; recording: GainNode; chords: GainNode }
+
+let ready: Output | undefined;
 let output: GainNode | undefined;
-let chordsOut: GainNode | undefined;
 let chordLevel = 0;
+let recordingLevel = 1;
 
-/** The recording once its sound passes through here, with its own volume. */
-const recordings = new WeakMap<HTMLMediaElement, GainNode>();
-
-export function wake(): AudioContext {
-  if (!context) {
-    context = new AudioContext();
-    chordsOut = context.createGain();
-    chordsOut.gain.value = chordGain();
-    chordsOut.connect(context.destination);
-    // Otherwise the silent mode of an iPad also silences the chords.
+/** The recording and the chords go through the same output, each with its own volume. */
+export function getOutput(): Output {
+  if (!ready) {
+    const context = new AudioContext();
+    const recording = context.createGain();
+    const chords = context.createGain();
+    recording.connect(context.destination);
+    chords.connect(context.destination);
+    ready = { context, recording, chords };
+    setChordLevel(chordLevel);
+    setRecordingLevel(recordingLevel);
+    // Otherwise the silent mode of an iPad silences everything.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = "playback";
   }
-  void context.resume();
-  return context;
+  return ready;
+}
+
+/** Let the output sound. It has to come from a click. */
+export function wake() {
+  void getOutput().context.resume();
 }
 
 const LOUDEST = 1.6;
-/** With the chords turned off, a chord someone asks to hear still sounds. */
-const chordGain = () => (chordLevel || 0.6) * LOUDEST;
 
-/** Set how loud the chords sound, from 0 to 1. */
+/** Set how loud the chords sound, from 0 to 1. With them turned off, a chord someone asks to hear still sounds. */
 export function setChordLevel(level: number) {
   chordLevel = level;
-  if (chordsOut) chordsOut.gain.value = chordGain();
+  if (ready) ready.chords.gain.value = (level || 0.6) * LOUDEST;
 }
 
-/**
- * Set how loud the recording sounds, from 0 to 1, and whether chords sound with it. Safari ignores `volume` on an iPad and stops a hidden player that is
- * `muted`, so the sound goes through the same output as the chords. That also keeps both in time on any speaker.
- */
-export function setRecordingLevel(media: HTMLMediaElement, level: number, withChords: boolean) {
-  let gain = recordings.get(media);
-  if (!gain) {
-    if (level === 1 && !withChords) return;
-    const audio = wake();
-    gain = audio.createGain();
-    audio.createMediaElementSource(media).connect(gain).connect(audio.destination);
-    recordings.set(media, gain);
-  }
-  gain.gain.value = level;
+/** Set how loud the recording sounds, from 0 to 1. */
+export function setRecordingLevel(level: number) {
+  recordingLevel = level;
+  if (ready) ready.recording.gain.value = level;
 }
 
 /** Fade out whatever chord still sounds. */
 export function silence() {
-  if (!context || !output) return;
+  if (!output) return;
   const old = output;
-  old.gain.setTargetAtTime(0, context.currentTime, 0.03);
+  old.gain.setTargetAtTime(0, getOutput().context.currentTime, 0.03);
   setTimeout(() => old.disconnect(), 300);
   output = undefined;
 }
@@ -65,62 +62,60 @@ export function playChord(chord: Named, seconds = 1.8) {
 }
 
 export function playChords(list: { chord: Named; seconds: number }[]) {
+  wake();
   const play = newPlayer();
-  let wait = 0;
+  let at = getOutput().context.currentTime;
   for (const { chord, seconds } of list) {
-    play(chord, wait, seconds);
-    wait += seconds;
+    play(chord, at, seconds);
+    at += seconds;
   }
 }
 
-/** Silence the previous chords and return a function that plays one after `wait` seconds. */
+/** Silence the previous chords and return a function that plays one at a second of the audio clock. */
 function newPlayer() {
-  const audio = wake();
+  const { context, chords } = getOutput();
   silence();
-  const target = audio.createGain();
-  target.connect(chordsOut!);
+  const target = context.createGain();
+  target.connect(chords);
   output = target;
-  return (chord: Named, wait: number, seconds: number) => schedule(audio, target, chord, audio.currentTime + wait, seconds);
+  return (chord: Named, at: number, seconds: number) => schedule(context, target, chord, at, seconds);
 }
 
 export interface Timed { chord: Named; start: number; end: number }
 
 const TICK = 25; // milliseconds
-const AHEAD = 0.12; // seconds; chords are handed over early so that they start on the beat and not after it
+const AHEAD = 1.5; // seconds; chords are handed over early, so a busy page does not delay them
 
-/** Measured: slowed down, Chrome and Edge let the recording out this much sooner than they report, times the slowdown. */
-const SLOW_LEAD = /Chrome\//.test(navigator.userAgent) ? 0.165 : 0;
-
-/** Play each chord as the recording reaches it, or `early` seconds before. Returns a function that stops. */
-export function follow(media: HTMLMediaElement, chords: Timed[], speed: number, early: number): () => void {
-  const lead = early + SLOW_LEAD * (1 - speed);
+/** Play each chord on the beat of the recording, or `early` seconds before. Returns a function that stops. */
+export function follow(player: Pick<Player, "timing">, chords: Timed[], early: number): () => void {
+  const { context } = getOutput();
   let play: ReturnType<typeof newPlayer> | undefined;
   let next = 0;
-  let before = media.currentTime;
-  let checked = performance.now();
-  const timer = window.setInterval(() => {
-    const now = media.currentTime;
-    const clock = performance.now();
-    const jumped = Math.abs(now - before - ((clock - checked) / 1000) * speed) > 0.15;
-    const moving = now > before;
-    before = now;
-    checked = clock;
-    if (jumped) {
-      silence();
+  let before: Player["timing"] = null;
+  const check = () => {
+    const timing = player.timing;
+    if (timing !== before) { // the recording jumped, stopped or started again
+      before = timing;
       play = undefined;
+      silence();
     }
-    if (!moving || media.seeking) return; // it takes a moment to start after play or a jump
+    if (!timing) return;
+    const { speed } = timing;
+    const soon = Math.max(context.currentTime + 0.01, timing.at);
+    const here = timing.from + (soon - timing.at) * speed;
     if (!play) {
       play = newPlayer();
-      next = chords.findIndex((c) => c.end > now + 0.05);
+      next = chords.findIndex((c) => c.end > here + 0.05);
       if (next < 0) next = chords.length;
     }
-    while (next < chords.length && chords[next].start <= now + (AHEAD + Math.max(0, lead)) * speed) {
+    while (next < chords.length && chords[next].start <= Math.min(timing.reached, here + AHEAD * speed)) {
       const { chord, start, end } = chords[next++];
-      const from = Math.max(start, now);
-      play(chord, Math.max(0, (from - now) / speed - lead), (end - from) / speed);
+      const from = Math.max(start, here);
+      play(chord, Math.max(soon, timing.at + (from - timing.from) / speed - early), (end - from) / speed);
     }
-  }, TICK);
+  };
+  check();
+  const timer = window.setInterval(check, TICK);
   return () => {
     clearInterval(timer);
     silence();
