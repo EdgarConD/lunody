@@ -92,6 +92,12 @@ def separate(stereo: np.ndarray) -> np.ndarray:
     return voices(stereo).mean(0)
 
 
+def band(path: Path) -> np.ndarray:
+    """All but the voice, in stereo at `STEREO_RATE`, as long as the recording."""
+    stereo = decode(path, STEREO_RATE, 2)
+    return stereo - voices(stereo)
+
+
 def voices(stereo: np.ndarray) -> np.ndarray:
     """All that is sung, in stereo. It works by blocks of twelve seconds, so long songs need no more memory than short ones."""
     vocals, music, _ = models()

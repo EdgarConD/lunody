@@ -11,7 +11,7 @@ const SOON = 0.06; // seconds from asking for a sound to its start
 const TICK = 100; // milliseconds
 const TRIES = 3;
 const LIMIT = 15_000; // milliseconds for a request
-const MOVED_LIMIT = 60_000; // moving a song to another key takes a while the first time, above all far from where it was asked for
+const MOVED_LIMIT = 60_000; // moving a song to another key, or taking its voice out, takes a while the first time
 const NOTICED = 300; // milliseconds of silence before saying that it waits
 const NUDGE = 1000; // milliseconds between attempts to set the audio clock going again
 const REVIVED = 3500; // milliseconds it may stand still before giving up
@@ -45,6 +45,7 @@ export class Player {
   private requests = new Set<AbortController>();
   private failures = 0;
   private closed = false;
+  private voice = true;
 
   constructor(private songId: string, readonly duration: number, private moved = 0) {
     this.load();
@@ -82,8 +83,20 @@ export class Player {
   /** How far to move the recording from its own key. The samples come already moved, and last the same, so nothing else changes. */
   set semitones(semitones: number) {
     if (semitones === this.moved) return;
-    const here = this.currentTime;
     this.moved = semitones;
+    this.change();
+  }
+
+  /** With the singer of the recording, or only with the band. */
+  set withVoice(voice: boolean) {
+    if (voice === this.voice) return;
+    this.voice = voice;
+    this.change();
+  }
+
+  /** The samples are others from now on. */
+  private change() {
+    const here = this.currentTime;
     this.forget();
     this.failures = 0;
     if (this.run) {
@@ -267,11 +280,11 @@ export class Player {
     const { sampleRate } = getOutput().context;
     const { blocks } = this;
     const request = new AbortController();
-    const timeout = setTimeout(() => request.abort(), this.moved ? MOVED_LIMIT : LIMIT);
+    const timeout = setTimeout(() => request.abort(), this.moved || !this.voice ? MOVED_LIMIT : LIMIT);
     this.requests.add(request);
     blocks.set(index, "coming");
     try {
-      const response = await fetch(soundUrl(this.songId, sampleRate, index * BLOCK * sampleRate, BLOCK * sampleRate, this.moved), { signal: request.signal });
+      const response = await fetch(soundUrl(this.songId, sampleRate, index * BLOCK * sampleRate, BLOCK * sampleRate, this.moved, this.voice), { signal: request.signal });
       if (!response.ok) throw new Error(response.statusText);
       const samples = new Int16Array(await response.arrayBuffer());
       if (blocks !== this.blocks) return; // the key changed meanwhile

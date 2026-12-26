@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { AddLinks, Added } from "./AddLinks";
-import { choose, dropped, fromFile, fromLink, queue } from "./adding";
+import { choose, dropped, fromFile, fromLink, queue, savedWants, saveWants, type Wants } from "./adding";
 import { dropTask, getAddresses, listSongs, lookForCovers, redetect, stopLyrics, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { Brand } from "./Brand";
@@ -9,6 +9,7 @@ import { Models } from "./Models";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
 import { useWork } from "./useWork";
+import { WhatToGet } from "./WhatToGet";
 import { partsOf, queued, type Item } from "./work";
 import { WorkList } from "./WorkList";
 
@@ -20,6 +21,9 @@ export function Home({ notice }: { notice: string }) {
   const [songs, setSongs] = useState<SongSummary[] | null>(null);
   const [linking, setLinking] = useState(false);
   const [listing, setListing] = useState(false);
+  const [{ wants, always }, setAnswer] = useState(savedWants);
+  /** What waits to know what to get of it. Empty when the person only changes the answer. */
+  const [asking, setAsking] = useState<{ files: File[]; links: string[]; known: number } | null>(null);
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   const [addresses, setAddresses] = useState<string[]>([]);
@@ -69,8 +73,25 @@ export function Home({ notice }: { notice: string }) {
     if (!files.length) return;
     setError("");
     const { fresh, known } = choose(files, [...songs ?? [], ...queue.pending()]);
-    if (fresh.length || known) queue.add(fresh.map(fromFile), known);
+    if (fresh.length) ask({ files: fresh, links: [], known });
+    else if (known) queue.add([], known);
     else setError("Ahí no hay ningún audio ni video.");
+  }
+
+  function ask(given: NonNullable<typeof asking>) {
+    if (always) start(given, wants);
+    else setAsking(given);
+  }
+
+  const start = ({ files, links, known }: NonNullable<typeof asking>, wants: Wants) => {
+    if (files.length || links.length) queue.add([...files.map(fromFile(wants)), ...links.map(fromLink(wants))], known);
+  };
+
+  function answerWants(wants: Wants, always: boolean) {
+    setAnswer({ wants, always });
+    saveWants(wants, always);
+    if (asking) start(asking, wants);
+    setAsking(null);
   }
 
   function sortBy(next: Order) {
@@ -130,7 +151,14 @@ export function Home({ notice }: { notice: string }) {
   const models = listing && <Models close={() => setListing(false)} />;
   const links = linking && (
     <AddLinks start={adding.refused.flatMap((one) => one.link ?? [])} close={() => setLinking(false)}
-      add={(found) => { setLinking(false); setError(""); queue.add(found.map(fromLink)); }} />
+      add={(found) => { setLinking(false); setError(""); ask({ files: [], links: found, known: 0 }); }} />
+  );
+  const question = asking && (
+    <WhatToGet names={[...asking.files.map((f) => f.name.replace(/\.[^.]*$/, "")), ...asking.links]} wants={wants} always={always} onAnswer={answerWants} close={() => setAsking(null)} />
+  );
+  const answered = always && (
+    <p className="network">Al añadir se sacan los acordes{wants.voice && wants.lyrics ? ", la voz y la letra" : wants.voice ? " y la voz" : wants.lyrics ? " y la letra" : ""}, sin preguntar.{" "}
+      <button onClick={() => setAsking({ files: [], links: [], known: 0 })}>Cambiar</button></p>
   );
 
   if (!songs?.length) {
@@ -141,9 +169,11 @@ export function Home({ notice }: { notice: string }) {
           <h1>Abre una canción y toca sus acordes</h1>
           {(songs || error) && drop}
           {network}
+          {answered}
           {problem}
         </section>
         {links}
+        {question}
         {models}
       </main>
     );
@@ -195,8 +225,10 @@ export function Home({ notice }: { notice: string }) {
         </ul>
         {shown.length === 0 && <p className="none">Ninguna canción coincide con "{search.trim()}". <button onClick={() => setSearch("")}>Ver todas</button></p>}
         {network}
+        {answered}
       </section>
       {links}
+      {question}
       {models}
       {answer && asked.action === "details" && <EditDetails {...answer} />}
       {answer && asked.action === "redetect" && <ConfirmRedetect {...answer} start={() => hearAgain(chosen.id)} />}

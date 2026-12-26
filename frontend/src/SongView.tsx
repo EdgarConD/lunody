@@ -5,7 +5,11 @@ import { Diagrams, InstrumentChoice, savedInstrument, type Instrument } from "./
 import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
-import { LyricsOptions, LyricsRow } from "./LyricsRow";
+import { Karaoke } from "./Karaoke";
+import { savedChoice } from "./library";
+import { BARS, LOOKS, Segments, type Bars, type Look } from "./Looks";
+import { lineAt, wordAt } from "./lyrics";
+import { LyricsDialogs, LyricsOptions, LyricsRow } from "./LyricsRow";
 import { ExportChoice, type Format } from "./ExportChoice";
 import { KeyMenu } from "./KeyMenu";
 import { Analysis, Legend, LevelChoice, Proposal } from "./Jazz";
@@ -17,7 +21,8 @@ import { follow, playChord, setChordLevel, setRecordingLevel, setSound, wake } f
 import { SOUNDS, type Sound } from "./sounds";
 import { useChart } from "./useChart";
 import { useLyrics, useSwitch } from "./useLyrics";
-import { Voice } from "./Voice";
+import { useNamed, Voice, type Hearing } from "./Voice";
+import { VoiceView } from "./VoiceView";
 
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 /** How loud the recording and the chords sound, from 0 to 1, the same in both versions. Kept on each device. */
@@ -88,6 +93,11 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [heard, setMelody] = useState<SungNote[] | null>(null);
   const [unheard, setUnheard] = useState(false);
   const [showVoice, setShowVoice] = useState(savedVoice);
+  const [listens, setListens] = useState(song.voiceLater ? 0 : 1); // how many times the notes of the voice were asked for
+  const [look, setLook] = useState(() => savedChoice<Look>("look", LOOKS, "chords"));
+  const [show, setShow] = useState(() => savedChoice<Bars>("bars", BARS, "name"));
+  const [bare, setBare] = useState(false);
+  const [guide, setGuide] = useSwitch("guideVoice", true);
   const lyrics = useLyrics(song.id);
   const [printLyrics, setPrintLyrics] = useSwitch("printLyrics", false);
   const [instrument, setInstrument] = useState(savedInstrument);
@@ -176,10 +186,11 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     match();
     const timer = window.setInterval(match, 500);
     return () => clearInterval(timer);
-  }, [player, playing, speed, pictured]);
+  }, [player, playing, speed, pictured, look]);
 
   useEffect(() => { if (player) player.playbackRate = speed; }, [player, speed]);
   useEffect(() => { if (player) player.semitones = transpose; }, [player, transpose]);
+  useEffect(() => { if (player) player.withVoice = guide || look !== "karaoke"; }, [player, guide, look]);
   useEffect(() => {
     setChordLevel(levels.chords);
     setRecordingLevel(levels.song);
@@ -201,11 +212,21 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
   // The melody is written in the key and the chords of the chart, so it follows the corrections too.
   useEffect(() => {
-    if (!showVoice || !saved) return;
+    if (!(showVoice || look !== "chords") || !saved || !listens) return;
     let stale = false;
     getMelody(song.id).then((found) => { if (!stale) { setMelody(found); setUnheard(false); } }, () => { if (!stale) setUnheard(true); });
     return () => { stale = true; };
-  }, [showVoice, saved, song.id, chart.chords, chart.keys]);
+  }, [showVoice, look, saved, listens, song.id, chart.chords, chart.keys]);
+  const hear = useCallback(() => {
+    setUnheard(false);
+    setListens((n) => n + 1);
+  }, []);
+  const named = useNamed(melody, beats, chart.chords, chart.keys);
+  const hearing: Hearing = named.length ? "ready" : unheard ? "failed" : melody ? "silent" : listens ? "listening" : "later";
+
+  const lines = useMemo(() => (lyrics.shown && lyrics.lyrics?.lines) || [], [lyrics.shown, lyrics.lyrics]);
+  const verse = lines[lineAt(lines, time)];
+  const word = verse ? verse[wordAt(verse, time)]?.[0] ?? null : null;
 
   useEffect(() => {
     if (!player || !playing || !withChords) return;
@@ -242,7 +263,20 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
   const chooseInstrument = (next: Instrument) => {
     setInstrument(next);
-    remember("diagrams", next);
+    remember("diagram", next);
+  };
+
+  /** The other views use the instrument of the sheet. */
+  const chooseBars = (next: Bars) => {
+    setShow(next);
+    remember("bars", next);
+    if (next !== "name") chooseInstrument(next);
+  };
+
+  const chooseLook = (next: Look) => {
+    setLook(next);
+    remember("look", next);
+    setSelected(null);
   };
 
   const toggle = useCallback(() => {
@@ -257,8 +291,15 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
   const select = useCallback((to: number) => {
     seek(onset(to));
-    if (player?.paused) setSelected(to); // while the song plays, a click only jumps
-  }, [onset, seek, player]);
+    if (player?.paused && look === "chords") setSelected(to); // while the song plays, a click only jumps
+  }, [onset, seek, player, look]);
+
+  /** To a chord of the sheet, from any view. */
+  const open = (to: number) => {
+    if (look !== "chords") chooseLook("chords");
+    seek(onset(to));
+    if (player?.paused) setSelected(to);
+  };
 
   /** Go to a moment of the song. While a chord is open, the panel follows to the one that sounds there. */
   const visit = useCallback((to: number) => {
@@ -270,7 +311,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     player?.pause();
     const rest = chart.chords.filter((c) => c.doubtful && c.beat !== selected);
     const found = rest.find((c) => c.beat > (selected ?? -1)) ?? rest[0];
-    if (found) select(found.beat);
+    if (found) open(found.beat);
   };
 
   useEffect(() => {
@@ -281,7 +322,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) {
         event.preventDefault();
         undo();
-      } else if (event.key === "Escape") setSelected(null);
+      } else if (event.key === "Escape") {
+        setSelected(null);
+        setBare(false);
+      }
       else if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
       else if (event.key === " " && !target.matches("button, a, select, input")) {
         event.preventDefault();
@@ -314,9 +358,19 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     }
   }
 
+  const sheet = look === "chords";
+  // With the drawings in the bars, there is no need for another one above.
+  const above = sheet && show === "name" && instrument !== "none" ? instrument : null;
+  const filmed = pictured && sheet;
   return (
-    <div className={`song${selected !== null ? " editing" : ""}`}>
-      <header className={`stage${pictured ? " with-video" : ""}${instrument === "none" ? "" : ` with-diagrams ${instrument}`}`}>
+    <div className={`song${selected !== null ? " editing" : ""}${sheet ? "" : " whole"}${bare ? " bare" : ""}`}>
+      {bare && (
+        <div className="floating">
+          <button className="play" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}><PlayMark playing={playing} /></button>
+          <button onClick={() => setBare(false)}>Mostrar controles</button>
+        </div>
+      )}
+      <header className={`stage${sheet ? "" : " slim"}${filmed ? " with-video" : ""}${above ? ` with-diagrams ${above}` : ""}`}>
         <div className="top">
           <a href="#" className="back">Canciones</a>
           <input className="title" aria-label="Título" value={chart.title} maxLength={200}
@@ -337,6 +391,33 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <Menu label="Opciones" className="options">
             {(close) => (
               <>
+                <section>
+                  <h3>Vista</h3>
+                  <Segments label="Vista" options={LOOKS} value={look} onChange={chooseLook} />
+                  <button onClick={() => { close(); setSelected(null); setBare(true); }}>Ocultar los controles</button>
+                </section>
+                {sheet ? (
+                  <section>
+                    <h3>En cada compás</h3>
+                    <Segments label="En cada compás" options={BARS} value={show} onChange={chooseBars} />
+                    {show === "name" && <><h3>Diagrama de arriba</h3><InstrumentChoice instrument={instrument} onChange={chooseInstrument} /></>}
+                    <label className="check">
+                      <input type="checkbox" checked={showVoice} onChange={(e) => { setShowVoice(e.target.checked); remember("voice", e.target.checked ? "on" : "off"); }} />
+                      Ver las notas de la voz
+                    </label>
+                  </section>
+                ) : look === "voice" ? (
+                  <section>
+                    <h3>Diagrama del acorde</h3>
+                    <InstrumentChoice instrument={instrument} onChange={chooseInstrument} />
+                  </section>
+                ) : (
+                  <section>
+                    <h3>Voz de la canción</h3>
+                    <Segments label="Voz de la canción" options={{ on: "Con voz", off: "Sin voz" }} value={guide ? "on" : "off"} onChange={(next) => setGuide(next === "on")} />
+                    <small>{guide ? "Para cantar con el micrófono, mejor con audífonos: así no oye la canción." : "La primera vez en cada canción tarda unos segundos. Puede quedar algo de la voz."}</small>
+                  </section>
+                )}
                 <section>
                   <h3>{jazz ? "Versión jazz" : "Acordes"}</h3>
                   {jazz ? (
@@ -394,17 +475,6 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                     </label>
                   )}
                 </section>
-                <section>
-                  <h3>Diagramas</h3>
-                  <InstrumentChoice instrument={instrument} onChange={chooseInstrument} />
-                </section>
-                <section>
-                  <h3>Mostrar</h3>
-                  <label className="check">
-                    <input type="checkbox" checked={showVoice} onChange={(e) => { setShowVoice(e.target.checked); remember("voice", e.target.checked ? "on" : "off"); }} />
-                    Ver las notas de la voz
-                  </label>
-                </section>
                 <LyricsOptions desk={lyrics} close={close} />
                 <section>
                   <h3>Apariencia</h3>
@@ -419,16 +489,16 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             )}
           </Menu>
         </div>
-        <div className="chords">
+        {sheet && <div className="chords">
           <strong className="current" aria-label="Acorde actual" style={{ "--letters": current ? nameOf(current).length : 1 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
           <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
-        </div>
-        {instrument !== "none" && <Diagrams instrument={instrument} current={current} next={next} keys={chart.keys} />}
-        {pictured && <video ref={picture} src={mediaUrl(song.id)} preload="auto" muted playsInline onError={() => setPictured(false)} />}
-        {showVoice && <Voice notes={melody} failed={unheard} time={time} beats={beats} chords={chart.chords} keys={chart.keys} onSeek={visit} />}
+        </div>}
+        {above && <Diagrams instrument={above} current={current} next={next} keys={chart.keys} />}
+        {filmed && <video ref={picture} src={mediaUrl(song.id)} preload="auto" muted playsInline onError={() => setPictured(false)} />}
+        {sheet && showVoice && <Voice notes={named} hearing={hearing} hear={hear} time={time} beats={beats} keys={chart.keys} onSeek={visit} />}
         <div className="transport">
           <button className={`play${waiting ? " waiting" : ""}`} aria-busy={waiting} onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /></svg>
+            <PlayMark playing={playing} />
           </button>
           <span className="time">{clock(time)}</span>
           <input type="range" aria-label="Posición en la canción" min={0} max={duration} step={0.1} value={time}
@@ -454,7 +524,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             </span>
           )}
         </div>
-        <LyricsRow desk={lyrics} time={time} duration={duration} beats={beats} changes={changes} onSeek={visit} />
+        {sheet && <LyricsRow desk={lyrics} />}
         {error && <p className="error" role="alert">{error}</p>}
         {status === "conflict" && (
           <p className="error" role="alert">
@@ -464,8 +534,15 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         )}
       </header>
 
-      <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} doubts={!jazz} changed={changed} clashing={clashing}
-        selected={selected} loop={loop} playing={playing} onSelect={select} />
+      {look === "voice" ? (
+        <VoiceView notes={named} hearing={hearing} hear={hear} time={time} beats={beats} keys={chart.keys} lines={lines} now={word} changes={changes} current={current} instrument={instrument} onSeek={visit} />
+      ) : look === "karaoke" ? (
+        <Karaoke desk={lyrics} player={player} notes={named} hearing={hearing} hear={hear} time={time} duration={duration} speed={speed} beats={beats} keys={chart.keys} changes={changes} onSeek={visit} />
+      ) : (
+        <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} doubts={!jazz} changed={changed} clashing={clashing}
+          selected={selected} loop={loop} playing={playing} onSelect={select} show={show} lines={lines} beats={beats} word={word} onSeek={visit} />
+      )}
+      <LyricsDialogs desk={lyrics} />
 
       {selected !== null && jazz && plan && (
         <Editor key={`jazz ${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={shown} keys={chart.keys}
@@ -490,7 +567,11 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           onSplit={() => select(selected + 0.5)}
           onClose={() => setSelected(null)} />
       )}
-      {analysing && plan && <Analysis plan={plan} level={chart.jazzLevel} onGo={select} close={() => setAnalysing(false)} />}
+      {analysing && plan && <Analysis plan={plan} level={chart.jazzLevel} onGo={open} close={() => setAnalysing(false)} />}
     </div>
   );
 }
+
+const PlayMark = ({ playing }: { playing: boolean }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /></svg>
+);

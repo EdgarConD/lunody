@@ -1060,6 +1060,31 @@ def test_midi_bars_fall_on_the_bars_of_the_chart(first, bars, expected):
     assert [e[0] for _, e in voice if e[0] != 0xFF] == [0x90, 0x80] * 3
 
 
+def test_the_voice_can_wait_until_someone_asks(client, tmp_path):
+    path = tmp_path / "b.wav"
+    encode(song_samples([C, G] * 4), str(path))
+    later = client.post("/api/songs", files={"file": ("b.wav", path.read_bytes())}, data={"voice": "false"}).json()
+    url = f"/api/songs/{later['id']}"
+    says = lambda: (client.get(url).json()["voiceLater"], next(s["voice"] for s in client.get("/api/songs").json() if s["id"] == later["id"]))
+    assert says() == (True, "none")
+    assert client.put(url, json=edits(later)).status_code == 200 and says() == (True, "none")
+    client.get(url + "/melody")
+    assert says() == (False, "silent")
+    client.delete(url)
+
+
+def test_the_recording_can_sound_without_its_voice(client, song, monkeypatch):
+    asked = []
+    monkeypatch.setattr(melody, "voices", lambda stereo: asked.append(1) or stereo * 0.75)
+    url = f"/api/songs/{song['id']}/sound?rate=44100&start=44100&frames=44100"
+    whole, band = (np.frombuffer(client.get(url + more).content, "<i2").astype(float) for more in ("", "&voice=false"))
+    assert len(band) == len(whole) == 88200
+    assert np.abs(band - whole / 4).max() <= 2  # the same moment of the song, without what is sung
+    client.get(url + "&voice=false&semitones=2")
+    assert len(asked) == 1  # it is kept
+    assert client.get(url).content == whole.astype("<i2").tobytes()
+
+
 def test_a_song_nobody_sings_has_no_midi(client, song):
     answer = client.get(f"/api/songs/{song['id']}/midi")
     assert answer.status_code == 422 and "nadie cantar" in answer.json()["detail"]

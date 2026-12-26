@@ -54,7 +54,7 @@ export interface Part { kind: Kind; name: string; state: State; says: string }
 export function partsOf(song: SongSummary, tasks: Task[]): Part[] {
   const task = (kind: Kind) => tasks.find((one) => one.song === song.id && one.kind === kind);
   const chords = song.corrected ? `Listos, con ${song.corrected === 1 ? "1 corregido" : `${song.corrected} corregidos`} a mano` : "Listos";
-  const voice = { ready: "Listas", silent: "No se oye a nadie cantar", none: "Se buscan al abrir la canción" }[song.voice];
+  const voice = { ready: "Listas", silent: "No se oye a nadie cantar", none: song.voiceLater ? "Sin sacar. Se piden dentro de la canción" : "Se buscan al abrir la canción" }[song.voice];
   const lyrics = {
     heard: "La escribió la app", written: "La pusiste tú", silent: "No se oye letra", failed: "No se pudo escribir. Abre la canción para ver por qué", none: "Sin letra. Se obtiene dentro de la canción, en Opciones",
   }[song.lyrics];

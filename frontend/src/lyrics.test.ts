@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { chordsOver, counted, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, type Line, type Lyrics } from "./lyrics";
+import { apart, chordsOver, counted, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, wordsUnder, type Line, type Lyrics } from "./lyrics";
 
 const first: Line = [[10, 10.4, "Sol "], [10.4, 11, "y "], [11, 12, "mar"]];
 const second: Line = [[13, 14, "離"], [20, 21, "別"]];
@@ -63,4 +63,18 @@ test("what the app is doing is told in words", () => {
   expect(progress(working)).toContain("1.8 GB: 35 %");
   expect(progress({ ...working, step: "queue" })).toContain("otra canción");
   expect([sizeOf(2.14e9), sizeOf(3.28e8), sizeOf(10)]).toEqual(["2.1 GB", "328 MB", "1 MB"]);
+});
+
+test("each word goes under the bar where it is sung, with a space between two lines", () => {
+  const bars = [{ first: 0, last: 4, number: 1 }, { first: 4, last: 8, number: 2 }, { first: 8, last: 12, number: 3 }];
+  const beats = Array.from({ length: 12 }, (_, i) => i / 2);
+  const sung: Line[] = [[[1, 1.3, "Uno "], [1.5, 1.8, "dos"]], [[1.95, 2.4, "tres "], [2.5, 3, "cuatro"]]]; // the third one comes a little before its bar
+  const under = wordsUnder(bars, beats, sung);
+  expect(under.map((one) => one.words.map((word) => word[2]).join(""))).toEqual(["Uno dos ", "tres cuatro ", ""]);
+  expect(under.map((one) => one.from)).toEqual([0.5, 0, 0]);
+});
+
+test("words sung too fast to fit are written one after another", () => {
+  const placed = apart([{ start: 0, text: "hola" }, { start: 0.1, text: "tú" }, { start: 2, text: "sí" }], 10, 1);
+  expect(placed.map((one) => one.left)).toEqual([0, 4.8, 20]);
 });

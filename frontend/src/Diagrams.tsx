@@ -1,62 +1,60 @@
 import { memo } from "react";
 import { guitarShape, pitches } from "./guitar";
 import { chordName, keyAt, noteName, type Chord, type Key, type KeyChange } from "./music";
+import { Segments } from "./Looks";
 import { KEYS, pianoHands } from "./piano";
 
 export type Instrument = "none" | "piano" | "guitar";
 
-const CHOICES: { instrument: Instrument; name: string }[] = [
-  { instrument: "none", name: "Ninguno" },
-  { instrument: "piano", name: "Piano" },
-  { instrument: "guitar", name: "Guitarra" },
-];
+const CHOICES: Record<Instrument, string> = { piano: "Piano", guitar: "Guitarra", none: "Ninguno" };
 
 /** Kept on each device. */
 export function savedInstrument(): Instrument {
   try {
-    const found = localStorage.getItem("diagrams");
-    return found === "piano" || found === "guitar" ? found : "none";
+    // Up to 0.31 it was called "diagrams" and started without any.
+    const [found, old] = [localStorage.getItem("diagram"), localStorage.getItem("diagrams")];
+    return found && Object.hasOwn(CHOICES, found) ? (found as Instrument) : old === "guitar" ? "guitar" : "piano";
   } catch {
-    return "none";
+    return "piano";
   }
 }
 
-export function InstrumentChoice({ instrument, onChange }: { instrument: Instrument; onChange: (instrument: Instrument) => void }) {
-  return (
-    <div className="segments" role="group" aria-label="Diagramas de acordes">
-      {CHOICES.map((one) => <button key={one.instrument} aria-pressed={one.instrument === instrument} onClick={() => onChange(one.instrument)}>{one.name}</button>)}
-    </div>
-  );
-}
+export const InstrumentChoice = ({ instrument, onChange }: { instrument: Instrument; onChange: (instrument: Instrument) => void }) => (
+  <Segments label="Diagrama del acorde" options={CHOICES} value={instrument} onChange={onChange} />
+);
 
 interface Props { instrument: "piano" | "guitar"; current: Chord | undefined; next: Chord | undefined; keys: KeyChange[] }
 
 /** How to play the chord that sounds and, smaller and paler, the one that follows where there is room for both. */
 export const Diagrams = memo(function Diagrams({ instrument, current, next, keys }: Props) {
-  const Diagram = instrument === "piano" ? Piano : Guitar;
   return (
     <div className="diagrams">
       {([["ahora", current], ["sigue", next]] as const).map(([when, chord]) => (
         <figure key={when} className={when === "sigue" ? "following" : ""}>
           <figcaption>{when}</figcaption>
-          <Diagram chord={chord} musicalKey={keyAt(keys, chord?.beat ?? 0)} />
+          <Diagram instrument={instrument} chord={chord} musicalKey={keyAt(keys, chord?.beat ?? 0)} />
         </figure>
       ))}
     </div>
   );
 });
 
-interface DiagramProps { chord: Chord | undefined; musicalKey: Key }
+interface DiagramProps { chord: Chord | undefined; musicalKey: Key; /** Only the stretch of the keyboard that is used, for where there is little room. */ tight?: boolean }
+
+export const Diagram = ({ instrument, ...rest }: DiagramProps & { instrument: "piano" | "guitar" }) => (instrument === "piano" ? <Piano {...rest} /> : <Guitar {...rest} />);
 
 const WHITE = [0, 2, 4, 5, 7, 9, 11];
 const WIDE = 10; // units of the drawing that a white key takes
 const TALL = 56;
-const whites = Array.from({ length: KEYS }, (_, key) => key).filter((key) => WHITE.includes(key % 12));
-const blacks = Array.from({ length: KEYS }, (_, key) => key).filter((key) => !WHITE.includes(key % 12));
+const isWhite = (key: number) => WHITE.includes(key % 12);
 
-function Piano({ chord, musicalKey }: DiagramProps) {
+function Piano({ chord, musicalKey, tight }: DiagramProps) {
   const hands = chord ? pianoHands(chord) : null;
   const pressed = new Set(hands ? [hands.bass, ...hands.chord] : []);
+  const [first, last] = tight && hands ? [Math.min(...pressed) - 1, Math.max(...pressed) + 1] : [0, KEYS - 1];
+  const keys = Array.from({ length: KEYS }, (_, key) => key).filter((key) => key >= first && key <= last);
+  const whites = keys.filter(isWhite);
+  const blacks = keys.filter((key) => !isWhite(key) && key > whites[0] && key < whites[whites.length - 1]);
   const name = (key: number) => noteName(key, chord, musicalKey);
   const label = chord && hands ? `${chordName(chord, musicalKey)} en el piano: bajo ${name(hands.bass)}, acorde ${hands.chord.map(name).join(" ")}` : "Piano sin acorde";
   return (

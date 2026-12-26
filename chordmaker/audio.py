@@ -33,6 +33,12 @@ def decode(path: Path, rate: int = SAMPLE_RATE, channels: int = 1) -> np.ndarray
     return samples if channels == 1 else samples.reshape(-1, channels).T
 
 
+def encode(samples: np.ndarray, rate: int, path: Path) -> None:
+    """Writes the samples, with one row per channel, in the format that the ending of the file says."""
+    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-v", "error", "-y", "-f", "f32le", "-ar", str(rate), "-ac", str(len(samples)), "-i", "-", str(path)]
+    subprocess.run(cmd, input=np.clip(samples, -1, 1).T.astype("<f4").tobytes(), check=True, capture_output=True)
+
+
 def container(path: Path, allowed: Iterable[str]) -> str:
     """Which of the allowed formats the file really has. ffmpeg opens nothing else, so a file that only points to others is refused."""
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-protocol_whitelist", "file", "-format_whitelist", ",".join(allowed), "-i", str(path)]

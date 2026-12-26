@@ -13,18 +13,18 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import imageio_ffmpeg
-from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from . import NAME, __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose
 from .analysis import analyse, hear_again, options
-from .audio import Sound, UnreadableMedia, artist_of, has_video
+from .audio import Sound, UnreadableMedia, artist_of, encode, has_video
 from .harmony import NO_CHORD, QUALITIES
 from .library import HEARD, new_chart
 from .network import allowed_host, lan_addresses
-from .store import Store
+from .store import Store, swap
 from .work import Dropped, Work
 
 PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".webm"}
@@ -34,6 +34,7 @@ for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/m
     mimetypes.add_type(kind, ending)
 MELODY = "voice-3.json"  # the notes the voice sings, as they were heard
 OLD_MELODIES = ("melody.json", "voice.json", "voice-2.json")  # as older versions heard them: they are listened to again
+BAND = "band.flac"  # the recording without the voice, made when someone wants to sing over it. AAC would start a little late
 Pitch = Field(ge=0, le=11)
 Semitones = Annotated[int, Field(ge=-transpose.FURTHEST, le=transpose.FURTHEST)]
 # A chord can also start halfway through a beat, as 74.5. Whole beats stay whole numbers, because they index lists.
@@ -91,6 +92,7 @@ class Edits(BaseModel):
 
 class Link(BaseModel):
     url: str = Field(min_length=1, max_length=4000)
+    voice: bool = True
 
 
 def web_copy(source: Path) -> Path:
@@ -105,7 +107,7 @@ def web_copy(source: Path) -> Path:
 def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
     store = app.state.store = Store(data)
-    writing, hearing, work = Lock(), Lock(), Work()
+    writing, hearing, parting, work = Lock(), Lock(), Lock(), Work()
     recordings = Sound()
 
     @app.middleware("http")
@@ -137,12 +139,13 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         fetched = data / lyrics.WEIGHTS
         return {"models": models.installed(fetched), "folders": {"app": str(models.HERE), "fetched": str(fetched)}}
 
-    def add(asked: str, bring: Callable[[Path], tuple[Path, str]]) -> dict:
-        """A new song. `bring` puts the file in the folder of the song, and says where it is and what to call it. `asked` is the file or the link the person gave."""
+    def add(asked: str, bring: Callable[[Path], tuple[Path, str]], voice: bool) -> dict:
+        """A new song. `bring` puts the file in the folder of the song, and says where it is and what to call it. `asked` is the file or the link the person gave.
+        Without `voice`, its notes are not looked for until someone asks."""
         with work.listed("chords", "bringing", name=asked, asked=asked) as task:
-            return bring_in(task, bring)
+            return bring_in(task, bring, {} if voice else {"voiceLater": True})
 
-    def bring_in(task: dict, bring: Callable[[Path], tuple[Path, str]]) -> dict:
+    def bring_in(task: dict, bring: Callable[[Path], tuple[Path, str]], wishes: dict) -> dict:
         song_id = secrets.token_hex(6)
         folder = store.folder(song_id)
         folder.mkdir()
@@ -156,7 +159,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
             song = {"id": song_id, "title": title, "created": time.time(), "revision": 0, "jazzLevel": 2,
-                    "media": media.name, "video": has_video(media), **origin, **looks, **new_chart(result)}
+                    "media": media.name, "video": has_video(media), **origin, **looks, **wishes, **new_chart(result)}
             store.save(song)
             return song
         except UnreadableMedia:
@@ -173,7 +176,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             raise
 
     @app.post("/api/songs")
-    def add_file(file: UploadFile):
+    def add_file(file: UploadFile, voice: Annotated[bool, Form()] = True):
         name = Path((file.filename or "Canción").replace("\\", "/")).name
 
         def bring(folder: Path) -> tuple[Path, str]:
@@ -181,16 +184,21 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             with media.open("wb") as out:
                 shutil.copyfileobj(file.file, out)
             return media, Path(name).stem[:200] or "Canción"
-        return add(name, bring)
+        return add(name, bring, voice)
 
     @app.post("/api/songs/link")
     def add_link(link: Link):
-        return add(link.url, lambda folder: links.fetch(link.url, folder))
+        return add(link.url, lambda folder: links.fetch(link.url, folder), link.voice)
+
+    def waits_for_voice(song: dict) -> bool:
+        """When the song was added nobody wanted the notes of the voice, and nothing has needed them since."""
+        return song.get("voiceLater", False) and not (store.folder(song["id"]) / MELODY).is_file()
 
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
         song = store.load(song_id)
-        return {"revision": 0, "jazzKept": [], "jazzPicks": [], "jazzEdits": [], "transpose": 0, **song, "jazzLevel": reharmony.jazz_level(song)}
+        return {"revision": 0, "jazzKept": [], "jazzPicks": [], "jazzEdits": [], "transpose": 0, **song, "jazzLevel": reharmony.jazz_level(song),
+                "voiceLater": waits_for_voice(song)}
 
     @app.get("/api/songs/{song_id}/options")
     def other_chords(song_id: str, start: Annotated[float, Query(ge=0)], end: float):
@@ -285,10 +293,21 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
 
     @app.get("/api/songs/{song_id}/sound")
     def sound(song_id: str, rate: Annotated[int, Query(ge=8000, le=192000)], start: Annotated[int, Query(ge=0)],
-              frames: Annotated[int, Query(ge=1, le=2_000_000)], semitones: Semitones = 0):
+              frames: Annotated[int, Query(ge=1, le=2_000_000)], semitones: Semitones = 0, voice: bool = True):
         """A stretch of the recording as plain samples, which the page plays by the same clock as the chords."""
-        song = store.load(song_id)
-        return Response(recordings.part(store.folder(song_id) / song["media"], rate, start, frames, semitones), media_type="application/octet-stream")
+        media = store.folder(song_id) / store.load(song_id)["media"]
+        return Response(recordings.part(media if voice else without_voice(media), rate, start, frames, semitones), media_type="application/octet-stream")
+
+    def without_voice(media: Path) -> Path:
+        """The first time it takes some seconds."""
+        band = media.with_name(BAND)
+        if not band.is_file():
+            with parting:
+                if not band.is_file():
+                    draft = media.with_name(f"draft-{BAND}")
+                    encode(melody.band(media), melody.STEREO_RATE, draft)
+                    swap(draft, band)
+        return band
 
     @app.get("/api/songs/{song_id}/pdf")
     def chart(song_id: str, version: Literal["original", "jazz"] = "original", with_lyrics: Annotated[bool, Query(alias="lyrics")] = False):

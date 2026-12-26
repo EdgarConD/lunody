@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { choose, dropped, linksIn, Queue, type Wanted } from "./adding";
+import { choose, dropped, fromFile, linksIn, Queue, type Wanted } from "./adding";
 import { Conflict, Unreachable } from "./api";
 import type { Song } from "./music";
 
@@ -82,4 +82,19 @@ test("a folder dropped on the page gives what is inside, however deep and howeve
   const found = await dropped(data([folder(single("1"), single("2"), folder(single("3")), single("4"), single("5")), single("6")], []));
   expect(found.map((f) => f.name)).toEqual(["1", "2", "3", "4", "5", "6"]);
   expect(await dropped(data([null], [file("a")]))).toHaveLength(1);
+});
+
+test("what is wanted of a new song is asked for once its chords are there", async () => {
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (path: string, options?: RequestInit) => {
+    asked.push(`${options?.method ?? "GET"} ${path}${options?.body instanceof FormData ? ` voice=${options.body.get("voice")}` : ""}`);
+    if (path.endsWith("/lyrics")) throw new Error("no"); // the song is there all the same
+    return new Response(JSON.stringify({ id: "x" }));
+  });
+  const send = (wants: { voice: boolean; lyrics: boolean }) => fromFile(wants)(new File(["a"], "a.mp3")).send();
+  await expect(send({ voice: false, lyrics: false })).resolves.toEqual({ id: "x" });
+  expect(asked.splice(0)).toEqual(["POST /api/songs voice=false"]);
+  await expect(send({ voice: true, lyrics: true })).resolves.toEqual({ id: "x" });
+  expect(asked).toEqual(["POST /api/songs voice=true", "GET /api/songs/x/melody", "POST /api/songs/x/lyrics"]);
+  vi.unstubAllGlobals();
 });

@@ -12,7 +12,7 @@ export type Level = 1 | 2 | 3;
 export interface Choice { beat: number; option: string }
 /** What a person wrote on a beat of the jazz version, or null where they took its chord out. The original does not change. */
 export interface JazzEdit { beat: number; chord: Named | null }
-export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
+export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number; /** The notes of the voice were left for later, and nothing has asked for them yet. */ voiceLater: boolean }
 /** A note of the voice, in seconds. 69 is A4. */
 export interface SungNote { start: number; end: number; note: number }
 /** The note at a moment, or the closest one no further than `reach` seconds. */

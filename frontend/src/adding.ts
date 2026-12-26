@@ -1,4 +1,4 @@
-import { addLink, addSong, Conflict, Unreachable, type SongSummary } from "./api";
+import { addLink, addSong, Conflict, getMelody, hearLyrics, Unreachable, type SongSummary } from "./api";
 import type { Song } from "./music";
 
 /** Something to add: a file, or a link to one. */
@@ -86,8 +86,32 @@ export const queue = new Queue();
 // Closing the page would lose the ones that are waiting.
 if (typeof window !== "undefined") window.addEventListener("beforeunload", (event) => { if (queue.state.now) event.preventDefault(); });
 
-export const fromFile = (file: File): Wanted => ({ name: file.name, file, send: () => addSong(file) });
-export const fromLink = (link: string): Wanted => ({ name: link, link, send: () => addLink(link) });
+/** What the person wants of a new song besides its chords, which everything else needs. */
+export interface Wants { voice: boolean; lyrics: boolean }
+
+/** The answer to give without asking, or to propose. Kept on each device. */
+export function savedWants(): { wants: Wants; always: boolean } {
+  try {
+    const { voice = true, lyrics = false, always = false } = JSON.parse(localStorage.getItem("wants") ?? "{}") ?? {};
+    return { wants: { voice: Boolean(voice), lyrics: Boolean(lyrics) }, always: Boolean(always) };
+  } catch {
+    return { wants: { voice: true, lyrics: false }, always: false };
+  }
+}
+
+export function saveWants(wants: Wants, always: boolean) {
+  try { localStorage.setItem("wants", JSON.stringify({ ...wants, always })); } catch { /* private browsing: not remembered */ }
+}
+
+/** Asks for the rest without waiting for it. The program has its own line, and what fails can be asked for again inside the song, where it says why. */
+const andMore = ({ voice, lyrics }: Wants) => (song: Song): Song => {
+  if (voice) getMelody(song.id).catch(() => undefined);
+  if (lyrics) hearLyrics(song.id, null).catch(() => undefined);
+  return song;
+};
+
+export const fromFile = (wants: Wants) => (file: File): Wanted => ({ name: file.name, file, send: () => addSong(file, wants.voice).then(andMore(wants)) });
+export const fromLink = (wants: Wants) => (link: string): Wanted => ({ name: link, link, send: () => addLink(link, wants.voice).then(andMore(wants)) });
 
 /** The links in a text, one per line or with spaces between them, each one once. */
 export const linksIn = (text: string) => [...new Set(text.split(/\s+/).filter(Boolean))];

@@ -17,6 +17,8 @@ export interface SongSummary {
   listening: boolean;
   /** The notes of the voice. `silent` is when nobody sings. */
   voice: "ready" | "silent" | "none";
+  /** Nobody asked for them when the song was added, so they are not looked for on opening it. */
+  voiceLater: boolean;
   /** Who wrote the lyrics, or why there are none. */
   lyrics: "heard" | "written" | "silent" | "failed" | "none";
 }
@@ -61,21 +63,23 @@ export const getAddresses = (): Promise<string[]> => fetch("/api/network").then(
 /** The version of the program that answers, or null if it is too old to say. Fails if nothing answers. */
 export const getVersion = (): Promise<string | null> => fetch("/api/version", { cache: "no-store" }).then((r) => (r.ok ? r.json().then((body) => body.version) : null));
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`;
-/** Samples of the recording: stereo, 16 bits, from one frame on, moved some semitones. */
-export const soundUrl = (id: string, rate: number, start: number, frames: number, semitones: number) =>
-  `/api/songs/${id}/sound?rate=${rate}&start=${start}&frames=${frames}&semitones=${semitones}`;
+/** Samples of the recording: stereo, 16 bits, from one frame on, moved some semitones, with the voice or without it. */
+export const soundUrl = (id: string, rate: number, start: number, frames: number, semitones: number, voice: boolean) =>
+  `/api/songs/${id}/sound?rate=${rate}&start=${start}&frames=${frames}&semitones=${semitones}${voice ? "" : "&voice=false"}`;
 export const getExport = (id: string, format: "pdf" | "text", version: "original" | "jazz", lyrics = false): Promise<Blob> =>
   call(`/${id}/${format}?version=${version}${lyrics ? "&lyrics=true" : ""}`).then((r) => r.blob());
 
-export function addSong(file: File): Promise<Song> {
+/** Without `voice`, the notes of the voice are not looked for until someone asks. */
+export function addSong(file: File, voice: boolean): Promise<Song> {
   const body = new FormData();
   body.append("file", file);
+  body.append("voice", String(voice));
   return call("", { method: "POST", body }).then((r) => r.json());
 }
 
 /** Adds the song that is in a file on the internet. */
-export const addLink = (url: string): Promise<Song> =>
-  call("/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).then((r) => r.json());
+export const addLink = (url: string, voice: boolean): Promise<Song> =>
+  call("/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url, voice }) }).then((r) => r.json());
 
 /** Returns the new revision. Fails when another device saved first, so nobody's corrections are lost. */
 export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords, jazzKept, jazzPicks, jazzEdits, jazzLevel, transpose }: Chart, revision: number): Promise<number> {

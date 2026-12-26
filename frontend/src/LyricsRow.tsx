@@ -1,79 +1,48 @@
-import { memo, useMemo, useState } from "react";
+import { useState } from "react";
 import { Dialog } from "./Dialog";
-import { chordsOver, counted, LANGUAGES, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, type Change, type Line, type Lyrics } from "./lyrics";
+import { LANGUAGES, progress, room, sizeOf, textOf, wave, type Lyrics } from "./lyrics";
 import type { LyricsDesk } from "./useLyrics";
 
-interface Props { desk: LyricsDesk; time: number; duration: number; beats: number[]; changes: Change[]; onSeek: (time: number) => void }
-
-/** The line that is sung, with its chords over the words where they change, and the one that follows. A song without lyrics has no such row. */
-export function LyricsRow({ desk, time, duration, beats, changes, onSeek }: Props) {
-  const { lyrics, error, stop, retry, setDialog } = desk;
+/** How the lyrics are coming, while there is something to tell. Once they are there, each view writes them in its own way. */
+export function LyricsState({ desk }: { desk: LyricsDesk }) {
+  const { lyrics, error, stop, retry } = desk;
   const status = lyrics?.status;
-  const lines = lyrics?.lines ?? [];
   const problem = error || (status === "failed" ? lyrics?.error : "");
-  const empty = status === "ready" && !lines.length && lyrics?.source === "heard";
+  if (problem) return <><p role="alert">{problem}</p><button onClick={retry}>Reintentar</button>{lyrics && <button onClick={stop}>Cerrar</button>}</>;
+  if (!lyrics || status !== "working") return null;
   return (
     <>
-      {desk.shown && (problem || status === "working" || lines.length > 0 || empty) && (
-        <div className="lyrics">
-          {problem ? <><p role="alert">{problem}</p><button onClick={retry}>Reintentar</button>{lyrics && <button onClick={stop}>Cerrar</button>}</>
-            : lyrics && status === "working" ? (
-              <>
-                <p role="status">{progress(lyrics)}{Boolean(lyrics.part) && <progress value={lyrics.part} aria-hidden="true" />}</p>
-                <button disabled={lyrics.step === "stopping"} onClick={stop}>Detener</button>
-              </>
-            )
-            : empty ? <><p>No se oye letra en esta canción.</p><button onClick={() => setDialog("write")}>Pegar la letra</button></>
-            : (
-              <>
-                <Now lines={lines} time={time} duration={duration} beats={beats} changes={changes} onSeek={onSeek} />
-                <button className="correct" onClick={() => setDialog("write")} aria-label="Corregir la letra" title="Corregir la letra">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19zM14 6.5l3.5 3.5" /></svg>
-                </button>
-              </>
-            )}
-        </div>
-      )}
-      {lyrics && desk.dialog === "choose" && <ChooseLyrics lyrics={lyrics} desk={desk} />}
-      {lyrics && desk.dialog === "write" && <WriteLyrics lyrics={lyrics} desk={desk} />}
+      <p role="status">{progress(lyrics)}{Boolean(lyrics.part) && <progress value={lyrics.part} aria-hidden="true" />}</p>
+      <button disabled={lyrics.step === "stopping"} onClick={stop}>Detener</button>
     </>
   );
 }
 
-function Now({ lines, time, duration, beats, changes, onSeek }: { lines: Line[] } & Omit<Props, "desk">) {
-  const voice = voiceAfter(lines, time, duration);
-  const at = lineAt(lines, time);
-  const count = voice === null ? -1 : counted(beats, voice, time);
-  const waits = voice !== null && count < 0;
+/** The state of the lyrics in the header of the sheet. It takes no room when there is nothing to tell. */
+export function LyricsRow({ desk }: { desk: LyricsDesk }) {
+  const { lyrics, error, setDialog } = desk;
+  const empty = lyrics?.status === "ready" && !lyrics.lines.length && lyrics.source === "heard";
+  if (!desk.shown || !(error || lyrics?.status === "failed" || lyrics?.status === "working" || empty)) return null;
   return (
-    <>
-      {voice !== Infinity && (
-        <Sung line={lines[at]} until={lines[at + 1]?.[0][0] ?? duration} changes={changes} now={wordAt(lines[at], time)} waits={waits} onSeek={onSeek} />
-      )}
-      {voice === null ? <p className="coming" aria-hidden="true">{lines[at + 1] && textOf([lines[at + 1]])}</p> : (
-        <span className="wave" role="img" aria-label="Parte instrumental">
-          {wave(beats, time).map((height, i) => <i key={i} className={i < count ? "on" : ""} style={{ "--height": count < 0 ? height : i < count ? 1 : 0 } as React.CSSProperties} />)}
-        </span>
-      )}
-    </>
-  );
-}
-
-interface SungProps { line: Line; until: number; changes: Change[]; now: number; waits: boolean; onSeek: (time: number) => void }
-
-const Sung = memo(function Sung({ line, until, changes, now, waits, onSeek }: SungProps) {
-  const { over, after } = useMemo(() => chordsOver(line, until, changes), [line, until, changes]);
-  return (
-    <div className={`line${waits ? " waits" : ""}`} aria-label="Letra" style={{ "--letters": widthOf(line) } as React.CSSProperties}>
-      {line.map(([start, , text], i) => (
-        <button key={i} tabIndex={-1} className={i === now ? "now" : ""} title="Toca una palabra para ir a ella" onClick={() => onSeek(start)}>
-          <b>{over[i].join(" ")}</b>{text}
-        </button>
-      ))}
-      {after.length > 0 && <span><b>{after.join(" ")}</b>{"\u00a0"}</span>}
+    <div className="lyrics">
+      {empty && !error ? <><p>No se oye letra en esta canción.</p><button onClick={() => setDialog("write")}>Pegar la letra</button></> : <LyricsState desk={desk} />}
     </div>
   );
-});
+}
+
+export const LyricsDialogs = ({ desk }: { desk: LyricsDesk }) => (
+  <>
+    {desk.lyrics && desk.dialog === "choose" && <ChooseLyrics lyrics={desk.lyrics} desk={desk} />}
+    {desk.lyrics && desk.dialog === "write" && <WriteLyrics lyrics={desk.lyrics} desk={desk} />}
+  </>
+);
+
+/** In an instrumental part it goes with the beat. The last beats before the voice fill it one by one: `count` is how many, or -1 before them. */
+export const Wave = ({ beats, time, count }: { beats: number[]; time: number; count: number }) => (
+  <span className="wave" role="img" aria-label="Parte instrumental">
+    {wave(beats, time).map((height, i) => <i key={i} className={i < count ? "on" : ""} style={{ "--height": count < 0 ? height : i < count ? 1 : 0 } as React.CSSProperties} />)}
+  </span>
+);
 
 /** The part of the menu of the song about its lyrics. */
 export function LyricsOptions({ desk, close }: { desk: LyricsDesk; close: () => void }) {

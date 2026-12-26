@@ -1,4 +1,4 @@
-import { lastAtOrBefore } from "./music";
+import { lastAtOrBefore, type Bar } from "./music";
 
 /** Start and end in seconds of the recording, and the text with the space after it. Put together, the words of a line are the line. */
 export type Word = [start: number, end: number, text: string];
@@ -32,10 +32,10 @@ const ALMOST = 0.12; // seconds: a chord this close before a word belongs to it
 const startOf = (line: Line) => line[0][0];
 const endOf = (line: Line) => line[line.length - 1][1];
 
-/** The line to show: the one that is sung or, in a long pause, the one that comes. */
-export function lineAt(lines: Line[], time: number): number {
+/** The line to show: the one that is sung or, some seconds after it, the one that comes. */
+export function lineAt(lines: Line[], time: number, rests = RESTS): number {
   const at = lastAtOrBefore(lines, time, startOf);
-  return at + 1 < lines.length && time > endOf(lines[at]) + RESTS ? at + 1 : at;
+  return at + 1 < lines.length && time > endOf(lines[at]) + rests ? at + 1 : at;
 }
 
 /** In an instrumental part, the second when the voice comes back, or Infinity if it does not. */
@@ -70,6 +70,31 @@ export function wordAt(line: Line, time: number): number {
   return line[at][0] <= time && time < line[at][1] ? at : -1;
 }
 
+/** The words that are sung in each bar, and how far into it the first one comes, from 0 to 1. */
+export function wordsUnder(bars: Bar[], beats: number[], lines: Line[]): { from: number; words: Word[] }[] {
+  const out = bars.map(() => ({ from: 0, words: [] as Word[] }));
+  // Two lines can share a bar, and the last word of a line has no space after it.
+  for (const word of lines.flatMap((line) => line.map(([start, end, text], i): Word => [start, end, i === line.length - 1 ? `${text.trimEnd()} ` : text]))) {
+    const beat = lastAtOrBefore(beats, word[0] + ALMOST, (b) => b);
+    const at = lastAtOrBefore(bars, beat, (bar) => bar.first);
+    if (!out[at]) continue;
+    const { first, last } = bars[at];
+    if (!out[at].words.length) out[at].from = Math.max(0, (beat - first) / (last - first));
+    out[at].words.push(word);
+  }
+  return out;
+}
+
+/** Where to write each text so that it starts when it sounds, or right after the one before if that leaves no room. In rem: `pace` for a second and `letter` for a letter. */
+export function apart(texts: { start: number; text: string }[], pace: number, letter: number): { start: number; text: string; left: number }[] {
+  let free = -Infinity;
+  return texts.map(({ start, text }) => {
+    const left = Math.max(start * pace, free);
+    free = left + (text.length + (text.match(WIDE)?.length ?? 0) + 0.8) * letter;
+    return { start, text, left };
+  });
+}
+
 export interface Change { start: number; name: string }
 
 /** The chords to write over each word of a line, and the ones that come after the last word. The first word always has the chord that sounds there. */
@@ -88,8 +113,9 @@ export function chordsOver(line: Line, until: number, changes: Change[]): { over
 
 export const textOf = (lines: Line[]) => lines.map((line) => line.map((word) => word[2]).join("").trimEnd()).join("\n");
 
+const WIDE = /[\u1100-\u11ff\u2e80-\ud7ff\uf900-\ufaff\uff00-\uff60]/g;
 /** How many letters wide a line is. Chinese, Japanese and Korean signs take the room of two. */
-export const widthOf = (line: Line) => line.reduce((sum, word) => sum + word[2].length + (word[2].match(/[\u1100-\u11ff\u2e80-\ud7ff\uf900-\ufaff\uff00-\uff60]/g)?.length ?? 0), 0);
+export const widthOf = (line: Line) => line.reduce((sum, word) => sum + word[2].length + (word[2].match(WIDE)?.length ?? 0), 0);
 
 export function sizeOf(bytes: number): string {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;

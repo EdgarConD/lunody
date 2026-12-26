@@ -81,7 +81,7 @@ class Store:
         songs.sort(key=lambda s: s["created"], reverse=True)
         return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": moved(s)["keys"][0],
                  "artist": s.get("artist", ""), "cover": s.get("cover"), "file": s.get("file", s["title"]), "size": s.get("size"), "shape": shape(s), "corrected": corrected(s),
-                 "earlier": len(self.earlier(s["id"]))} for s in songs]
+                 "earlier": len(self.earlier(s["id"])), "voiceLater": s.get("voiceLater", False)} for s in songs]
 
     def delete(self, song_id: str) -> None:
         folder = self.folder(song_id)
