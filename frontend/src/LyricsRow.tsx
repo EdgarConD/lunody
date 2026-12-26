@@ -83,7 +83,7 @@ export function LyricsOptions({ desk, close }: { desk: LyricsDesk; close: () => 
   return (
     <section>
       <h3>Letra</h3>
-      <button disabled={!lyrics || lyrics.status === "working"} onClick={() => { close(); setDialog(some ? "write" : "choose"); }}>{some ? "Corregir la letra" : "Poner la letra"}</button>
+      <button disabled={!lyrics || lyrics.status === "working"} onClick={() => { close(); setDialog(some ? "write" : "choose"); }}>{some ? "Corregir la letra" : "Obtener la letra"}</button>
       {(some || !shown) && (
         <label className="check">
           <input type="checkbox" checked={shown} onChange={(e) => setShown(e.target.checked)} />
@@ -116,7 +116,7 @@ function ChooseLyrics({ lyrics, desk }: DialogProps) {
   const { placer, writer } = lyrics.models;
   const [chosen, setChosen] = useState("");
   return (
-    <Dialog title="Poner la letra" close={() => desk.setDialog(null)}>
+    <Dialog title="Obtener la letra" close={() => desk.setDialog(null)}>
       <p>Es opcional. Los acordes y las notas de la voz funcionan igual sin ella.</p>
       <div className="ways">
         <section>
