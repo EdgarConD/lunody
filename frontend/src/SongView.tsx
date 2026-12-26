@@ -8,6 +8,7 @@ import { KeyOptions, readKey } from "./KeyOptions";
 import { Answers, LevelChoice, Proposal } from "./Jazz";
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
+import { Sign } from "./Sign";
 import { Player } from "./player";
 import { follow, setChordLevel, setRecordingLevel } from "./sound";
 import { useChart } from "./useChart";
@@ -265,11 +266,12 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <span className={`status ${status}`} role="status">
             {status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
           </span>
+          {/* Before the buttons, so it takes room from the title and they stay where they are. */}
+          {jazz && <LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} />}
           <div className="versions" role="group" aria-label="Versión">
             <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
             <button aria-pressed={jazz} onClick={() => showJazz(true)}>Jazz</button>
           </div>
-          {jazz && <LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} />}
           <button className="undo" onClick={undo} disabled={!canUndo} aria-label="Deshacer" title="Deshacer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
           </button>
@@ -348,7 +350,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
       {/* Both versions take one line here, so changing between them does not move the sheet. */}
       <div className="facts">
-        {jazz ? <Answers plan={plan} kept={kept} level={chart.jazzLevel} /> : (
+        {jazz ? <Answers plan={plan} used={used} level={chart.jazzLevel} /> : (
           <>
             <label>Tonalidad
               <select value={`${key.tonic} ${key.mode}`} onChange={(e) => edit({ keys: putKey(chart.keys, key.beat, readKey(e.target.value)) })}>
@@ -366,13 +368,13 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             </label>
             <span>{song.tempo} BPM</span>
             {doubtful > 0
-              ? <button className="doubts" onClick={nextDoubt}>Revisar dudosos ({doubtful})</button>
+              ? <button className="doubts" onClick={nextDoubt}><Sign of="?" /> Revisar dudosos ({doubtful})</button>
               : <span>No quedan acordes dudosos</span>}
           </>
         )}
       </div>
 
-      <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} changed={changed} clashing={clashing}
+      <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} doubts={!jazz} changed={changed} clashing={clashing}
         selected={selected} loop={loop} playing={playing} onSelect={select} />
 
       {selected !== null && jazz && plan && (

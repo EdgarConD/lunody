@@ -28,7 +28,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones. "Quizá" ofrece los acordes más probables según lo que se oye en ese tramo, y "O bien", otros nombres para las mismas notas, como `Gb/Ab` en lugar de `Absus4`.
 - **Dos acordes en un pulso:** escribe los dos juntos, `Bb/D Eb`, o pulsa "Partir el pulso en dos" y añade el segundo. En el texto exportado van entre corchetes, `[Bb/D Eb]`.
 - **Exportar:** elige PDF o texto; sale la versión que estás viendo, la original o la jazz. El texto guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app. En el PDF, el título puede estar en chino, japonés, coreano, cirílico o griego; en árabe, hebreo, tailandés o hindi todavía no sale bien, y los emojis se omiten.
-- **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.
+- **Acordes dudosos:** los que el modelo no tiene claros llevan un `?`, como en el texto exportado. Se revisan uno por uno en Original.
 - **Tonalidad:** la app busca los cambios de tonalidad y escribe las notas según cada una. Para moverlos o quitarlos, usa "Tonalidad desde aquí" en el pulso donde cambia.
 - **Versión jazz:** se cambia arriba, entre "Original" y "Jazz", también mientras suena y sin perder el punto. Propone una rearmonización a partir de los acordes de la canción; lo que encontró en ellos está en "Análisis". Con los volúmenes de "Música" y "Acordes", en "Sonido", los oyes juntos o por separado; si en tu equipo los acordes entran tarde o pronto, corrígelo en "Entran".
 - **Nivel de la versión jazz:** junto a "Jazz" eliges cuánto se arriesga. Se guarda con cada canción y empieza en el 2.
@@ -36,7 +36,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
   2. **Jazz:** añade acordes de paso, dominantes que llevan al acorde siguiente, el ii-V, y mueve los acordes que duran dos compases.
   3. **Atrevido:** añade colores con notas de fuera de la tonalidad, como `m(maj9)` y `maj9#5`. Los propone en acordes de dos compases y los deja como opción en los más cortos.
 - **Elegir otra opción:** en pausa, toca un acorde subrayado. Salen el original y las opciones de ese lugar, primero la recomendada; toca una para oírla y usarla. Debajo se explica por qué encaja, cómo queda con la voz, qué se oye y qué tener en cuenta. El texto exportado lleva la misma explicación.
-- **Jazz y la voz:** cada opción se compara con lo que canta la voz. Si la voz sostiene la raíz, recomienda la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`). Los acordes que pueden chocar salen sobre fondo rojo.
+- **Jazz y la voz:** cada opción se compara con lo que canta la voz. Si la voz sostiene la raíz, recomienda la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`). Los acordes que pueden chocar llevan un `!`.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
 - **Claro u oscuro:** se elige con el botón del círculo a medio llenar, arriba a la derecha. "Como el dispositivo" sigue lo que uses en Windows o en el iPad. Cada dispositivo recuerda lo suyo. El PDF sale siempre en blanco, para imprimirlo.
 

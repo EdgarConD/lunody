@@ -441,7 +441,7 @@ def beside_voice(song: dict, changes: list[dict], melody: list[dict], sixths: in
     marked = sum("clash" in chosen(c, picks(song)) and c["beat"] not in song.get("jazzKept", []) for c in changes)
     first = f"En {count(sixths, 'acorde', 'acordes')} propone la sexta en lugar de la séptima mayor, que chocaría con la voz. " if sixths else ""
     return first + ("Ningún cambio choca con ella." if not marked else
-                    f"{count(marked, 'cambio puede', 'cambios pueden')} chocar con ella y {'va marcado' if marked == 1 else 'van marcados'} en rojo.")
+                    f"{count(marked, 'cambio puede', 'cambios pueden')} chocar con ella y {'va marcado' if marked == 1 else 'van marcados'} con !.")
 
 
 def layered(base: list[dict], options: list[dict]) -> list[dict]:

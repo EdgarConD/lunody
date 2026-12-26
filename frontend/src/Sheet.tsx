@@ -1,12 +1,13 @@
 import { memo, useEffect, useMemo, useRef } from "react";
 import { chordName, keyAt, keyName, placesIn, type Bar, type Chord, type KeyChange } from "./music";
+import { Sign } from "./Sign";
 
 interface Props {
   bars: Bar[]; chords: Chord[]; keys: KeyChange[]; beatsPerBar: number; beat: number; selected: number | null;
-  loop: { from: number; to: number } | null; playing: boolean; changed?: Set<number>; clashing?: Set<number>; onSelect: (beat: number) => void;
+  loop: { from: number; to: number } | null; playing: boolean; doubts: boolean; changed: Set<number>; clashing: Set<number>; onSelect: (beat: number) => void;
 }
 
-export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, playing, changed, clashing, onSelect }: Props) {
+export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, playing, doubts, changed, clashing, onSelect }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const byBeat = useMemo(() => new Map(chords.map((c) => [c.beat, c])), [chords]);
   const here = bars.findIndex((b) => beat >= b.first && beat < b.last);
@@ -24,7 +25,7 @@ export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, p
   return (
     <ol className="sheet" ref={list}>
       {bars.map((bar, i) => (
-        <BarView key={bar.first} bar={bar} byBeat={byBeat} changed={changed} clashing={clashing} keys={keys} slots={Math.max(beatsPerBar, bar.last - bar.first)}
+        <BarView key={bar.first} bar={bar} byBeat={byBeat} doubts={doubts} changed={changed} clashing={clashing} keys={keys} slots={Math.max(beatsPerBar, bar.last - bar.first)}
           beat={i === here ? beat : null}
           selected={selected !== null && selected >= bar.first && selected < bar.last ? selected : null}
           looped={loop !== null && i >= Math.min(loop.from, loop.to) && i <= Math.max(loop.from, loop.to)}
@@ -36,15 +37,15 @@ export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, p
 
 interface BarProps {
   bar: Bar; byBeat: Map<number, Chord>; keys: KeyChange[]; slots: number; beat: number | null; selected: number | null;
-  looped: boolean; changed?: Set<number>; clashing?: Set<number>; onSelect: (beat: number) => void;
+  looped: boolean; doubts: boolean; changed: Set<number>; clashing: Set<number>; onSelect: (beat: number) => void;
 }
 
 const sameBar = (a: BarProps, b: BarProps) =>
   a.bar.first === b.bar.first && a.bar.last === b.bar.last && a.bar.number === b.bar.number && a.byBeat === b.byBeat &&
-  a.keys === b.keys && a.slots === b.slots && a.beat === b.beat && a.selected === b.selected && a.looped === b.looped && a.changed === b.changed && a.clashing === b.clashing &&
+  a.keys === b.keys && a.slots === b.slots && a.beat === b.beat && a.selected === b.selected && a.looped === b.looped && a.doubts === b.doubts && a.changed === b.changed && a.clashing === b.clashing &&
   a.onSelect === b.onSelect;
 
-const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected, looped, changed, clashing, onSelect }: BarProps) {
+const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected, looped, doubts, changed, clashing, onSelect }: BarProps) {
   // A beat with two chords takes two columns, so both can be read.
   const places = placesIn(bar.first, bar.last, (half) => byBeat.has(half) || half === selected);
   const columns = slots + places.length - (bar.last - bar.first);
@@ -60,11 +61,14 @@ const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected
         const following = written.find((w) => w > b);
         const end = following === undefined ? columns : places.indexOf(following);
         const half = b % 1 !== 0;
+        // Doubts are settled in the original, so only there they are marked.
+        const sign = doubts && chord?.doubtful ? "?" : clashing.has(b) ? "!" : null;
         return (
           <button key={b} className={`beat${half ? " half" : ""}${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}
-            aria-label={`Compás ${bar.number}, pulso ${Math.floor(b) - bar.first + 1}${half ? " y medio" : ""}: ${name ? name + (chord.doubtful ? ", por revisar" : "") + (changed?.has(b) ? ", propuesto" : "") + (clashing?.has(b) ? ", puede chocar con la voz" : "") : "sin cambio"}`}>
-            {name && <span className={`chord${chord.doubtful ? " doubtful" : ""}${changed?.has(b) ? " proposed" : ""}${clashing?.has(b) ? " clashing" : ""}`}
-              style={{ "--room": (end - i) / columns, "--letters": name.length } as React.CSSProperties}>{name}</span>}
+            aria-label={`Compás ${bar.number}, pulso ${Math.floor(b) - bar.first + 1}${half ? " y medio" : ""}: ${name ? name + (sign === "?" ? ", por revisar" : "") + (changed.has(b) ? ", cambiado" : "") + (sign === "!" ? ", puede chocar con la voz" : "") : "sin cambio"}`}>
+            {name && <span className="chord" style={{ "--room": (end - i) / columns, "--letters": name.length + (sign ? 1.4 : 0) } as React.CSSProperties}>
+              <span className={changed.has(b) ? "changed" : ""}>{name}</span>{sign && <Sign of={sign} />}
+            </span>}
           </button>
         );
       })}

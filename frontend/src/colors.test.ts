@@ -28,7 +28,7 @@ test.each([["light", light], ["dark", night]])("texts can be read in %s", (_, co
     ...["ink", "soft", "accent", "berry"].flatMap((text) => ["mist", "paper", "raised"].map((ground) => [text, ground])),
     ...["ink", "accent", "berry"].flatMap((text) => ["sounding", "hover"].map((ground) => [text, ground])),
     ["ink", "playing"], ["accent", "playing"],
-    ["on-accent", "accent"], ["on-clash", "clash"], ["on-amber", "amber"], ["on-amber", "petrol-light"],
+    ["on-accent", "accent"], ["on-clash", "clash"], ["paper", "soft"], ["on-amber", "amber"], ["on-amber", "petrol-light"],
     ["on-petrol", "petrol"], ["petrol-light", "petrol"], ["amber", "petrol"], ["petrol", "on-petrol"],
   ];
   const faint = pairs.map(([text, ground]) => ({ text, ground, ratio: contrast(colors[text], colors[ground]) })).filter((p) => p.ratio < 4.5);

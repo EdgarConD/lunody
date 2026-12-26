@@ -1,5 +1,6 @@
 import { Menu } from "./Menu";
 import { chordName, chosen, keyAt, lastAtOrBefore, secondsAt, type Bar, type Chord, type KeyChange, type Level, type Option, type Choice, type Plan } from "./music";
+import { Sign } from "./Sign";
 import { playChords } from "./sound";
 
 const LEVELS: { level: Level; name: string; means: string }[] = [
@@ -10,19 +11,23 @@ const LEVELS: { level: Level; name: string; means: string }[] = [
 
 export function LevelChoice({ level, onChange }: { level: Level; onChange: (level: Level) => void }) {
   return (
-    <select aria-label="Nivel de la versión jazz" value={level} onChange={(e) => onChange(Number(e.target.value) as Level)}>
+    <select className="level" aria-label="Nivel de la versión jazz" value={level} onChange={(e) => onChange(Number(e.target.value) as Level)}>
       {LEVELS.map((l) => <option key={l.level} value={l.level}>{l.level}. {l.name}</option>)}
     </select>
   );
 }
 
-/** How much the jazz version changes, and what it found in the song. */
-export function Answers({ plan, kept, level }: { plan: Plan | null; kept: number[]; level: Level }) {
+/** What the marks on the sheet mean, how many there are, and what the jazz version found in the song. */
+export function Answers({ plan, used, level }: { plan: Plan | null; used: Option[]; level: Level }) {
   if (!plan) return <p role="status">Preparando la versión jazz. La primera vez escucha antes la voz.</p>;
-  const used = plan.changes.filter((c) => !kept.includes(c.beat)).length;
+  const clashes = used.filter((option) => option.clash).length;
   return (
     <>
-      <p>{used} de {plan.changes.length} cambios en uso. En pausa, toca un acorde subrayado para ver por qué cambia y elegir otra opción.</p>
+      <p className="legend">
+        <span><b className="changed">Subrayado</b> cambia el original ({used.length} de {plan.changes.length})</span>
+        {clashes > 0 && <span><Sign of="!" /> puede chocar con la voz ({clashes})</span>}
+        <span className="how">Toca uno en pausa</span>
+      </p>
       <Menu label="Análisis" className="analysis">
         {() => (
           <>
@@ -30,7 +35,6 @@ export function Answers({ plan, kept, level }: { plan: Plan | null; kept: number
               {plan.answers.map(({ question, answer }) => <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>)}
               {LEVELS.map((l) => <div key={l.level}><dt>Nivel {l.level}, {l.name.toLowerCase()}{l.level === level && " (en uso)"}</dt><dd>{l.means}</dd></div>)}
             </dl>
-            <p>Los acordes sobre fondo rojo pueden chocar con la voz.</p>
           </>
         )}
       </Menu>
@@ -87,7 +91,7 @@ export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, o
             <button aria-pressed={!use} onClick={() => choose(null)}>{chordName(original, key)} <small>original</small></button>
             {place.options.map((option, i) => (
               <button key={option.id} aria-pressed={option === use} className={option.clash ? "rubs" : ""} onClick={() => choose(option)}>
-                {names(option.chords)}{i === 0 && place.options.length > 1 && <small> recomendado{option.clash && ","}</small>}{option.clash && <small> puede chocar</small>}
+                {names(option.chords)}{i === 0 && place.options.length > 1 && <small> recomendado{option.clash && ","}</small>}{option.clash && <small> <Sign of="!" /> puede chocar</small>}
               </button>
             ))}
           </div>

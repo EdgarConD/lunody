@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, otherNames, parseBeat, QUALITIES, QUALITY_ORDER, replaceAll, same, shortlist, type Chord, type Key, type KeyChange, type Named } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
 import { getOptions } from "./api";
+import { Sign } from "./Sign";
 import { playChord, playChords } from "./sound";
 
 interface Props {
@@ -87,6 +88,7 @@ export function Editor({ songId, beats, beat, chords, keys, opensBar, onKey, onC
           </label>
         )}
         <button type="button" className="close" onClick={onClose}>Cerrar</button>
+        {written?.doubtful && <p className="doubt"><Sign of="?" /> La app no está segura de este acorde. Cámbialo o pulsa “Está bien así”.</p>}
         {!typed && <p className="hint" role="status">Escribe un acorde como Bbm7, C7b9 o F/A{half ? "" : ", o dos para repartir el pulso: Bb/D Eb"}.</p>}
       </form>
       <div className="choices">
