@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-interface Props { label: string; className?: string; children: (close: () => void) => ReactNode }
+interface Props { label: string; icon?: ReactNode; className?: string; children: (close: () => void) => ReactNode }
 
 /** A button that opens a small panel over the page, so what is seldom used takes no room. */
-export function Menu({ label, className = "", children }: Props) {
+export function Menu({ label, icon, className = "", children }: Props) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -27,9 +27,8 @@ export function Menu({ label, className = "", children }: Props) {
 
   return (
     <div className={`menu ${className}`} ref={box}>
-      <button ref={button} type="button" className="opener" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {label}
-        <svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" /></svg>
+      <button ref={button} type="button" className="opener" aria-expanded={open} aria-label={icon ? label : undefined} title={icon ? label : undefined} onClick={() => setOpen(!open)}>
+        {icon ?? <>{label}<svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" /></svg></>}
       </button>
       {open && <div className="panel" role="group" aria-label={label}>{children(() => setOpen(false))}</div>}
     </div>

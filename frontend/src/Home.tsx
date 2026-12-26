@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { addSong, deleteSong, getAddresses, listSongs, type SongSummary } from "./api";
+import { Appearance } from "./Appearance";
 import { keyName } from "./music";
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -41,7 +42,7 @@ export function Home({ notice }: { notice: string }) {
   return (
     <main className="home">
       <section className="open">
-        <p className="brand">Chord Maker</p>
+        <div className="brand"><p>Chord Maker</p><Appearance /></div>
         <h1>Abre una canción y toca sus acordes</h1>
         <div
           className={`drop${over ? " over" : ""}${working ? " working" : ""}`}

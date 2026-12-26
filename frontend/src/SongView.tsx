@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Appearance } from "./Appearance";
 import { getExport, getMelody, getMidi, getOptions, getPlan, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
@@ -276,6 +277,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <button className="undo" onClick={undo} disabled={!canUndo} aria-label="Deshacer" title="Deshacer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
           </button>
+          <Appearance />
           <Menu label="Exportar" className="export">
             {(close) => ([["pdf", "PDF", "para leer o imprimir"], ["text", "Texto", "para editar en el Bloc de notas"], ["midi", "MIDI", "la melodía de la voz"]] as const).map(([format, name, use]) => (
               <button key={format} onClick={() => { close(); void save(format); }}><b>{name}</b>{use}</button>

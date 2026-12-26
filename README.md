@@ -33,6 +33,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 - **Versión jazz:** se cambia arriba, entre "Original" y "Jazz", también mientras suena y sin perder el punto. Propone una rearmonización a partir de los acordes de la canción; lo que encontró en ellos está en "Análisis". Haz clic en un acorde para ver qué cambia y por qué, comparar cómo suena y dejar el original si lo prefieres. En "Sonido", "Entran" adelanta o atrasa los acordes respecto al pulso, por si los prefieres así. Compara cada propuesta con lo que canta la voz: si la voz sostiene la raíz, propone la sexta (`C6`) en lugar de la séptima mayor (`Cmaj7`), y los demás acordes que pueden chocar salen sobre fondo rojo.
 - **Más atrevida:** cuando un acorde dura dos compases, el segundo cambia de color sobre la misma raíz, de m9 a m(maj9) o de maj9 a maj9#5, en lugar de abrirse con sus4 o sus2. Está apagada hasta que la marques.
 - **Compases:** si un compás empieza en otro pulso, selecciónalo y pulsa "Empezar compás aquí".
+- **Claro u oscuro:** se elige con el botón del círculo a medio llenar, arriba a la derecha. "Como el dispositivo" sigue lo que uses en Windows o en el iPad. Cada dispositivo recuerda lo suyo. El PDF sale siempre en blanco, para imprimirlo.
 
 ## Qué tan preciso es
 
@@ -69,6 +70,7 @@ npm test && npm run build                   # la compila en chordmaker/web
 ```
 
 Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`).
+Los colores están solo al principio de `frontend/src/style.css`, una lista para claro y otra para oscuro; `npm test` avisa si una regla usa un color suelto o si un texto no se lee bien.
 La grabación suena por Web Audio, con el mismo reloj que los acordes (`frontend/src/player.ts`): el servidor la decodifica y la página pide las muestras por tramos.
 Si faltan muestras, la canción entera espera y sigue junta. No la pases por un `<video>` o `<audio>`: en Safari, su sonido se queda atrasado después de un tirón.
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo.
