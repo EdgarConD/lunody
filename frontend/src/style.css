@@ -167,7 +167,6 @@ button, a, select, .beat { touch-action: manipulation; }
 .with-video .voice { grid-area: 2 / 2; height: 100%; }
 .with-video .transport { grid-column: 1 / -1; }
 
-.stage .check:has(:disabled) { opacity: 0.6; }
 
 .menu { position: relative; }
 .opener { display: inline-flex; align-items: center; gap: 0.45rem; }
@@ -239,11 +238,17 @@ button, a, select, .beat { touch-action: manipulation; }
 .typed input[aria-invalid="true"] { border-color: var(--berry); }
 .close { margin-left: auto; }
 .hint { flex-basis: 100%; margin: 0; color: var(--berry); }
-.proposal { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding: 0.5rem 0; }
-.proposal + .proposal { border-top: 1px solid var(--line); }
-.proposal p { flex: 1 1 22rem; margin: 0; }
-.proposal b { font-size: 1.3rem; font-stretch: 80%; margin-right: 0.6rem; }
-.proposal .clash { display: block; color: var(--berry); }
+.proposal { padding-bottom: 0.9rem; }
+.proposal .close { position: absolute; top: 0.6rem; right: max(1rem, calc(50vw - 38rem)); }
+.proposal .where { margin: 0.5rem 6rem 0 0; }
+.proposal .where b { font-size: 1.15rem; font-stretch: 80%; margin-right: 0.7rem; }
+.proposal .row { padding: 0.8rem 0 0; gap: 0.4rem; }
+.proposal .row button { padding: 0.35rem 0.7rem; font-size: 1.15rem; font-weight: 650; font-stretch: 85%; white-space: normal; }
+.proposal .row small { font-size: 0.8rem; font-weight: 450; font-stretch: 100%; }
+.proposal .rubs:not([aria-pressed="true"]) small:last-child, .proposal dd strong { color: var(--berry); }
+.proposal dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem 1.6rem; margin: 0.7rem 0 0; }
+.proposal dt { font-weight: 650; }
+.proposal dd { margin: 0; }
 .choices { display: grid; gap: 0.35rem; }
 .row { position: relative; display: flex; flex-wrap: wrap; gap: 0.3rem; padding-left: 3.7rem; }
 .kind { position: absolute; left: 0; padding: 0.3rem 0; }
@@ -257,7 +262,7 @@ button, a, select, .beat { touch-action: manipulation; }
   .stage button, .open button, .stage select, .facts button, .facts select { min-height: 2.75rem; }
   .undo, .appearance .opener { min-width: 2.75rem; }
   .transport > input, .sound .panel input[type="range"] { height: 2.75rem; }
-  .stage .check { min-height: 2.75rem; }
+  .stage .check, .proposal button { min-height: 2.75rem; }
 }
 /* An upright tablet, or a small one, has no room for the player beside the chord. */
 @media (max-width: 1099px) {
@@ -272,6 +277,7 @@ button, a, select, .beat { touch-action: manipulation; }
   .transport { grid-column: 1 / -1; }
   video { height: 5.4rem; max-width: 10rem; }
   .bar { scroll-margin-top: 13.5rem; }
+  .proposal dl { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 760px) {
   .sheet { grid-template-columns: repeat(2, 1fr); }
@@ -289,7 +295,7 @@ button, a, select, .beat { touch-action: manipulation; }
   .facts { flex-wrap: wrap; white-space: normal; }
   .facts > :last-child { margin-left: 0; }
   .analysis .panel { right: auto; left: 0; }
-  .analysis dl div { grid-template-columns: 1fr; }
+  .analysis dl div, .proposal dl { grid-template-columns: 1fr; }
 }
 @media (max-height: 520px) {
   .stage { position: static; }

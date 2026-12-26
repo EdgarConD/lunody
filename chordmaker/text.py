@@ -1,4 +1,5 @@
 """The chart as plain text, easy to correct by hand and to compare with what was detected."""
+from . import explain, reharmony
 from .harmony import chord_name, key_name, key_at, numbered_bars
 
 HELP = """\
@@ -50,18 +51,24 @@ def corrections(song: dict) -> list[str]:
 
 
 def reasons(song: dict, plan: dict) -> list[str]:
-    """Why the jazz version writes each chord that is not in the original."""
-    kept, lines = song.get("jazzKept", []), []
+    """What the jazz version does in each place, why, and what to expect from it."""
+    kept, picked, lines = song.get("jazzKept", []), reharmony.picks(song), []
     bar_of = {beat: (number, first) for number, first, last in numbered_bars(song) for beat in range(first, last)}
     for change in plan["changes"]:
         if change["beat"] in kept:
             continue
+        use = reharmony.chosen(change, picked)
         before = [c for c in plan["base"] if c["beat"] <= change["beat"]][-1]
-        old, *new = (chord_name(c, key_at(song["keys"], change["beat"])) for c in (before, *change["chords"]))
+        named = lambda chords: " – ".join(chord_name(c, key_at(song["keys"], change["beat"])) for c in chords)
         number, first = bar_of[int(change["beat"])]
-        lines.append(f"# compás {number}, pulso {place(change['beat'], first)}: {old} -> {' '.join(new)}. {change['why']}"
-                     + (f" {change['clash']['text']}" if "clash" in change else ""))
-    return ["# Cambios de la versión jazz (original -> jazz):", *lines] if lines else ["# Sin cambios."]
+        others = [named(o["chords"]) for o in change["options"] if o is not use]
+        lines += [f"# compás {number}, pulso {place(change['beat'], first)}: {named([before])} -> {named(use['chords'])}. {use['why']}",
+                  *(f"#     {label}: {said}" for label, said in (
+                      ("Con la voz", " ".join(filter(None, (use.get("voice"), use.get("clash", {}).get("text"))))), ("Efecto", use["effect"]),
+                      ("Ten en cuenta", use["limits"]), ("También puede ser", " | ".join(others))) if said)]
+    level = reharmony.jazz_level(song)
+    return [f"# Nivel de la versión jazz: {level}, {explain.LEVELS[level]}.",
+            *(["# Cambios (original -> jazz):", *lines] if lines else ["# Sin cambios."])]
 
 
 def render(song: dict, notes: list[str] | None = None) -> str:

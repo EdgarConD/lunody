@@ -5,7 +5,11 @@ export interface KeyChange extends Key { beat: number }
 /** `beat` can fall halfway, as 74.5, when two chords share a beat. */
 export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
 /** The part of a song a person can change. */
-export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzBold: boolean }
+export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzPicks: Choice[]; jazzLevel: Level }
+/** How far the jazz version goes: conservative, jazz or adventurous. */
+export type Level = 1 | 2 | 3;
+/** The option a person took on a beat, where it is not the recommended one. */
+export interface Choice { beat: number; option: string }
 export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
 /** A note of the voice, in seconds. 69 is A4. */
 export interface SungNote { start: number; end: number; note: number }
@@ -16,12 +20,13 @@ export function noteNear(notes: SungNote[], time: number, reach: number): SungNo
   const [closest] = notes.slice(here, here + 2).sort((a, b) => distance(a) - distance(b));
   return closest && distance(closest) <= reach ? closest : undefined;
 }
-/** One proposal of the jazz version: the chords it writes, up to the beat where they stop. `clash` is there when the voice may rub against some of them. */
-export interface Change {
-  beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; why: string; chords: Chord[]; clash?: { beats: number[]; text: string };
+/** One way of writing a place of the jazz version: its chords, up to the beat where they stop, and what to expect from them. `clash` is there when the voice may rub against some. */
+export interface Option {
+  id: string; level: Level; end: number; chords: Chord[]; why: string; effect: string; limits: string | null; voice?: string; clash?: { beats: number[]; text: string };
 }
-/** `bold` lists the beats that the bolder version colours differently, whether or not it is on. */
-export interface Plan { answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[]; bold: number[] }
+/** A place where the harmony can change. The first option is the recommended one. */
+export interface Change { beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; options: Option[] }
+export interface Plan { answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[] }
 export interface Bar { first: number; last: number; number: number }
 
 const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -227,12 +232,18 @@ export function shortlist(written: Named, likeliest: Named[]): Named[] {
   return [written, ...likeliest.filter((c) => !offered.some((o) => same(o, c))).slice(0, 6)];
 }
 
-/** The jazz version without the changes a person left out. chordmaker/reharmony.py repeats this for the PDF and the text. */
-export function jazzChords(plan: Plan, kept: number[]): Chord[] {
+/** The option a person picked in this place, or the recommended one. */
+export function chosen(change: Change, picks: Choice[]): Option {
+  const picked = picks.find((p) => p.beat === change.beat)?.option;
+  return change.options.find((o) => o.id === picked) ?? change.options[0];
+}
+
+/** The jazz version with what the person picked, and the original where they kept it. chordmaker/reharmony.py repeats this for the PDF and the text. */
+export function jazzChords(plan: Plan, kept: number[], picks: Choice[]): Chord[] {
   const at = new Map(plan.base.map((c) => [c.beat, c]));
   for (const change of plan.changes) {
     if (kept.includes(change.beat)) continue;
-    for (const c of change.chords) at.set(c.beat, { ...c, doubtful: at.get(c.beat)?.doubtful ?? false });
+    for (const c of chosen(change, picks).chords) at.set(c.beat, { ...c, doubtful: at.get(c.beat)?.doubtful ?? false });
   }
   const sorted = [...at.values()].sort((a, b) => a.beat - b.beat);
   return sorted.filter((c, i) => i === 0 || !same(c, sorted[i - 1]));

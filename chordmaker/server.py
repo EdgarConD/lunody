@@ -56,6 +56,11 @@ class Key(BaseModel):
     mode: Literal["major", "minor"]
 
 
+class Pick(BaseModel):
+    beat: ChordBeat
+    option: str = Field(max_length=20)
+
+
 class Edits(BaseModel):
     """What a person can change; the audio analysis itself stays as it was."""
     title: str = Field(min_length=1, max_length=200)
@@ -64,7 +69,8 @@ class Edits(BaseModel):
     bars: list[int]
     chords: list[Chord]
     jazzKept: list[ChordBeat] = []  # beats where the jazz version keeps the original chord
-    jazzBold: bool = False
+    jazzPicks: list[Pick] = []  # places where the person took another option than the recommended one
+    jazzLevel: Literal[1, 2, 3] = 2
     revision: int
 
 
@@ -116,7 +122,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             result = analyse(media, folder / HEARD)
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
-            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzKept": [], "jazzBold": False,
+            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzKept": [], "jazzPicks": [], "jazzLevel": 2,
                     "media": media.name, "video": has_video(media), **result,
                     "detected": {k: result[k] for k in ("keys", "beatsPerBar", "bars", "chords")}}
             store.save(song)
@@ -130,7 +136,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
 
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
-        return {"revision": 0, "jazzKept": [], "jazzBold": False, **store.load(song_id)}
+        song = store.load(song_id)
+        return {"revision": 0, "jazzKept": [], "jazzPicks": [], **song, "jazzLevel": reharmony.jazz_level(song)}
 
     @app.get("/api/songs/{song_id}/options")
     def other_chords(song_id: str, start: Annotated[float, Query(ge=0)], end: float):

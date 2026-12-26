@@ -3,9 +3,9 @@ import { Appearance } from "./Appearance";
 import { getExport, getMelody, getMidi, getOptions, getPlan, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
+import { barsFrom, barsOf, chordName, chosen, jazzChords, keyAt, lastAtOrBefore, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
-import { Answers, Proposal } from "./Jazz";
+import { Answers, LevelChoice, Proposal } from "./Jazz";
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
 import { Player } from "./player";
@@ -75,10 +75,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const { beats, duration } = song;
   const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
   const bars = useMemo(() => barsOf({ ...chart, beats }), [chart, beats]);
-  const kept = chart.jazzKept;
-  const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept) : chart.chords), [jazz, plan, kept, chart.chords]);
-  const boldBars = plan?.bold.map((b) => bars[lastAtOrBefore(bars, b, (bar) => bar.first)].number).join(", ");
-  const used = useMemo(() => (jazz && plan ? plan.changes.filter((c) => !kept.includes(c.beat)) : []), [jazz, plan, kept]);
+  const { jazzKept: kept, jazzPicks: picks } = chart;
+  const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept, picks) : chart.chords), [jazz, plan, kept, picks, chart.chords]);
+  const used = useMemo(() => (jazz && plan ? plan.changes.filter((c) => !kept.includes(c.beat)).map((c) => chosen(c, picks)) : []), [jazz, plan, kept, picks]);
   const changed = useMemo(() => new Set(used.flatMap((c) => c.chords.map((one) => one.beat))), [used]);
   const clashing = useMemo(() => new Set(used.flatMap((c) => c.clash?.beats ?? [])), [used]);
   const onset = useCallback((b: number) => secondsAt(beats, b, duration), [beats, duration]);
@@ -157,7 +156,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     let stale = false;
     getPlan(song.id).then((found) => { if (!stale) setPlan(found); }, (reason: Error) => { if (!stale) setError(reason.message); });
     return () => { stale = true; };
-  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar, chart.jazzKept, chart.jazzBold]);
+  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar, kept, picks, chart.jazzLevel]);
 
   // The melody is written in the key and the chords of the chart, so it follows the corrections too.
   useEffect(() => {
@@ -268,12 +267,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
             <button aria-pressed={jazz} onClick={() => showJazz(true)}>Jazz</button>
           </div>
-          {jazz && (
-            <label className="check">
-              <input type="checkbox" checked={chart.jazzBold} disabled={!plan?.bold.length} onChange={(e) => edit({ jazzBold: e.target.checked })} />
-              Más atrevida
-            </label>
-          )}
+          {jazz && <LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} />}
           <button className="undo" onClick={undo} disabled={!canUndo} aria-label="Deshacer" title="Deshacer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
           </button>
@@ -352,7 +346,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
       {/* Both versions take one line here, so changing between them does not move the sheet. */}
       <div className="facts">
-        {jazz ? <Answers plan={plan} kept={kept} boldBars={boldBars ?? ""} /> : (
+        {jazz ? <Answers plan={plan} kept={kept} level={chart.jazzLevel} /> : (
           <>
             <label>Tonalidad
               <select value={`${key.tonic} ${key.mode}`} onChange={(e) => edit({ keys: putKey(chart.keys, key.beat, readKey(e.target.value)) })}>
@@ -380,8 +374,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         selected={selected} loop={loop} playing={playing} onSelect={select} />
 
       {selected !== null && jazz && plan && (
-        <Proposal beat={selected} plan={plan} chords={shown} keys={chart.keys} beats={beats} kept={kept}
-          onKeep={(jazzKept) => edit({ jazzKept })} onClose={() => setSelected(null)} />
+        <Proposal beat={selected} plan={plan} chords={shown} keys={chart.keys} beats={beats} bars={bars} kept={kept} picks={picks}
+          onChoose={(jazzKept, jazzPicks) => edit({ jazzKept, jazzPicks })} onClose={() => setSelected(null)} />
       )}
       {selected !== null && !jazz && (
         <Editor key={selected} songId={song.id} beats={beats.length} beat={selected} chords={chart.chords} keys={chart.keys}

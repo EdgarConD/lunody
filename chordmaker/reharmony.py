@@ -1,4 +1,5 @@
 """A first jazz version of a song, worked out from its chords and checked against the notes the voice sings."""
+from . import explain
 from .harmony import QUALITIES, chord_name, in_key, key_at, numbered_bars, sung_name
 from .melody import spans
 
@@ -112,20 +113,22 @@ def with_seventh(c: dict, following: dict | None) -> str:
     return quality
 
 
-WHY_SEVENTH = {
-    "maj7": "Le añade la séptima mayor: color de jazz sin cambiar su función.",
-    "maj9": "Le añade la séptima mayor y la novena, porque dura lo suficiente para que se oigan.",
-    "min7": "Le añade la séptima al acorde menor.",
-    "min9": "Le añade la séptima y la novena al acorde menor, que aquí dura bastante.",
-    "min6": "Subdominante menor con sexta: el color prestado del modo menor.",
-    "7": "Le añade la séptima menor para que pida resolver.",
-    "9": "Ya tenía la novena; la séptima menor hace que pida resolver.",
-    "7b9": "Dominante con b9, porque resuelve a un acorde menor.",
-    "7sus4": "Le añade la séptima al suspendido.",
-    "7#5": "Le añade la séptima al aumentado, que resuelve una cuarta arriba.",
-    "hdim7": "Le añade la séptima al disminuido, como pide la tonalidad.",
-    "dim7": "Disminuido completo, como acorde de paso.",
-}
+def other_sevenths(c: dict, quality: str) -> list[str]:
+    """The qualities that would also fit where `with_seventh` chose this one. None of them loses a note the song has."""
+    key, root = c["key"], c["root"]
+    ninth = in_key(root + 2, key) and c["end"] - c["beat"] >= 4 and c["bass"] is None
+    if quality in ("maj7", "maj9", "maj6"):
+        found = ["maj9"] if c["quality"] == "add9" else [
+            "maj7", *(["maj9"] if ninth else []), *(["maj6"] if in_key(root + 9, key) else [])]
+    elif c["quality"] == "min":
+        subdominant = c["degree"] == 5 and key["mode"] == "major"
+        found = ["min7", *(["min9"] if ninth and not subdominant else []),
+                 *(["min6"] if subdominant or c["degree"] == 0 and key["mode"] == "minor" else [])]
+    elif quality in ("7", "7b9") and c["quality"] == "maj":
+        found = ["7", *(["7sus4"] if in_key(root + 5, key) and c["bass"] is None else [])]
+    else:
+        found = []
+    return [q for q in found if q != quality]
 
 
 def analyse(song: dict) -> dict:
@@ -182,20 +185,51 @@ def seen_from(c: dict, key: dict) -> dict:
     return {**c, "key": key, "degree": (c["acts"] - key["tonic"]) % 12}
 
 
-def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
-    """Questions about the song with their answers, and changes a person can take or leave one by one.
+def option(name: str, level: int, why: str, end: float, *chords: dict, move: str | None = None, limit: str | None = None) -> dict:
+    """One way of writing a place. `move` says what several chords do together; otherwise the chord speaks for itself."""
+    effect, usual = explain.MOVES[move] if move else explain.COLOURS[chords[0]["quality"]][1:]
+    return {"id": name, "level": level, "end": end, "chords": list(chords), "why": why, "effect": effect, "limits": limit or usual}
 
-    With the notes the voice sings, the changes make room for them, and those that may still clash say so.
-    Each change holds the chords it writes and the beat where they stop. Where two write on the same beat, the later one in the list wins.
+
+def jazz_level(song: dict) -> int:
+    """How far the person lets the jazz version go. Before 0.14 there was only a switch for the bolder one."""
+    return song.get("jazzLevel") or (3 if song.get("jazzBold") else 2)
+
+
+def picks(song: dict) -> dict:
+    return {pick["beat"]: pick["option"] for pick in song.get("jazzPicks", [])}
+
+
+def chosen(change: dict, picked: dict) -> dict:
+    """The option the person picked, or the first one, which is the one the app recommends."""
+    return next((o for o in change["options"] if o["id"] == picked.get(change["beat"])), change["options"][0])
+
+
+def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
+    """Questions about the song with their answers, and the places where its harmony could change.
+
+    Each place starts on a beat and has one or more options, the recommended one first, none above the level of the song.
+    An option holds the chords it writes and the beat where they stop. Where two places write on the same beat, the later one wins.
+    With the notes the voice sings, the options make room for them, and those that may still clash say so.
     """
     found = analyse(song)
     parts, bar = found["parts"], song["beatsPerBar"]
     half = max(1, bar // 2)
-    changes: dict[int, dict] = {}
-    bold = []
+    level, picked = jazz_level(song), picks(song)
+    places: dict[float, dict] = {}
 
-    def propose(kind, why, end, *chords):
-        changes[chords[0]["beat"]] = {"beat": chords[0]["beat"], "end": end, "kind": kind, "why": why, "chords": list(chords)}
+    def propose(kind, beat, *options) -> bool:
+        """Offer these ahead of what was already proposed on that beat."""
+        options = [o for o in options if o["level"] <= level]
+        if options:
+            places[beat] = {"beat": beat, "kind": kind, "options": options + (places[beat]["options"] if beat in places else [])}
+        return bool(options)
+
+    def dominant(root, beat, end, minor, why):
+        """Ways of leading to the chord a fourth above this root. The third of the suspended one is missing, so it asks for less."""
+        altered = option("7b9", 2, f"{why} Lleva b9 porque resuelve a un acorde menor.", end, chord(beat, root, "7b9"))
+        plain = option("7", 2, why, end, chord(beat, root, "7"))
+        return [*([altered, plain] if minor else [plain]), option("7sus4", 2, f"{why} Va suspendido, para llegar con más calma.", end, chord(beat, root, "7sus4"))]
 
     last_added = -APART * bar
     settled = {}  # what each part turns into, for the changes that come back to it
@@ -211,10 +245,15 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
                  and settled.get(i - 1) in ("maj7", "maj9") and c["bass"] is None and before["bass"] is None)
         if moves:
             quality = "maj6"
-        settled[i] = quality
         if quality != c["quality"]:
-            why = "Pasa a la sexta para que una voz se mueva mientras el acorde sigue." if moves else WHY_SEVENTH[quality]
-            propose("seventh", why, c["end"], chord(c["beat"], c["root"], quality, c["bass"]))
+            propose("seventh", c["beat"], *(
+                option(q, 2 if q in ("7b9", "7sus4") and c["quality"] != "sus4" else 1,
+                       "Pasa a la sexta para que una voz se mueva mientras el acorde sigue." if moves and q == quality else explain.why(q, c),
+                       c["end"], chord(c["beat"], c["root"], q, c["bass"]),
+                       limit=explain.unanswered(q, c, after))
+                for q in (quality, *other_sevenths(c, quality))))
+            quality = chosen(places[c["beat"]], picked)["chords"][0]["quality"]
+        settled[i] = quality
 
         # One chord over two bars: one of them moves.
         bars = filled_bars(song, c)
@@ -222,25 +261,26 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
         moved = len(bars) >= 2 and not hangs(c) and c["quality"] not in ("dim", "dim7", "hdim7", "min9b5", "aug", "sus2", "sus4")
         if moved:
             for (one, one_end), (two, two_end) in zip(bars[::2], bars[1::2]):
+                back = two + (two_end - two) // 2
                 if acts_dominant:
-                    propose("held", "Dura dos compases: el primero queda suspendido y el segundo trae la tercera, que resuelve.", c["end"],
-                            chord(one, c["root"], "7sus4", c["bass"]), chord(two, c["root"], quality, c["bass"]))
+                    propose("held", one, option("suspended", 2, "Dura dos compases: el primero queda suspendido y el segundo trae la tercera, que resuelve.", c["end"],
+                                                chord(one, c["root"], "7sus4", c["bass"]), chord(two, c["root"], quality, c["bass"]), move="suspended"))
                     continue
                 if c["quality"] == "min" and c["bass"] is None and c["degree"] == (9 if c["key"]["mode"] == "major" else 0) and two_end - one == 8:
-                    propose("held", "Dura dos compases: una voz baja por semitonos (fundamental, séptima mayor, séptima, sexta).", two_end,
-                            *(chord(one + 2 * n, c["root"], q) for n, q in enumerate(("min", "minmaj7", "min7", "min6"))))
+                    line = [chord(one + 2 * n, c["root"], q) for n, q in enumerate(("min", "minmaj7", "min7", "min6"))]
+                    propose("held", one, option("line", 2, "Dura dos compases: una voz baja por semitonos (fundamental, séptima mayor, séptima, sexta).", two_end, *line, move="line"))
                     continue
+                ways = []
                 colour = bolder(c, quality)
                 if colour:
-                    bold.append(two)
-                if colour and song.get("jazzBold"):
                     voice = "quinta" if colour == "maj9#5" else "séptima"
-                    propose("held", f"Dura dos compases: el segundo cambia de color sobre la misma raíz. La {voice} sube medio tono y vuelve.", two_end,
-                            chord(two, c["root"], colour, c["bass"]), chord(two + (two_end - two) // 2, c["root"], quality, c["bass"]))
-                else:
-                    sus = "sus4" if in_key(c["root"] + 5, c["key"]) else "sus2"
-                    propose("held", f"Dura dos compases: el segundo se abre con {sus} y vuelve.", two_end,
-                            chord(two, c["root"], sus, c["bass"]), chord(two + (two_end - two) // 2, c["root"], quality, c["bass"]))
+                    ways.append(option("colour", 3, f"Dura dos compases: el segundo cambia de color sobre la misma raíz. La {voice} sube medio tono y vuelve.", two_end,
+                                       chord(two, c["root"], colour, c["bass"]), chord(back, c["root"], quality, c["bass"]), move="colour"))
+                for sus, step in (("sus4", 5), ("sus2", 2)):
+                    if in_key(c["root"] + step, c["key"]) or sus == "sus2" and not ways:
+                        ways.append(option(sus, 2, f"Dura dos compases: el segundo se abre con {sus} y vuelve.", two_end,
+                                           chord(two, c["root"], sus, c["bass"]), chord(back, c["root"], quality, c["bass"]), move="opened"))
+                propose("held", two, *ways)
         if not goes_on:
             continue
 
@@ -257,74 +297,132 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
         spoils = c["acts"] == fifth and c["quality"] in (*MINORS, "min9b5")
         if arrives and is_dominant(here):
             if split_in_two(before, c, after, bar):
-                second = "min7" if key["mode"] == "major" else "hdim7"
-                propose("cadence", "Parte el dominante en dos: primero el segundo grado y luego el dominante, el ii-V del jazz.", c["end"],
-                        chord(c["beat"], target + 2, second), chord(c["beat"] + bar - half, c["root"], quality))
+                second, middle = "min7" if key["mode"] == "major" else "hdim7", c["beat"] + bar - half
+                propose("cadence", c["beat"],
+                        option("ii-V", 2, "Parte el dominante en dos: primero el segundo grado y luego el dominante, el ii-V del jazz.", c["end"],
+                               chord(c["beat"], target + 2, second), chord(middle, c["root"], quality), move="ii-V"),
+                        option("suspended", 2, "Parte el dominante en dos: primero suspendido y luego con su tercera, que resuelve.", c["end"],
+                               chord(c["beat"], c["root"], "7sus4"), chord(middle, c["root"], quality), move="suspended"))
         elif arrives and is_subdominant(here):
             if here["degree"] == 5 and c["quality"] in ("maj", "add9", "maj7", "maj9", "maj6") and c["bass"] is None and key["mode"] == "major":
-                propose("cadence", "Llega a la tónica desde el subdominante: pasa por su versión menor antes de resolver.", c["end"],
-                        chord(tail, c["root"], "min6"))
+                propose("cadence", tail,
+                        option("minor-iv", 2, "Llega a la tónica desde el subdominante: pasa por su versión menor antes de resolver.", c["end"],
+                               chord(tail, c["root"], "min6"), move="minor-iv"),
+                        *dominant(fifth, tail, c["end"], minor, "Llega a la tónica desde el subdominante: aquí añade el dominante antes de resolver."))
         elif arrives and not spoils:
-            propose("cadence", "Llegaba a la tónica sin dominante ni subdominante: aquí lo prepara su dominante.", c["end"],
-                    chord(tail, fifth, "7b9" if minor else "7"))
+            propose("cadence", tail, *dominant(fifth, tail, c["end"], minor, "Llegaba a la tónica sin dominante ni subdominante: aquí lo prepara su dominante."))
         # A dominant already asks for its own chord, and a chord over another bass is part of a bass line: both stay as they are.
         elif (found["level"] != "complex" and not moved and not spoils and not acts_dominant and c["bass"] is None and c["end"] - last_added >= APART * bar and after["bass"] is None and not hangs(after)
               and after["quality"] not in ("dim", "dim7", "hdim7", "aug")
               and in_key(target, key) and (target - key["tonic"]) % 12 != 11
               and not split_in_two(c, after, parts[i + 2] if i + 2 < len(parts) else None, bar)):
-            if (target - c["root"]) % 12 == 2:
-                propose("passing", "Los dos acordes están a un tono: un disminuido llena el paso del bajo.", c["end"],
-                        chord(stops - 1, c["root"] + 1, "dim7"))
-            else:
-                propose("passing", "Acorde de paso: el dominante del acorde que sigue.", c["end"], chord(tail, fifth, "7b9" if minor else "7"))
-            last_added = c["end"]
+            tone_up = (target - c["root"]) % 12 == 2
+            enters = stops - 1 if tone_up else tail
+            ways = dominant(fifth, enters, c["end"], minor, "Acorde de paso: el dominante del acorde que sigue.")
+            if tone_up:
+                ways.insert(0, option("diminished", 2, "Los dos acordes están a un tono: un disminuido llena el paso del bajo.", c["end"],
+                                      chord(enters, c["root"] + 1, "dim7"), move="diminished"))
+            third = c["root"] + (4 if 4 in QUALITIES[c["quality"]][1] else 3)
+            if (target - third) % 12 in (1, 2, 10, 11):
+                ways.append(option("inversion", 2, "Pone la tercera en el bajo, que queda a un paso del acorde que sigue.", c["end"],
+                                   chord(enters, c["root"], {"maj9": "maj7", "min9": "min7"}.get(quality, quality), third), move="inversion"))
+            if propose("passing", enters, *ways):
+                last_added = c["end"]
+        # Where nothing else moves, the last half can take the bolder colour, if the raised note walks by semitone into the next chord.
+        colour = bolder(c, quality)
+        if level == 3 and colour and not moved and c["bass"] is None and tail > c["beat"] and c["quality"] not in ("dim", "dim7", "hdim7", "aug"):
+            raised = c["root"] + (8 if colour == "maj9#5" else 11)
+            if any((after["root"] + step - raised) % 12 in (1, 11) for step in QUALITIES[after["quality"]][1]):
+                rise = option("colour", 3, "La nota que sube medio tono sigue por semitono hasta una nota del acorde que viene.", c["end"],
+                              chord(tail, c["root"], colour), move="colour")
+                if tail in places:
+                    places[tail]["options"].append(rise)
+                elif c["beat"] in places:
+                    places[c["beat"]]["options"].append({**rise, "chords": [chord(c["beat"], c["root"], quality), *rise["chords"]]})
 
     # The original stays under each change, so leaving one out gives back what was there.
     base = [{k: c[k] for k in ("beat", "root", "quality", "bass", "doubtful")} for c in parts]
-    listed = [changes[beat] for beat in sorted(changes)]
+    changes = [places[beat] for beat in sorted(places)]
+    for change in changes:
+        original, key = [c for c in base if c["beat"] <= change["beat"]][-1], key_at(song["keys"], int(change["beat"]))
+        change["end"] = max(o["end"] for o in change["options"])
+        for o in change["options"]:
+            o["limits"] = " ".join(filter(None, (o["limits"], explain.outside(o["chords"], original, key)))) or None
     replies = answers(song, found)
     if melody is not None:
-        sixths = listen(song, base, listed, melody)
+        sixths = listen(song, base, changes, melody)
         if found["total"]:
-            replies.append({"question": "¿Choca con la voz?", "answer": beside_voice(song, listed, melody, sixths)})
-    return {"level": found["level"], "answers": replies, "base": base, "changes": listed, "bold": bold}
+            replies.append({"question": "¿Choca con la voz?", "answer": beside_voice(song, changes, melody, sixths)})
+    return {"level": found["level"], "answers": replies, "base": base, "changes": changes}
 
 
 def listen(song: dict, base: list[dict], changes: list[dict], melody: list[dict]) -> int:
-    """Compare what each change writes with the voice. A major seventh under its own root becomes a sixth; other clashes are noted.
+    """Compare what each option writes with the voice. Where a major seventh rubs against it the sixth is recommended; other clashes are noted.
 
     Where the voice already clashed with the original, it counts only if the new chord makes it worse. Returns how many chords took the sixth.
     """
-    kept, sixths = set(song.get("jazzKept", [])), 0
+    kept, picked, sixths = set(song.get("jazzKept", [])), picks(song), 0
     for change in changes:
         original = [c for c in base if c["beat"] <= change["beat"]][-1]
         key = key_at(song["keys"], int(change["beat"]))
-        others = [c for c in changes if c is change or c["beat"] not in kept]
-        clashes = []
-        for start, end, c in spans(song, layered(base, others)):
-            if not any(c is one for one in change["chords"]):
-                continue
-            held = [n["note"] for n in melody if min(end, n["end"]) - max(start, n["start"]) >= HELD]
-            on_root = [note for note in held if clash(note, c) and note % 12 == c["root"]]
-            if on_root and c["quality"] in ("maj7", "maj9"):
-                name = sung_name(on_root[0], c, key)
-                change["why"] = (f"La voz sostiene {name}, la raíz, y chocaría con la séptima mayor de {chord_name(c, key)}. La sexta da color sin ese choque."
-                                 if len(change["chords"]) == 1 else f"{change['why']} Vuelve con la sexta porque la voz sostiene {name}, la raíz.")
-                c["quality"] = "maj6"
-                sixths += 1
-            worse = [note for note in dict.fromkeys(held) if clash(note, c) and (not clash(note, original) or rubs(note, c) > rubs(note, original))]
-            sixth = {**c, "quality": "maj6"}
-            if worse and c["quality"] in ("maj7", "maj9") and all(rubs(note, sixth) <= rubs(note, original) for note in worse):
-                note = sung_name(worse[0], original, key)
-                change["why"] = f"{change['why']} Lleva la sexta y no {chord_name(c, key)}, que rozaría más con el {note} de la voz."
-                c["quality"] = "maj6"
-                sixths += 1
-                worse = []
-            clashes += [(c, note) for note in worse]
-        if clashes:
-            c, note = clashes[0]
-            change["clash"] = {"beats": list(dict.fromkeys(c["beat"] for c, _ in clashes)),
-                               "text": f"Puede chocar con la voz, que canta {sung_name(note, original, key)} sobre {chord_name(c, key)}."}
+        others = [c for c in changes if c is not change and c["beat"] not in kept]
+
+        def meets(o: dict) -> list[tuple[dict, list[int]]]:
+            """The chords of this option with the notes that the voice holds over each."""
+            written = [chosen(c, picked) if c is not change else o for c in sorted([*others, change], key=lambda c: c["beat"])]
+            return [(c, list(dict.fromkeys(n["note"] for n in melody if min(end, n["end"]) - max(start, n["start"]) >= HELD)))
+                    for start, end, c in spans(song, layered(base, written)) if any(c is one for one in o["chords"])]
+
+        def worse(c: dict, held: list[int]) -> list[int]:
+            return [note for note in held if clash(note, c) and (not clash(note, original) or rubs(note, c) > rubs(note, original))]
+
+        def why_sixth(c: dict, held: list[int], alone: bool) -> str | None:
+            """Why the sixth suits the voice better than the major seventh of this chord, if it does."""
+            if c["quality"] not in ("maj7", "maj9"):
+                return None
+            name = chord_name(c, key)
+            root = next((sung_name(note, c, key) for note in held if clash(note, c) and note % 12 == c["root"]), None)
+            if root:
+                return (f"La voz sostiene {root}, la raíz, y chocaría con la séptima mayor de {name}. La sexta da color sin ese choque." if alone else
+                        f"Vuelve con la sexta porque la voz sostiene {root}, la raíz.")
+            rough = worse(c, held)
+            if rough and all(rubs(note, {**c, "quality": "maj6"}) <= rubs(note, original) for note in rough):
+                said = f"Lleva la sexta y no {name}, que rozaría más con el {sung_name(rough[0], original, key)} de la voz."
+                return f"{explain.COLOURS['maj6'][0]} {said}" if alone else said
+            return None
+
+        # A single chord gives way to the sixth, which goes first; the chord that several of them come back to turns into it.
+        first = change["options"][0]
+        if len(first["chords"]) == 1:
+            for c, held in meets(first):
+                why = why_sixth(c, held, True)
+                if why:
+                    sixth = next((o for o in change["options"] if o["id"] == "maj6"), None) or option(
+                        "maj6", 1, "", first["end"], {**c, "quality": "maj6"})
+                    change["options"] = [{**sixth, "why": why},
+                                         *(o for o in change["options"] if o is not sixth)]
+        for o in change["options"]:
+            if len(o["chords"]) > 1:
+                for c, held in meets(o):
+                    why = why_sixth(c, held, False)
+                    if why:
+                        o["why"], c["quality"] = f"{o['why']} {why}", "maj6"
+                        sixths += o is chosen(change, picked)
+            met = meets(o)
+            rough = [(c, note) for c, held in met for note in worse(c, held)]
+            before = any(clash(note, original) and clash(note, c) for c, held in met for note in held)
+            if melody:
+                o["voice"] = explain.beside([(note, c) for c, held in met for note in held], len(o["chords"]) > 1, before and not rough, key)
+            if rough:
+                c, note = rough[0]
+                o["clash"] = {"beats": list(dict.fromkeys(c["beat"] for c, _ in rough)),
+                              "text": f"Puede chocar con la voz, que canta {sung_name(note, original, key)} sobre {chord_name(c, key)}."}
+        # The boldest colour is no advice where it fights the voice and a calmer one does not.
+        first_now, calm = change["options"][0], next((o for o in change["options"] if "clash" not in o), None)
+        if first_now["id"] == "colour" and "clash" in first_now and calm:
+            calm["why"] += " El color más atrevido chocaría aquí con la voz."
+            change["options"].sort(key=lambda o: o is not calm)
+        sixths += len(first["chords"]) == 1 and first is not change["options"][0] and chosen(change, picked) is change["options"][0]
     return sixths
 
 
@@ -340,26 +438,26 @@ def rubs(note: int, c: dict) -> int:
 def beside_voice(song: dict, changes: list[dict], melody: list[dict], sixths: int) -> str:
     if not melody:
         return "No se oye a nadie cantar, así que no hay con qué comparar."
-    marked = sum("clash" in c and c["beat"] not in song.get("jazzKept", []) for c in changes)
+    marked = sum("clash" in chosen(c, picks(song)) and c["beat"] not in song.get("jazzKept", []) for c in changes)
     first = f"En {count(sixths, 'acorde', 'acordes')} propone la sexta en lugar de la séptima mayor, que chocaría con la voz. " if sixths else ""
     return first + ("Ningún cambio choca con ella." if not marked else
                     f"{count(marked, 'cambio puede', 'cambios pueden')} chocar con ella y {'va marcado' if marked == 1 else 'van marcados'} en rojo.")
 
 
-def layered(base: list[dict], changes: list[dict]) -> list[dict]:
-    """The original chords with those of the changes written over them."""
+def layered(base: list[dict], options: list[dict]) -> list[dict]:
+    """The original chords with those of the options written over them."""
     at = {c["beat"]: c for c in base}
-    for change in changes:
-        at.update({c["beat"]: c for c in change["chords"]})
+    for o in options:
+        at.update({c["beat"]: c for c in o["chords"]})
     return [at[beat] for beat in sorted(at)]
 
 
-def played(plan: dict, kept: list[int] = ()) -> list[dict]:
-    """The chords of the jazz version, without the changes the person left out."""
+def played(plan: dict, kept: list[float] = (), picked: dict | None = None) -> list[dict]:
+    """The chords of the jazz version: the option picked in each place, or the original where the person kept it."""
     at = {c["beat"]: c for c in plan["base"]}
     for change in plan["changes"]:
         if change["beat"] not in kept:
-            for c in change["chords"]:
+            for c in chosen(change, picked or {})["chords"]:
                 at[c["beat"]] = {**c, "doubtful": at.get(c["beat"], c)["doubtful"]}
     out = []
     for beat in sorted(at):
@@ -407,4 +505,4 @@ def answers(song: dict, found: dict) -> list[dict]:
 
 def jazz_song(song: dict, plan: dict) -> dict:
     """The song as the PDF and the text should show it."""
-    return {**song, "title": f"{song['title']} (versión jazz)", "chords": played(plan, song.get("jazzKept", []))}
+    return {**song, "title": f"{song['title']} (versión jazz)", "chords": played(plan, song.get("jazzKept", []), picks(song))}

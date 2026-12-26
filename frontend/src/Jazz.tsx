@@ -1,20 +1,34 @@
 import { Menu } from "./Menu";
-import { chordName, keyAt, lastAtOrBefore, secondsAt, type Change, type Chord, type KeyChange, type Plan } from "./music";
+import { chordName, chosen, keyAt, lastAtOrBefore, secondsAt, type Bar, type Chord, type KeyChange, type Level, type Option, type Choice, type Plan } from "./music";
 import { playChords } from "./sound";
 
+const LEVELS: { level: Level; name: string; means: string }[] = [
+  { level: 1, name: "Conservador", means: "Solo añade séptimas, sextas y novenas a los acordes que ya están. La armonía y el bajo siguen igual." },
+  { level: 2, name: "Jazz", means: "Añade además acordes de paso y dominantes que llevan al acorde siguiente, y mueve los acordes largos. La canción se reconoce, con más movimiento." },
+  { level: 3, name: "Atrevido", means: "Añade además colores tensos, con notas de fuera de la tonalidad. Se notan mucho y pueden cambiar el carácter de la canción." },
+];
+
+export function LevelChoice({ level, onChange }: { level: Level; onChange: (level: Level) => void }) {
+  return (
+    <select aria-label="Nivel de la versión jazz" value={level} onChange={(e) => onChange(Number(e.target.value) as Level)}>
+      {LEVELS.map((l) => <option key={l.level} value={l.level}>{l.level}. {l.name}</option>)}
+    </select>
+  );
+}
+
 /** How much the jazz version changes, and what it found in the song. */
-export function Answers({ plan, kept, boldBars }: { plan: Plan | null; kept: number[]; boldBars: string }) {
+export function Answers({ plan, kept, level }: { plan: Plan | null; kept: number[]; level: Level }) {
   if (!plan) return <p role="status">Preparando la versión jazz. La primera vez escucha antes la voz.</p>;
   const used = plan.changes.filter((c) => !kept.includes(c.beat)).length;
   return (
     <>
-      <p>{used} de {plan.changes.length} cambios en uso. En pausa, toca un acorde subrayado para oírlo o dejar el original.</p>
+      <p>{used} de {plan.changes.length} cambios en uso. En pausa, toca un acorde subrayado para ver por qué cambia y elegir otra opción.</p>
       <Menu label="Análisis" className="analysis">
         {() => (
           <>
             <dl>
               {plan.answers.map(({ question, answer }) => <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>)}
-              <div><dt>¿Qué cambia “Más atrevida”?</dt><dd>{boldBars ? `${boldBars.includes(",") ? "Los compases" : "El compás"} ${boldBars}.` : "En esta canción, nada."}</dd></div>
+              {LEVELS.map((l) => <div key={l.level}><dt>Nivel {l.level}, {l.name.toLowerCase()}{l.level === level && " (en uso)"}</dt><dd>{l.means}</dd></div>)}
             </dl>
             <p>Los acordes sobre fondo rojo pueden chocar con la voz.</p>
           </>
@@ -25,49 +39,68 @@ export function Answers({ plan, kept, boldBars }: { plan: Plan | null; kept: num
 }
 
 interface Props {
-  beat: number; plan: Plan; chords: Chord[]; keys: KeyChange[]; beats: number[]; kept: number[];
-  onKeep: (kept: number[]) => void; onClose: () => void;
+  beat: number; plan: Plan; chords: Chord[]; keys: KeyChange[]; beats: number[]; bars: Bar[]; kept: number[]; picks: Choice[];
+  onChoose: (kept: number[], picks: Choice[]) => void; onClose: () => void;
 }
 
-export function Proposal({ beat, plan, chords, keys, beats, kept, onKeep, onClose }: Props) {
+/** The place that rules on a beat: what it can become, and what to expect from the chosen option. */
+export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, onChoose, onClose }: Props) {
   const key = keyAt(keys, beat);
-  const here = plan.changes.filter((c) => c.beat <= beat && beat < c.end);
-  const original = plan.base[lastAtOrBefore(plan.base, beat, (c) => c.beat)];
-  const names = (list: Chord[]) => list.map((c) => chordName(c, key)).join("  ");
+  const place = plan.changes.filter((c) => c.beat <= beat && beat < c.end).pop();
+  const original = plan.base[lastAtOrBefore(plan.base, place?.beat ?? beat, (c) => c.beat)];
+  const names = (list: Chord[]) => list.map((c) => chordName(c, key)).join(" – ");
+  const at = place?.beat ?? beat;
+  const bar = bars[lastAtOrBefore(bars, at, (b) => b.first)];
+  const use = place && !kept.includes(place.beat) ? chosen(place, picks) : null;
 
   /** The chords in their own time, and then the one they lead to. */
-  function listen(change: Change, list: Chord[]) {
-    const starts = [...list.map((c) => Math.max(c.beat, change.beat)), change.end];
-    const at = (b: number) => secondsAt(beats, b, beats[beats.length - 1] + 1);
-    const next = chords.find((c) => c.beat >= change.end);
+  function listen(from: number, end: number, list: Chord[]) {
+    const starts = [...list.map((c) => Math.max(c.beat, from)), end];
+    const seconds = (b: number) => secondsAt(beats, b, beats[beats.length - 1] + 1);
+    const next = chords.find((c) => c.beat >= end);
     playChords([
-      ...list.map((chord, i) => ({ chord, seconds: Math.min(2, at(starts[i + 1]) - at(starts[i])) })),
+      ...list.map((chord, i) => ({ chord, seconds: Math.min(2, seconds(starts[i + 1]) - seconds(starts[i])) })),
       ...(next ? [{ chord: next, seconds: 1.8 }] : []),
     ]);
   }
 
+  function choose(option: Option | null) {
+    if (!place) return;
+    listen(place.beat, option?.end ?? place.end, option?.chords ?? [original]);
+    if (option === use) return;
+    const others = kept.filter((b) => b !== place.beat);
+    if (!option) onChoose([...others, place.beat], picks);
+    else onChoose(others, [...picks.filter((p) => p.beat !== place.beat), ...(option === place.options[0] ? [] : [{ beat: place.beat, option: option.id }])]);
+  }
+
   return (
-    <aside className="editor" aria-label="Propuesta de jazz">
-      {here.map((change) => {
-        const off = kept.includes(change.beat);
-        return (
-          <div className="proposal" key={change.beat}>
-            <p><b>{chordName(original, key)} → {names(change.chords)}</b>{change.why}{change.clash && <strong className="clash">{change.clash.text} Escúchalo y, si no te suena bien, deja el original.</strong>}</p>
-            <button onClick={() => listen(change, [original])}>Oír original</button>
-            <button onClick={() => listen(change, change.chords)}>Oír propuesta</button>
-            <button className={off ? "primary" : ""} onClick={() => onKeep(off ? kept.filter((b) => b !== change.beat) : [...kept, change.beat])}>
-              {off ? "Usar la propuesta" : "Dejar el original"}
-            </button>
+    <aside className="editor proposal" aria-label="Propuesta de jazz">
+      <p className="where">
+        <b>Compás {bar.number}, pulso {Math.floor(at) - bar.first + 1}{at % 1 ? " y medio" : ""}</b>
+        {place ? "Toca un acorde para oírlo y usarlo." : `${chordName(original, key)} se queda como está en este nivel.`}
+        {original.doubtful && " El original está por revisar: confírmalo en Original, porque la propuesta parte de él."}
+      </p>
+      <button className="close" onClick={onClose}>Cerrar</button>
+      {place && (
+        <>
+          <div className="row" role="group" aria-label="Qué acorde usar aquí">
+            <button aria-pressed={!use} onClick={() => choose(null)}>{chordName(original, key)} <small>original</small></button>
+            {place.options.map((option, i) => (
+              <button key={option.id} aria-pressed={option === use} className={option.clash ? "rubs" : ""} onClick={() => choose(option)}>
+                {names(option.chords)}{i === 0 && place.options.length > 1 && <small> recomendado{option.clash && ","}</small>}{option.clash && <small> puede chocar</small>}
+              </button>
+            ))}
           </div>
-        );
-      })}
-      <div className="proposal">
-        <p>
-          {here.length === 0 && `${chordName(original, key)} se queda como está. `}
-          {original.doubtful && "Este acorde está por revisar: confírmalo en Original, porque la propuesta parte de él."}
-        </p>
-        <button className="close" onClick={onClose}>Cerrar</button>
-      </div>
+          {use ? (
+            <dl>
+              <div><dt>Por qué</dt><dd>{use.why}</dd></div>
+              {use.voice && <div><dt>Con la voz</dt><dd>{use.clash && <strong>{use.clash.text} </strong>}{use.voice}</dd></div>}
+              <div><dt>Qué se oye</dt><dd>{use.effect}</dd></div>
+              {use.limits && <div><dt>Ten en cuenta</dt><dd>{use.limits}</dd></div>}
+            </dl>
+          ) : <p className="where">Aquí suena el acorde original de la canción.</p>}
+        </>
+      )}
     </aside>
   );
 }
