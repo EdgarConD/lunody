@@ -1,20 +1,26 @@
+import { Menu } from "./Menu";
 import { chordName, keyAt, lastAtOrBefore, secondsAt, type Change, type Chord, type KeyChange, type Plan } from "./music";
 import { playChords } from "./sound";
 
-/** What the song has, and how much the jazz version changes. */
-export function Answers({ plan, kept }: { plan: Plan | null; kept: number[] }) {
-  if (!plan) return <section className="answers" role="status">Preparando la versión jazz. La primera vez escucha antes la voz.</section>;
+/** How much the jazz version changes, and what it found in the song. */
+export function Answers({ plan, kept, boldBars }: { plan: Plan | null; kept: number[]; boldBars: string }) {
+  if (!plan) return <p role="status">Preparando la versión jazz. La primera vez escucha antes la voz.</p>;
   const used = plan.changes.filter((c) => !kept.includes(c.beat)).length;
   return (
-    <section className="answers" aria-label="Análisis de la canción">
-      <dl>
-        {plan.answers.map(({ question, answer }) => <div key={question} style={{ display: "contents" }}><dt>{question}</dt><dd>{answer}</dd></div>)}
-      </dl>
-      <p>
-        {used} de {plan.changes.length} cambios en uso, subrayados en la hoja. En pausa, haz clic en uno para ver el motivo, oírlo o dejar el original.
-        Los que van sobre fondo rojo pueden chocar con la voz.
-      </p>
-    </section>
+    <>
+      <p>{used} de {plan.changes.length} cambios en uso. En pausa, toca un acorde subrayado para oírlo o dejar el original.</p>
+      <Menu label="Análisis" className="analysis">
+        {() => (
+          <>
+            <dl>
+              {plan.answers.map(({ question, answer }) => <div key={question}><dt>{question}</dt><dd>{answer}</dd></div>)}
+              <div><dt>¿Qué cambia “Más atrevida”?</dt><dd>{boldBars ? `${boldBars.includes(",") ? "Los compases" : "El compás"} ${boldBars}.` : "En esta canción, nada."}</dd></div>
+            </dl>
+            <p>Los acordes sobre fondo rojo pueden chocar con la voz.</p>
+          </>
+        )}
+      </Menu>
+    </>
   );
 }
 

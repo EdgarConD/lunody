@@ -80,56 +80,56 @@ export function Editor({ songId, beats, beat, chords, keys, opensBar, onKey, onC
             </select>
           </label>
         )}
+        {equal > 1 && (
+          <label className="check">
+            <input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} />
+            Cambiar los {equal} acordes {name} de la canción
+          </label>
+        )}
         <button type="button" className="close" onClick={onClose}>Cerrar</button>
         {!typed && <p className="hint" role="status">Escribe un acorde como Bbm7, C7b9 o F/A{half ? "" : ", o dos para repartir el pulso: Bb/D Eb"}.</p>}
       </form>
-      {equal > 1 && (
-        <label className="check">
-          <input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} />
-          Cambiar los {equal} acordes {name} de la canción
-        </label>
-      )}
       <div className="choices">
-        <fieldset aria-label="Los acordes más probables aquí">
-          <legend>Quizá</legend>
+        <div className="row" role="group" aria-label="Los acordes más probables aquí">
+          <span className="kind">Quizá</span>
           {likeliest
             ? shortlist(original, likeliest).map((option) => (
               <button key={chordName(option, key)} type="button" aria-pressed={same(option, shown)} onClick={() => apply(option)}>{chordName(option, key)}</button>
             ))
             : <span className="wait" role="status">{failed || "Buscando otras opciones. La primera vez en cada canción tarda un poco."}</span>}
-        </fieldset>
+        </div>
         {others.length > 0 && (
-          <fieldset aria-label="Otros nombres para este acorde">
-            <legend>O bien</legend>
+          <div className="row" role="group" aria-label="Otros nombres para este acorde">
+            <span className="kind">O bien</span>
             {others.map((other) => (
               <button key={chordName(other, key)} type="button" onClick={() => apply(other)}>{chordName(other, key)}</button>
             ))}
-          </fieldset>
+          </div>
         )}
-        <fieldset>
-          <legend>Nota</legend>
+        <div className="row" role="group" aria-label="Nota">
+          <span className="kind">Nota</span>
           {names.map((n, root) => (
             <button key={n} type="button" aria-pressed={shown.root === root}
               onClick={() => apply({ root, quality: shown.root === null ? "maj" : shown.quality, bass: null })}>{n}</button>
           ))}
           <button type="button" aria-pressed={shown.root === null} onClick={() => apply({ root: null, quality: "N", bass: null })}>N.C.</button>
-        </fieldset>
+        </div>
         {shown.root !== null && (
           <>
-            <fieldset>
-              <legend>Tipo</legend>
+            <div className="row" role="group" aria-label="Tipo">
+              <span className="kind">Tipo</span>
               {QUALITY_ORDER.map((quality) => (
                 <button key={quality} type="button" aria-pressed={shown.quality === quality}
                   onClick={() => apply({ root: shown.root, quality, bass: shown.bass })}>{QUALITIES[quality][0] || "mayor"}</button>
               ))}
-            </fieldset>
-            <fieldset>
-              <legend>Bajo</legend>
+            </div>
+            <div className="row" role="group" aria-label="Bajo">
+              <span className="kind">Bajo</span>
               {names.map((n, bass) => (
                 <button key={n} type="button" aria-pressed={(shown.bass ?? shown.root) === bass}
                   onClick={() => apply({ root: shown.root, quality: shown.quality, bass: bass === shown.root ? null : bass })}>{n}</button>
               ))}
-            </fieldset>
+            </div>
           </>
         )}
       </div>
