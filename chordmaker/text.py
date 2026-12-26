@@ -16,6 +16,12 @@ def clock(seconds: float) -> str:
     return f"{tenths // 600}:{tenths // 10 % 60:02}.{tenths % 10}"
 
 
+def artist(song: dict) -> str:
+    """Who plays it, unless the title says it already, as file names do."""
+    name = song.get("artist", "")
+    return "" if name.casefold() in song["title"].casefold() else name
+
+
 def slot(first: str, second: str | None) -> str:
     """What one beat shows. Two chords that share it go together, so the bar keeps one slot per beat."""
     return first if second is None else f"[{first} {second}]"
@@ -80,6 +86,7 @@ def render(song: dict, notes: list[str] | None = None) -> str:
              for number, start, slots in rows]
     bar_of = {beat: number for number, first, last in numbered_bars(song) for beat in range(first, last)}
     keys = [key_name(k) + (f" desde el compás {bar_of[k['beat']]}" if k["beat"] else "") for k in song["keys"]]
-    head = [f"Título: {song['title']}", f"Tonalidad: {', '.join(keys)}",
+    credit = artist(song)
+    head = [f"Título: {song['title']}", *([f"Artista: {credit}"] if credit else []), f"Tonalidad: {', '.join(keys)}",
             f"Pulsos por compás: {song['beatsPerBar']}", f"Tempo: {song['tempo']}"]
     return "\n".join([*head, "", HELP, "", *lines, "", *(corrections(song) if notes is None else notes), ""])

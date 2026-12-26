@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import subprocess
 import unicodedata
 from pathlib import Path
@@ -799,3 +800,130 @@ def test_the_page_can_tell_which_program_answers(client):
     package = json.loads((Path(__file__).parents[1] / "frontend" / "package.json").read_text("utf-8"))
     assert client.get("/api/version").json() == {"version": package["version"]}
     assert client.get("/").headers["cache-control"] == "no-cache"
+
+
+@pytest.fixture(scope="module")
+def short(tmp_path_factory):
+    """A tagged MP3 with cover art, whose picture is wider than tall."""
+    folder = tmp_path_factory.mktemp("library")
+    subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=1200x800", "-frames:v", "1", str(folder / "art.png")], check=True)
+    encode(song_samples([C, G] * 2), str(folder / "plain.mp3"))
+    subprocess.run([FFMPEG, "-v", "error", "-i", str(folder / "plain.mp3"), "-i", str(folder / "art.png"), "-map", "0:a", "-map", "1:v", "-c:a", "copy",
+                    "-metadata", "artist=손승연; Edy = \\ #1", "-disposition:v", "attached_pic", str(folder / "tagged.mp3")], check=True)
+    encode(song_samples([C, G] * 2), "-metadata", "artist=Ópera", str(folder / "a.ogg"))
+    encode(song_samples([C, G] * 2), "-shortest", "-pix_fmt", "yuv420p", str(folder / "v.mp4"), inputs=("-f", "lavfi", "-i", "color=c=blue:s=64x64:r=5"))
+    return folder
+
+
+def upload(client, path, name=None):
+    response = client.post("/api/songs", files={"file": (name or path.name, path.read_bytes())})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def listed(client, song_id):
+    return next(s for s in client.get("/api/songs").json() if s["id"] == song_id)
+
+
+def colour_of(jpeg):
+    """Width, height and the average red, green and blue of a picture."""
+    assert jpeg.startswith(b"\xff\xd8")
+    info = subprocess.run([FFMPEG, "-i", "-"], input=jpeg, capture_output=True).stderr.decode()
+    width, height = map(int, re.search(r", (\d+)x(\d+)", info).groups())
+    raw = subprocess.run([FFMPEG, "-v", "error", "-i", "-", "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], input=jpeg, capture_output=True).stdout
+    return width, height, *raw[:3]
+
+
+def test_covers_come_from_the_file_or_the_video(client, short):
+    tagged, video, plain = (upload(client, short / name) for name in ("tagged.mp3", "v.mp4", "plain.mp3"))
+    width, height, red, green, blue = colour_of(client.get(f"/api/songs/{tagged['id']}/cover").content)
+    assert (width, height) == (600, 400) and red > 200 and max(green, blue) < 60
+    assert tagged["artist"] == "손승연; Edy = \\ #1" and tagged["video"] is False
+    width, height, red, green, blue = colour_of(client.get(f"/api/songs/{video['id']}/cover").content)
+    assert (width, height) == (64, 64) and blue > 200 and red < 60
+    assert plain["cover"] == 0 and plain["artist"] == "" and client.get(f"/api/songs/{plain['id']}/cover").status_code == 404
+    assert upload(client, short / "a.ogg")["artist"] == "Ópera"
+
+
+def test_songs_saved_before_there_were_covers_get_theirs_once(tmp_path, short):
+    client = TestClient(create_app(tmp_path), base_url="http://localhost")
+    old = upload(client, short / "tagged.mp3")
+    saved = tmp_path / old["id"] / "song.json"
+    before = {k: v for k, v in json.loads(saved.read_text("utf-8")).items() if k not in ("cover", "artist", "detected", "jazzLevel")}
+    saved.write_text(json.dumps(before), "utf-8")
+    (tmp_path / old["id"] / "cover.jpg").unlink()
+    first = listed(client, old["id"])
+    assert first["cover"] is None and first["artist"] == "" and first["corrected"] is None and first["title"] == "tagged"
+    assert client.get(f"/api/songs/{old['id']}").status_code == 200
+    after = client.post("/api/songs/covers").json()[0]
+    assert after["cover"] > 0 and after["artist"].startswith("손승연") and client.get(f"/api/songs/{old['id']}/cover").status_code == 200
+    now = json.loads(saved.read_text("utf-8"))
+    assert {k: now[k] for k in before} == before  # nothing the song had was touched, and other devices need not read it again
+    client.delete(f"/api/songs/{old['id']}/cover")
+    assert client.post("/api/songs/covers").json()[0]["cover"] == 0  # a cover taken away does not come back
+
+
+def test_the_details_and_the_cover_can_be_changed(client, short):
+    song = upload(client, short / "plain.mp3")
+    url = f"/api/songs/{song['id']}"
+    assert client.put(url + "/details", json={"title": " 一千年以後 ", "artist": "林俊傑"}).status_code == 200
+    now = listed(client, song["id"])
+    assert (now["title"], now["artist"], now["cover"]) == ("一千年以後", "林俊傑", 0)
+    assert client.put(url, json=edits(song)).status_code == 409  # a device that still has the old title
+    assert client.put(url, json=edits(client.get(url).json())).status_code == 200
+    assert listed(client, song["id"])["artist"] == "林俊傑"
+    assert "Título: 一千年以後\nArtista: 林俊傑\n" in client.get(url + "/text").text and client.get(url + "/pdf").content.startswith(b"%PDF")
+    assert text.artist({"title": "Imagine - John Lennon", "artist": "john lennon"}) == "" == text.artist({"title": "Imagine"})
+    assert client.put(url + "/details", json={"title": "  ", "artist": ""}).status_code == 422
+    chosen = client.put(url + "/cover", files={"file": ("foto.png", (short / "art.png").read_bytes())}).json()["cover"]
+    assert chosen > 0 and colour_of(client.get(url + "/cover").content)[:2] == (600, 400)
+    assert client.put(url + "/cover", files={"file": ("foto.png", b"nope")}).status_code == 422
+    assert listed(client, song["id"])["cover"] == chosen
+
+
+def test_hearing_a_song_again_can_be_undone(client, short, tmp_path):
+    song = upload(client, short / "plain.mp3")
+    url, folder = f"/api/songs/{song['id']}", client.app.state.store.folder(song["id"])
+    mine = {**edits(song), "chords": [{"beat": 0, "root": 1, "quality": "maj7", "bass": 5, "doubtful": False}], "jazzKept": [0], "jazzLevel": 3}
+    assert client.put(url, json=mine).status_code == 200
+    corrected = client.get(url).json()
+    (folder / "heard.npz").write_bytes(b"mine")
+    assert listed(client, song["id"])["corrected"] == 1 and listed(client, song["id"])["earlier"] == 0
+
+    assert client.post(url + "/redetect").status_code == 200
+    fresh = client.get(url).json()
+    assert fresh["chords"] == song["chords"] and fresh["jazzKept"] == [] and fresh["jazzLevel"] == 3 and fresh["revision"] == 2
+    assert (folder / "heard.npz").read_bytes() != b"mine"
+    assert client.put(url, json=mine).status_code == 409  # another device must see the new chords first
+    client.put(url + "/details", json={"title": "Otro nombre", "artist": "Edy"})
+
+    assert client.post(url + "/redetect").status_code == 200  # twice in a row does not lose the corrections either
+    kept = client.get(url + "/earlier").json()
+    assert [version["corrected"] for version in kept] == [0, 1] and kept[0]["moment"] > kept[1]["moment"]
+    assert client.post(f"{url}/earlier/{kept[1]['moment']}").status_code == 200
+    back = client.get(url).json()
+    changed = ("title", "artist", "revision")
+    assert {k: v for k, v in back.items() if k not in changed} == {k: v for k, v in corrected.items() if k not in changed}
+    assert (back["title"], back["artist"]) == ("Otro nombre", "Edy") and back["revision"] > fresh["revision"]
+    assert (folder / "heard.npz").read_bytes() == b"mine"
+    assert [version["corrected"] for version in client.get(url + "/earlier").json()] == [0, 0]  # the one it replaced can come back too
+    assert client.post(f"{url}/earlier/{kept[1]['moment']}").status_code == 404
+
+    client.delete(url)
+    assert not folder.exists() and client.post(url + "/redetect").status_code == 404
+
+
+def test_a_song_that_cannot_be_heard_again_keeps_its_chords(client, short):
+    song = upload(client, short / "plain.mp3")
+    url, folder = f"/api/songs/{song['id']}", client.app.state.store.folder(song["id"])
+    (folder / song["media"]).write_bytes(b"broken")
+    before = client.get(url).json()
+    assert client.post(url + "/redetect").status_code == 422
+    assert client.get(url).json() == before and client.get(url + "/earlier").json() == [] and listed(client, song["id"])["listening"] is False
+
+
+def test_the_shape_of_a_song_is_told_from_its_first_key():
+    chords = [{"beat": 0, "root": None}, {"beat": 2, "root": 7}, {"beat": 4.5, "root": 0}]
+    song = {"keys": [{"beat": 0, "tonic": 7, "mode": "major"}], "beats": list(range(8)), "chords": chords}
+    assert store.shape(song, 8) == [None, None, 0, 0, 0, 5, 5, 5]
+    assert store.shape({**song, "chords": []}, 2) == [None, None]

@@ -1,6 +1,20 @@
 import type { Chart, Key, Named, Plan, Song, SungNote } from "./music";
 
-export interface SongSummary { id: string; title: string; duration: number; key: Key; tempo: number }
+export interface SongSummary {
+  id: string; title: string; artist: string; duration: number; key: Key; tempo: number;
+  /** Changes with every new cover. 0 means there is none, and null that the song is older than the covers and nobody looked yet. */
+  cover: number | null;
+  /** The harmony at a glance: semitones from the key to the root of the chord, at regular steps. */
+  shape: (number | null)[];
+  /** Chords a person corrected, or null if it is not known. */
+  corrected: number | null;
+  /** How many earlier versions can be brought back. */
+  earlier: number;
+  /** Its chords are being detected again. */
+  listening: boolean;
+}
+/** A version from before the chords were detected again. `moment` is when it was set aside, in milliseconds, and names it. */
+export interface Earlier { moment: number; corrected: number | null }
 
 export class Conflict extends Error {}
 
@@ -52,3 +66,19 @@ export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords, j
     body: JSON.stringify({ title, keys, beatsPerBar, bars, chords, jazzKept, jazzPicks, jazzLevel, revision }),
   }).then((r) => r.json()).then((body) => body.revision);
 }
+
+/** Looks for the cover of the songs that are older than the covers, and lists all of them again. */
+export const lookForCovers = (): Promise<SongSummary[]> => call("/covers", { method: "POST" }).then((r) => r.json());
+export const coverUrl = (id: string, version: number) => `/api/songs/${id}/cover?v=${version}`;
+export const removeCover = (id: string) => call(`/${id}/cover`, { method: "DELETE" });
+export function changeCover(id: string, picture: File) {
+  const body = new FormData();
+  body.append("file", picture);
+  return call(`/${id}/cover`, { method: "PUT", body });
+}
+export const describeSong = (id: string, title: string, artist: string) =>
+  call(`/${id}/details`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, artist }) });
+/** Hears the song again. It takes as long as adding it. The version it replaces is kept. */
+export const redetect = (id: string) => call(`/${id}/redetect`, { method: "POST" });
+export const getEarlier = (id: string): Promise<Earlier[]> => call(`/${id}/earlier`).then((r) => r.json());
+export const bringBack = (id: string, moment: number) => call(`/${id}/earlier/${moment}`, { method: "POST" });

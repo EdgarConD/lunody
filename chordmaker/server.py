@@ -17,10 +17,11 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import __version__, melody, midi, pdf, reharmony, text
+from . import __version__, library, melody, midi, pdf, reharmony, text
 from .analysis import analyse, hear_again, options
-from .audio import Sound, UnreadableMedia, has_video
+from .audio import Sound, UnreadableMedia, artist_of, has_video
 from .harmony import NO_CHORD, QUALITIES
+from .library import HEARD, new_chart
 from .network import allowed_host, lan_addresses
 from .store import Store
 
@@ -29,7 +30,6 @@ PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".
 for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/mp4", ".m4a"), ("audio/flac", ".flac"),
                      ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
     mimetypes.add_type(kind, ending)
-HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
 MELODY = "melody.json"  # the notes the voice sings, as they were heard
 Pitch = Field(ge=0, le=11)
 # A chord can also start halfway through a beat, as 74.5. Whole beats stay whole numbers, because they index lists.
@@ -113,10 +113,6 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     def network():
         return {"addresses": [f"http://{ip}:{port}" for ip in lan_addresses()] if lan else []}
 
-    @app.get("/api/songs")
-    def songs():
-        return store.list()
-
     @app.post("/api/songs")
     def add(file: UploadFile):
         name = Path((file.filename or "Canción").replace("\\", "/")).name
@@ -128,11 +124,11 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             with media.open("wb") as out:
                 shutil.copyfileobj(file.file, out)
             result = analyse(media, folder / HEARD)
+            looks = {"artist": artist_of(media), "cover": library.keep_cover(folder, media, result["duration"])}
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
-            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzKept": [], "jazzPicks": [], "jazzLevel": 2,
-                    "media": media.name, "video": has_video(media), **result,
-                    "detected": {k: result[k] for k in ("keys", "beatsPerBar", "bars", "chords")}}
+            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzLevel": 2,
+                    "media": media.name, "video": has_video(media), **looks, **new_chart(result)}
             store.save(song)
             return song
         except UnreadableMedia:
@@ -238,6 +234,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         if not notes:
             raise HTTPException(422, "No se oye a nadie cantar en esta canción, así que no hay melodía que exportar.")
         return Response(midi.render(song, notes), media_type="audio/midi")
+
+    app.include_router(library.routes(store, writing))
 
     web = Path(__file__).parent / "web"
     if web.is_dir():

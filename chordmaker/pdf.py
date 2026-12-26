@@ -9,6 +9,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from . import lettering
 from .harmony import chord_name, key_name, key_at, numbered_bars
+from .text import artist
 
 FONTS = Path(__file__).parent / "fonts"
 pdfmetrics.registerFont(TTFont("Text", str(FONTS / "DejaVuSans.ttf")))
@@ -38,10 +39,14 @@ def render(song: dict) -> bytes:
     title = lettering.runs(song["title"])
     size = fit(lettering.width(title, 20), 20, room, smallest=9)
     lettering.draw(page, MARGIN, HEIGHT - 62, lettering.shorten(title, size, room), size)
+    top = HEIGHT - 82
+    if credit := artist(song):
+        lettering.draw(page, MARGIN, top + 2, lettering.shorten(lettering.runs(credit), 11, room), 11)
+        top -= 16
     page.setFont("Text", 10)
-    page.drawString(MARGIN, HEIGHT - 82, f"Tonalidad: {key_name(keys[0])}     "
-                                         f"Tempo: {song['tempo']}     Compás: {song['beatsPerBar']}/4")
-    y = HEIGHT - 130
+    page.drawString(MARGIN, top, f"Tonalidad: {key_name(keys[0])}     "
+                                 f"Tempo: {song['tempo']}     Compás: {song['beatsPerBar']}/4")
+    y = top - 48
     width = room / BARS_PER_LINE
 
     def footer():

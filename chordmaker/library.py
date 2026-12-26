@@ -1,0 +1,144 @@
+"""What the home screen does with a saved song: its cover and details, hearing its chords again, and going back."""
+import secrets
+import time
+from pathlib import Path
+from threading import Lock
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, StringConstraints
+
+from .analysis import analyse
+from .audio import UnreadableMedia, artist_of, cover_of
+from .store import Store, corrected, swap
+
+HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
+COVER = "cover.jpg"
+
+
+class Details(BaseModel):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    artist: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+
+
+def new_chart(result: dict) -> dict:
+    """The part of a song that comes from hearing it, before anyone corrects it."""
+    return {**result, "jazzKept": [], "jazzPicks": [], "detected": {k: result[k] for k in ("keys", "beatsPerBar", "bars", "chords")}}
+
+
+def keep_cover(folder: Path, source: Path, duration: float = 0) -> int:
+    """Saves the picture that comes in a file. Returns its version, which changes with every new cover, or 0 if there is none."""
+    picture = cover_of(source, duration)
+    if not picture:
+        return 0
+    draft = folder / f"cover-{secrets.token_hex(4)}.tmp"
+    draft.write_bytes(picture)
+    swap(draft, folder / COVER)
+    return round(time.time() * 1000)
+
+
+def routes(store: Store, writing: Lock) -> APIRouter:
+    router = APIRouter(prefix="/api/songs")
+    looking = Lock()
+    listening: set[str] = set()
+
+    def change(song_id: str, **fields) -> None:
+        with writing:
+            store.save({**store.load(song_id), **fields})
+
+    @router.get("")
+    def songs():
+        return [{**song, "listening": song["id"] in listening} for song in store.list()]
+
+    @router.post("/covers")
+    def look():
+        """Songs from before version 0.15 were saved without looking for a cover or an artist. This does it once."""
+        with looking:
+            for song_id in [s["id"] for s in store.list() if s["cover"] is None]:
+                try:
+                    song = store.load(song_id)
+                    media = store.folder(song_id) / song["media"]
+                    found = {"artist": artist_of(media), "cover": keep_cover(store.folder(song_id), media, song["duration"])}
+                    with writing:
+                        song = store.load(song_id)
+                        if "cover" not in song:  # nobody chose one meanwhile
+                            store.save({**found, **song})
+                except (KeyError, FileNotFoundError):
+                    continue  # deleted meanwhile
+        return songs()
+
+    @router.get("/{song_id}/cover")
+    def cover(song_id: str):
+        path = store.folder(song_id) / COVER
+        if not store.load(song_id).get("cover") or not path.is_file():
+            raise HTTPException(404, "Esta canción no tiene portada.")
+        return FileResponse(path, headers={"Cache-Control": "private, max-age=31536000, immutable"})  # the page asks for each version apart
+
+    @router.put("/{song_id}/cover")
+    def choose_cover(song_id: str, file: UploadFile):
+        store.load(song_id)
+        folder = store.folder(song_id)
+        given = folder / f"given-{secrets.token_hex(4)}"
+        try:
+            given.write_bytes(file.file.read())
+            version = keep_cover(folder, given)
+        finally:
+            given.unlink(missing_ok=True)
+        if not version:
+            raise HTTPException(422, "No se pudo abrir esa imagen. Prueba con un JPG o un PNG.")
+        change(song_id, cover=version)
+        return {"cover": version}
+
+    @router.delete("/{song_id}/cover")
+    def remove_cover(song_id: str):
+        change(song_id, cover=0)
+        (store.folder(song_id) / COVER).unlink(missing_ok=True)
+        return {"cover": 0}
+
+    @router.put("/{song_id}/details")
+    def describe(song_id: str, details: Details):
+        with writing:
+            song = store.load(song_id)
+            # The song screen saves the title along with the chords, so a device with the old one must read it again first.
+            step = int(details.title != song["title"])
+            store.save({**song, **details.model_dump(), "revision": song.get("revision", 0) + step})
+        return details
+
+    @router.post("/{song_id}/redetect")
+    def redetect(song_id: str):
+        """Hears the song again and replaces its chords. The version it had is set aside first."""
+        song = store.load(song_id)
+        if song_id in listening:
+            raise HTTPException(409, "Ya se están buscando los acordes de esta canción.")
+        listening.add(song_id)
+        folder = store.folder(song_id)
+        heard = folder / f"heard-{secrets.token_hex(4)}.npz"
+        try:
+            result = analyse(folder / song["media"], heard)
+            with writing:
+                song = store.load(song_id)  # with what was corrected on another device meanwhile
+                store.set_aside(song, HEARD)
+                swap(heard, folder / HEARD)
+                store.save({**song, **new_chart(result), "revision": song.get("revision", 0) + 1})
+        except UnreadableMedia:
+            raise HTTPException(422, "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.")
+        except FileNotFoundError:
+            raise KeyError(song_id)  # deleted meanwhile
+        finally:
+            heard.unlink(missing_ok=True)
+            listening.discard(song_id)
+        return {"redetected": True}
+
+    @router.get("/{song_id}/earlier")
+    def earlier(song_id: str):
+        store.load(song_id)
+        return [{"moment": moment, "corrected": corrected(store.load_earlier(song_id, moment))} for moment in store.earlier(song_id)]
+
+    @router.post("/{song_id}/earlier/{moment}")
+    def bring_back(song_id: str, moment: int):
+        with writing:
+            store.bring_back(song_id, moment, HEARD)
+        return {"restored": True}
+
+    return router

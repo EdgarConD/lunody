@@ -21,6 +21,10 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 
 ## Cómo se usa
 
+- **Tus canciones:** la pantalla de inicio las muestra con su portada. Búscalas por título, artista o tonalidad, y elige el orden. Para añadir otra, usa "Elegir audio o video" o suelta el archivo en cualquier parte de la pantalla.
+- **Portadas:** salen de la carátula del archivo o, en los videos, de un cuadro. Sin ninguna de las dos, la app dibuja la armonía de la canción: en ámbar y al centro el acorde de la tonalidad, y los demás, más arriba o abajo cuanto más lejos quedan en el círculo de quintas. Puedes poner tu propia imagen en "Editar información".
+- **Menú de cada canción (los tres puntos):** exporta la versión original en PDF o texto, edita título, artista y portada, vuelve a detectar los acordes o borra la canción.
+- **Volver a detectar:** reemplaza los acordes, también los que corregiste. Antes guarda la hoja completa, y "Versiones anteriores", en el mismo menú, la recupera cuando quieras. Sirve para las canciones añadidas con una versión anterior de la app; en las demás salen los mismos acordes de la primera vez.
 - **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas. En "Sonido" están los volúmenes de la música y de los acordes, que son los mismos en Original y en Jazz; con "Acordes" en cero solo suena la canción. La barra espaciadora reproduce y pausa. Si el botón de reproducir tiene un anillo que gira, está esperando el sonido.
 - **Notas de la voz:** mientras suena la canción ves la nota que canta la voz, con su octava (`A4` es el la de 440 Hz), y las que vienen después. La primera vez que abres una canción tarda unos segundos en escucharlas, también en las que ya tenías guardadas. Se escriben según la tonalidad y los acordes, así que cambian si los corriges. Se ocultan en "Sonido".
 - **Ir a una nota:** toca una nota de la voz y la canción salta a donde empieza. Con el teclado, las flechas pasan de una a otra cuando la franja de notas está seleccionada.
@@ -78,6 +82,7 @@ Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScrip
 Los colores están solo al principio de `frontend/src/style.css`, una lista para claro y otra para oscuro; `npm test` avisa si una regla usa un color suelto o si un texto no se lee bien.
 La grabación suena por Web Audio, con el mismo reloj que los acordes (`frontend/src/player.ts`): el servidor la decodifica y la página pide las muestras por tramos.
 Si faltan muestras, la canción entera espera y sigue junta. No la pases por un `<video>` o `<audio>`: en Safari, su sonido se queda atrasado después de un tirón.
+Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
