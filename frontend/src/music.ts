@@ -4,8 +4,8 @@ export interface Key { tonic: number; mode: Mode }
 export interface KeyChange extends Key { beat: number }
 /** `beat` can fall halfway, as 74.5, when two chords share a beat. */
 export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
-/** The part of a song a person can change. */
-export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzPicks: Choice[]; jazzLevel: Level }
+/** The part of a song a person can change. `transpose` is how many semitones the song was moved from the key of its recording. */
+export interface Chart { transpose: number; title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzPicks: Choice[]; jazzLevel: Level }
 /** How far the jazz version goes: conservative, jazz or adventurous. */
 export type Level = 1 | 2 | 3;
 /** The option a person took on a beat, where it is not the recommended one. */
@@ -26,7 +26,7 @@ export interface Option {
 }
 /** A place where the harmony can change. The first option is the recommended one. */
 export interface Change { beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; options: Option[] }
-export interface Plan { answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[] }
+export interface Plan { transpose: number; answers: { question: string; answer: string }[]; base: Chord[]; changes: Change[] }
 export interface Bar { first: number; last: number; number: number }
 
 const SHARPS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -127,6 +127,24 @@ export function sungName(note: number, chord: Named | undefined, key: Key): stri
 
 export function keyName(key: Key): string {
   return `${noteNames(key)[key.tonic]} ${key.mode === "major" ? "mayor" : "menor"}`;
+}
+
+const moveNote = (note: number | null, by: number) => (note === null ? null : (note + by + 12) % 12);
+
+/** The same chords this many semitones up, or down below zero. chordmaker/transpose.py does the same for the PDF, the text and the MIDI. */
+export function moveChords<T extends Named>(chords: T[], by: number): T[] {
+  return by ? chords.map((c) => ({ ...c, root: moveNote(c.root, by), bass: moveNote(c.bass, by) })) : chords;
+}
+
+export function moveKeys(keys: KeyChange[], by: number): KeyChange[] {
+  return by ? keys.map((k) => ({ ...k, tonic: (k.tonic + by + 12) % 12 })) : keys;
+}
+
+/** The chords of the jazz version in another key. Its explanations name the ones it was written with, until a new one comes. */
+export function movePlan(plan: Plan, by: number): Plan {
+  if (!by) return plan;
+  const changes = plan.changes.map((c) => ({ ...c, options: c.options.map((o) => ({ ...o, chords: moveChords(o.chords, by) })) }));
+  return { ...plan, transpose: plan.transpose + by, base: moveChords(plan.base, by), changes };
 }
 
 function pitch(note: string): number | null {

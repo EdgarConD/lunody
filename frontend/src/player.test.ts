@@ -80,13 +80,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-/** Let time pass, and check all along that what sounds is what the player says. */
-async function pass(seconds: number, sounding = true) {
+/** Let time pass, and check all along that what sounds is what the player says. Slowed down, a piece can move a little to join the one before. */
+async function pass(seconds: number, sounding = true, near = 0.002) {
   for (let i = 0; i < seconds * 40; i++) {
     clock.currentTime += 0.025;
     await vi.advanceTimersByTimeAsync(25);
     const heard = clock.heard();
-    if (heard !== null) expect(Math.abs(heard - player.currentTime)).toBeLessThan(0.002);
+    if (heard !== null) expect(Math.abs(heard - player.currentTime)).toBeLessThan(near);
   }
   if (sounding) expect(clock.heard()).not.toBeNull();
 }
@@ -154,6 +154,26 @@ test("jumps, pauses and the end of the song", async () => {
   player.play();
   await pass(0.5);
   expect(player.currentTime).toBeLessThan(1);
+});
+
+test("in another key it goes on from the same place, slowed down too, and plays nothing of the old key", async () => {
+  const asked: string[] = [];
+  const reply = fetch;
+  vi.stubGlobal("fetch", (url: string, options: RequestInit) => { asked.push(url); return reply(url, options); });
+  player.playbackRate = 0.7;
+  player.play();
+  await pass(3, true, 0.015);
+  wifi.open = false; // the moved samples take a while
+  player.semitones = 3;
+  const here = player.currentTime;
+  const before = asked.findIndex((url) => url.includes("semitones=3"));
+  await pass(2, false, 0.015);
+  expect(player.currentTime).toBe(here);
+  expect(clock.heard()).toBeNull();
+  openWifi();
+  await pass(2, true, 0.015);
+  expect(player.currentTime).toBeCloseTo(here + 1.33, 1);
+  expect(asked.slice(before).every((url) => url.includes("semitones=3"))).toBe(true);
 });
 
 test("the position leaves out what a wireless speaker holds back", async () => {

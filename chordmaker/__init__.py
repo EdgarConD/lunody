@@ -1,2 +1,2 @@
 """Chord Maker: detect, correct and export the chords of a song."""
-__version__ = "0.15.0"
+__version__ = "0.16.0"

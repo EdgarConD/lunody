@@ -10,6 +10,8 @@ const PIECE = 0.2; // seconds handed over at a time
 const SOON = 0.06; // seconds from asking for a sound to its start
 const TICK = 100; // milliseconds
 const TRIES = 3;
+const LIMIT = 15_000; // milliseconds for a request
+const MOVED_LIMIT = 60_000; // moving a song to another key takes a while the first time, above all far from where it was asked for
 const NOTICED = 300; // milliseconds of silence before saying that it waits
 const NUDGE = 1000; // milliseconds between attempts to set the audio clock going again
 const REVIVED = 3500; // milliseconds it may stand still before giving up
@@ -40,10 +42,11 @@ export class Player {
   /** Where the audio clock was, and when it last moved, when something last sounded and when it was last asked to go on, in milliseconds. */
   private clock = { at: 0, moved: 0, sounded: 0, nudged: 0 };
   private blocks = new Map<number, Int16Array | "coming">();
+  private requests = new Set<AbortController>();
   private failures = 0;
   private closed = false;
 
-  constructor(private songId: string, readonly duration: number) {
+  constructor(private songId: string, readonly duration: number, private moved = 0) {
     this.load();
     document.addEventListener("visibilitychange", this.comeBack);
   }
@@ -74,6 +77,19 @@ export class Player {
       this.wake();
       this.start(here);
     }
+  }
+
+  /** How far to move the recording from its own key. The samples come already moved, and last the same, so nothing else changes. */
+  set semitones(semitones: number) {
+    if (semitones === this.moved) return;
+    const here = this.currentTime;
+    this.moved = semitones;
+    this.forget();
+    this.failures = 0;
+    if (this.run) {
+      this.wake();
+      this.start(here);
+    } else this.load();
   }
 
   /** What is handed over to the output, to put something else on the same clock. It is another object after every jump or stall, and null while nothing sounds. */
@@ -109,8 +125,15 @@ export class Player {
   close() {
     this.pause();
     this.closed = true;
-    this.blocks.clear();
+    this.forget();
     document.removeEventListener("visibilitychange", this.comeBack);
+  }
+
+  /** Let go of the samples, also of those on their way. */
+  private forget() {
+    this.blocks = new Map();
+    for (const request of this.requests) request.abort();
+    this.requests.clear();
   }
 
   /** An iPad stops the sound of a page that is not in view. */
@@ -242,16 +265,27 @@ export class Player {
 
   private async fetch(index: number) {
     const { sampleRate } = getOutput().context;
-    this.blocks.set(index, "coming");
+    const { blocks } = this;
+    const request = new AbortController();
+    const timeout = setTimeout(() => request.abort(), this.moved ? MOVED_LIMIT : LIMIT);
+    this.requests.add(request);
+    blocks.set(index, "coming");
     try {
-      const response = await fetch(soundUrl(this.songId, sampleRate, index * BLOCK * sampleRate, BLOCK * sampleRate), { signal: AbortSignal.timeout?.(15_000) });
+      const response = await fetch(soundUrl(this.songId, sampleRate, index * BLOCK * sampleRate, BLOCK * sampleRate, this.moved), { signal: request.signal });
       if (!response.ok) throw new Error(response.statusText);
-      this.blocks.set(index, new Int16Array(await response.arrayBuffer()));
+      const samples = new Int16Array(await response.arrayBuffer());
+      if (blocks !== this.blocks) return; // the key changed meanwhile
+      blocks.set(index, samples);
       this.failures = 0;
     } catch {
+      if (blocks !== this.blocks) return;
       await new Promise((done) => setTimeout(done, 1000));
-      this.blocks.delete(index);
+      if (blocks !== this.blocks) return;
+      blocks.delete(index);
       if (++this.failures === TRIES && !this.run && !this.closed) this.onError();
+    } finally {
+      clearTimeout(timeout);
+      this.requests.delete(request);
     }
     if (this.run && !this.run.frames) this.fill();
     this.load();

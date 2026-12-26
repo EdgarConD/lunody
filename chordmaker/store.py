@@ -8,6 +8,7 @@ import time
 from pathlib import Path
 
 from .harmony import detect_keys
+from .transpose import moved
 
 
 def upgrade(song: dict) -> dict:
@@ -78,7 +79,7 @@ class Store:
     def list(self) -> list[dict]:
         songs = [upgrade(json.loads(p.read_text("utf-8"))) for p in self.root.glob("*/song.json")]
         songs.sort(key=lambda s: s["created"], reverse=True)
-        return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": s["keys"][0],
+        return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": moved(s)["keys"][0],
                  "artist": s.get("artist", ""), "cover": s.get("cover"), "shape": shape(s), "corrected": corrected(s),
                  "earlier": len(self.earlier(s["id"]))} for s in songs]
 

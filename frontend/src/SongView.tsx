@@ -3,7 +3,8 @@ import { Appearance } from "./Appearance";
 import { getExport, getMelody, getMidi, getOptions, getPlan, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, chosen, jazzChords, keyAt, lastAtOrBefore, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
+import { barsFrom, barsOf, chordName, chosen, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
+import { KeyMenu } from "./KeyMenu";
 import { KeyOptions, readKey } from "./KeyOptions";
 import { Answers, LevelChoice, Proposal } from "./Jazz";
 import { Menu } from "./Menu";
@@ -66,8 +67,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [jazz, setJazz] = useState(false);
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [melody, setMelody] = useState<SungNote[] | null>(null);
+  const [found, setPlan] = useState<Plan | null>(null);
+  const [heard, setMelody] = useState<SungNote[] | null>(null);
   const [unheard, setUnheard] = useState(false);
   const [showVoice, setShowVoice] = useState(savedVoice);
   const [levels, setLevels] = useState(savedLevels);
@@ -77,7 +78,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const { beats, duration } = song;
   const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
   const bars = useMemo(() => barsOf({ ...chart, beats }), [chart, beats]);
-  const { jazzKept: kept, jazzPicks: picks } = chart;
+  const { jazzKept: kept, jazzPicks: picks, transpose } = chart;
+  // The plan comes in the key the song had when it was asked for, and the voice in the one of the recording.
+  const plan = useMemo(() => found && movePlan(found, transpose - found.transpose), [found, transpose]);
+  const melody = useMemo(() => (heard && transpose ? heard.map((n) => ({ ...n, note: n.note + transpose })) : heard), [heard, transpose]);
   const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept, picks) : chart.chords), [jazz, plan, kept, picks, chart.chords]);
   const used = useMemo(() => (jazz && plan ? plan.changes.filter((c) => !kept.includes(c.beat)).map((c) => chosen(c, picks)) : []), [jazz, plan, kept, picks]);
   const changed = useMemo(() => new Set(used.flatMap((c) => c.chords.map((one) => one.beat))), [used]);
@@ -99,13 +103,13 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }, [player]);
 
   useEffect(() => {
-    const opened = new Player(song.id, duration);
+    const opened = new Player(song.id, duration, song.transpose);
     opened.onPlaying = setPlaying;
     opened.onWaiting = setWaiting;
     opened.onError = () => setError("No se pudo cargar el audio de esta canción. Comprueba que Chord Maker siga abierto y vuelve a pulsar Reproducir.");
     setPlayer(opened);
     return () => opened.close();
-  }, [song.id, duration]);
+  }, [song.id, song.transpose, duration]);
 
   // Follow the player closely while it sounds, and jump back at the end of a repeated section.
   useEffect(() => {
@@ -144,6 +148,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }, [player, playing, speed, pictured]);
 
   useEffect(() => { if (player) player.playbackRate = speed; }, [player, speed]);
+  useEffect(() => { if (player) player.semitones = transpose; }, [player, transpose]);
   useEffect(() => {
     setChordLevel(levels.chords);
     setRecordingLevel(levels.song);
@@ -247,7 +252,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
       await flush();
       const link = document.createElement("a");
       link.href = URL.createObjectURL(await (format === "midi" ? getMidi(song.id) : getExport(song.id, format, jazz ? "jazz" : "original")));
-      const contents = format === "midi" ? "voz.mid" : `acordes${jazz ? " jazz" : ""}.${format === "pdf" ? "pdf" : "txt"}`;
+      const name = `${format === "midi" ? "voz" : `acordes${jazz ? " jazz" : ""}`}${transpose ? ` en ${keyName(chart.keys[0])}` : ""}`;
+      const contents = `${name}.${{ pdf: "pdf", text: "txt", midi: "mid" }[format]}`;
       link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - ${contents}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
@@ -296,6 +302,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <input type="range" aria-label="Posición en la canción" min={0} max={duration} step={0.1} value={time}
             onChange={(e) => seek(Number(e.target.value))} />
           <span className="time">{clock(duration)}</span>
+          <KeyMenu keys={chart.keys} by={transpose} onChange={(by) => edit({ transpose: by })} />
           <label><span className="word">Velocidad</span>
             <select aria-label="Velocidad" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
               {SPEEDS.map((s) => <option key={s} value={s}>{Math.round(s * 100)} %</option>)}
@@ -352,7 +359,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
       <div className="facts">
         {jazz ? <Answers plan={plan} used={used} level={chart.jazzLevel} /> : (
           <>
-            <label>Tonalidad
+            <label title="Corrige cómo se escriben las notas. Para mover la canción, usa Tono">Escrita en
               <select value={`${key.tonic} ${key.mode}`} onChange={(e) => edit({ keys: putKey(chart.keys, key.beat, readKey(e.target.value)) })}>
                 <KeyOptions />
               </select>
@@ -382,7 +389,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           onChoose={(jazzKept, jazzPicks) => edit({ jazzKept, jazzPicks })} onClose={() => setSelected(null)} />
       )}
       {selected !== null && !jazz && (
-        <Editor key={selected} songId={song.id} beats={beats.length} beat={selected} chords={chart.chords} keys={chart.keys}
+        <Editor key={`${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={chart.chords} keys={chart.keys}
           opensBar={bars.some((b) => b.first === selected)}
           onKey={(changed) => edit({ keys: putKey(chart.keys, selected, changed) })}
           onChange={(chords) => edit({ chords })}

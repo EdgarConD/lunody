@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, chords, harmony, lettering, melody, midi, notes, pdf, refine, reharmony, store, text
+from chordmaker import analysis, audio, chords, harmony, lettering, melody, midi, notes, pdf, refine, reharmony, store, text, transpose
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -927,3 +927,88 @@ def test_the_shape_of_a_song_is_told_from_its_first_key():
     song = {"keys": [{"beat": 0, "tonic": 7, "mode": "major"}], "beats": list(range(8)), "chords": chords}
     assert store.shape(song, 8) == [None, None, 0, 0, 0, 5, 5, 5]
     assert store.shape({**song, "chords": []}, 2) == [None, None]
+
+
+def names(song):
+    return [harmony.chord_name(c, harmony.key_at(song["keys"], c["beat"])) for c in song["chords"]]
+
+
+@pytest.mark.parametrize("by, expected", [
+    (1, ["G/B", "D7", "Eb7#9", "Ab", "Bb7/Ab"]), (-2, ["E/G#", "B7", "C7#9", "F", "G7/F"]), (4, ["Bb/D", "F7", "Gb7#9", "B", "C#7/B"])])
+def test_a_song_in_another_key_is_written_as_in_sheet_music(by, expected):
+    song = written("Gb/Bb Db7 D7#9 . | G . A7/G .", tonic=6)
+    song["keys"].append({"beat": 4, "tonic": 7, "mode": "major"})  # it goes up at the end, as One Last Cry does
+    there = transpose.moved({**song, "transpose": by})
+    assert names(there) == expected
+    assert transpose.moved({**there, "transpose": -by})["chords"] == song["chords"] == transpose.moved(song)["chords"]
+
+
+@pytest.mark.parametrize("by", [-5, 1, 6])
+@pytest.mark.parametrize("level", [1, 2, 3])
+def test_the_jazz_version_is_the_same_one_in_every_key(by, level):
+    song = {**written("C . . . | . . . . | Am . F . | Fm . . . | C . . . | Em . . . | G . . . | C . . ."), "jazzLevel": level, "transpose": by, "duration": 32.0}
+    sung = [{"start": b + 0.1, "end": b + 0.9, "note": note} for b, note in enumerate([60, 64, 67, 72, 72, 71, 69, 67] * 4)]
+    here = reharmony.reharmonise(song, sung)
+    there = reharmony.reharmonise(transpose.moved(song), transpose.melody(sung, by))
+
+    def chords(plan):
+        return [(c["beat"], o["id"], "clash" in o, [(n["beat"], n["root"], n["quality"], n["bass"]) for n in o["chords"]]) for c in plan["changes"] for o in c["options"]]
+
+    up = lambda note: None if note is None else (note + by) % 12
+    assert chords(there) == [(beat, name, clash, [(b, up(root), quality, up(bass)) for b, root, quality, bass in found]) for beat, name, clash, found in chords(here)]
+
+
+def test_a_moved_song_keeps_its_original(client, song):
+    url = f"/api/songs/{song['id']}"
+    kept = client.app.state.store.folder(song["id"]) / "melody.json"
+    kept.write_text("[[1.0, 1.5, 69, 0.0]]", "utf-8")
+    before = client.get(url).json()
+    assert before["transpose"] == 0
+    assert client.put(url, json={**edits(before), "transpose": 7}).status_code == 422
+    assert client.put(url, json={**edits(before), "transpose": 3}).status_code == 200
+    now = client.get(url).json()
+    assert now["transpose"] == 3 and all(now[k] == before[k] for k in ("keys", "chords", "detected"))
+    assert client.get(url + "/melody").json()[0]["note"] == 69
+    assert bytes((0x90, 72, midi.LOUDNESS)) in client.get(url + "/midi").content
+    plan = client.get(url + "/reharmony").json()
+    assert plan["transpose"] == 3 and plan["base"][1]["root"] == (now["chords"][1]["root"] + 3) % 12
+    assert client.get("/api/songs").json()[-1]["key"]["tonic"] == 3
+    sheet = client.get(url + "/text").text
+    assert "Tonalidad: Eb mayor\nTranspuesta: +3 semitonos respecto a la grabación" in sheet
+    assert "Transpuesta" in client.get(url + "/text?version=jazz").text and client.get(url + "/pdf?version=jazz").content.startswith(b"%PDF")
+    client.put(url, json=edits(now))
+    assert "Transpuesta" not in client.get(url + "/text").text
+    kept.write_text("[]", "utf-8")  # the other tests share this song
+
+
+@pytest.mark.parametrize("bundled", [True, False])
+@pytest.mark.parametrize("by", [-5, 1, 6])
+def test_a_moved_recording_keeps_its_times(by, bundled, tmp_path, monkeypatch):
+    """`bundled` is the filter that the ffmpeg for some Macs lacks."""
+    if bundled and not audio.can_shift():
+        pytest.skip("this ffmpeg has no rubberband")
+    monkeypatch.setattr(audio, "can_shift", lambda: bundled)
+    t = np.arange(RATE * 20) / RATE
+    since = t % 0.5  # a note of A4 every half second
+    encode((0.5 * np.sin(2 * np.pi * 440 * since) * np.exp(-since * 12) * (since < 0.4)).astype(np.float32), str(tmp_path / "a.wav"))
+    sound = audio.Sound()
+    plain, there = (np.frombuffer(sound.part(tmp_path / "a.wav", 48000, 0, 48000 * 30, n), "<i2")[::2] / 32768 for n in (0, by))
+    assert abs(len(plain) - len(there)) < 48000 * 0.04
+    # Someone waiting in the middle gets that part first. The whole song has a seam there, but no jump.
+    seamed = audio.Sound()
+    seamed.part(tmp_path / "a.wav", 48000, 48000 * 14, 48000, by)
+    parts = [np.frombuffer(seamed.part(tmp_path / "a.wav", 48000, first, 9999, by), "<i2").reshape(-1, 2) for first in range(0, len(there), 9999)]
+    seamed = np.concatenate(parts)[:, 0] / 32768
+    assert abs(len(seamed) - len(there)) < (100 if bundled else 1000)
+    loudest = np.fft.rfftfreq(48000 * 10, 1 / 48000)[np.abs(np.fft.rfft(there[48000:48000 * 11])).argmax()]
+    assert abs(12 * np.log2(loudest / 440) - by) < 0.15
+
+    def starts(samples):
+        level = np.abs(samples[: len(samples) // 48 * 48]).reshape(-1, 48).max(1)  # by milliseconds
+        return np.array([np.argmax(level[ms - 100: ms + 200] > 0.4 * level[ms - 100: ms + 200].max()) - 100 for ms in range(1000, 19000, 500)])
+
+    for samples in (there, seamed):
+        late = starts(samples) - starts(plain)
+        assert np.abs(late).max() < (8 if bundled else 40)
+        assert np.ptp(late) < (6 if bundled else 40)  # it does not drift
+        assert np.abs(np.diff(samples)).max() < 1.6 * np.abs(np.diff(there)).max()

@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import __version__, library, melody, midi, pdf, reharmony, text
+from . import __version__, library, melody, midi, pdf, reharmony, text, transpose
 from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -32,6 +32,7 @@ for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/m
     mimetypes.add_type(kind, ending)
 MELODY = "melody.json"  # the notes the voice sings, as they were heard
 Pitch = Field(ge=0, le=11)
+Semitones = Annotated[int, Field(ge=-transpose.FURTHEST, le=transpose.FURTHEST)]
 # A chord can also start halfway through a beat, as 74.5. Whole beats stay whole numbers, because they index lists.
 ChordBeat = Annotated[float, Field(ge=0, multiple_of=0.5), AfterValidator(lambda beat: int(beat) if beat == int(beat) else beat)]
 
@@ -71,6 +72,7 @@ class Edits(BaseModel):
     jazzKept: list[ChordBeat] = []  # beats where the jazz version keeps the original chord
     jazzPicks: list[Pick] = []  # places where the person took another option than the recommended one
     jazzLevel: Literal[1, 2, 3] = 2
+    transpose: Semitones = 0  # the chords and the keys above stay in the key of the recording
     revision: int
 
 
@@ -141,7 +143,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
         song = store.load(song_id)
-        return {"revision": 0, "jazzKept": [], "jazzPicks": [], **song, "jazzLevel": reharmony.jazz_level(song)}
+        return {"revision": 0, "jazzKept": [], "jazzPicks": [], "transpose": 0, **song, "jazzLevel": reharmony.jazz_level(song)}
 
     @app.get("/api/songs/{song_id}/options")
     def other_chords(song_id: str, start: Annotated[float, Query(ge=0)], end: float):
@@ -170,12 +172,16 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     def melody_of(song_id: str):
         return sung(store.load(song_id))
 
-    def jazz_plan(song: dict) -> dict:
-        return reharmony.reharmonise(song, sung(song))
+    def in_new_key(song_id: str) -> tuple[dict, list[dict]]:
+        """The song and its melody in the key the person chose."""
+        song = store.load(song_id)
+        return transpose.moved(song), transpose.melody(sung(song), transpose.distance(song))
 
     @app.get("/api/songs/{song_id}/reharmony")
     def reharmonised(song_id: str):
-        return jazz_plan(store.load(song_id))
+        """It names chords and notes, so unlike the chart it comes in the new key, and says which one that was."""
+        song, notes = in_new_key(song_id)
+        return {**reharmony.reharmonise(song, notes), "transpose": transpose.distance(song)}
 
     @app.put("/api/songs/{song_id}")
     def update(song_id: str, edits: Edits):
@@ -207,30 +213,31 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
 
     @app.get("/api/songs/{song_id}/sound")
     def sound(song_id: str, rate: Annotated[int, Query(ge=8000, le=192000)], start: Annotated[int, Query(ge=0)],
-              frames: Annotated[int, Query(ge=1, le=2_000_000)]):
+              frames: Annotated[int, Query(ge=1, le=2_000_000)], semitones: Semitones = 0):
         """A stretch of the recording as plain samples, which the page plays by the same clock as the chords."""
         song = store.load(song_id)
-        return Response(recordings.part(store.folder(song_id) / song["media"], rate, start, frames), media_type="application/octet-stream")
+        return Response(recordings.part(store.folder(song_id) / song["media"], rate, start, frames, semitones), media_type="application/octet-stream")
 
     @app.get("/api/songs/{song_id}/pdf")
     def chart(song_id: str, version: Literal["original", "jazz"] = "original"):
-        song = store.load(song_id)
-        if version == "jazz":
-            song = reharmony.jazz_song(song, jazz_plan(song))
+        if version == "original":
+            song = transpose.moved(store.load(song_id))
+        else:
+            song, notes = in_new_key(song_id)
+            song = reharmony.jazz_song(song, reharmony.reharmonise(song, notes))
         return Response(pdf.render(song), media_type="application/pdf")
 
     @app.get("/api/songs/{song_id}/text")
     def plain(song_id: str, version: Literal["original", "jazz"] = "original"):
-        song = store.load(song_id)
         if version == "original":
-            return Response(text.render(song), media_type="text/plain")
-        plan = jazz_plan(song)
+            return Response(text.render(transpose.moved(store.load(song_id))), media_type="text/plain")
+        song, notes = in_new_key(song_id)
+        plan = reharmony.reharmonise(song, notes)
         return Response(text.render(reharmony.jazz_song(song, plan), text.reasons(song, plan)), media_type="text/plain")
 
     @app.get("/api/songs/{song_id}/midi")
     def voice(song_id: str):
-        song = store.load(song_id)
-        notes = sung(song)
+        song, notes = in_new_key(song_id)
         if not notes:
             raise HTTPException(422, "No se oye a nadie cantar en esta canción, así que no hay melodía que exportar.")
         return Response(midi.render(song, notes), media_type="audio/midi")

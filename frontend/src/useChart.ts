@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Conflict, getSong, saveSong } from "./api";
-import type { Chart, Song } from "./music";
+import { moveChords, moveKeys, type Chart, type Song } from "./music";
 
-/** The editable chart, with undo and automatic saving. */
+/**
+ * The editable chart, with undo and automatic saving. What is stored stays in the key of the recording. The rest of the page reads and corrects it
+ * in the key the person chose, without having to know that they are different.
+ */
 export function useChart(song: Song, reload: () => void) {
-  const [chart, setChart] = useState<Chart>(song);
+  const [stored, setStored] = useState<Chart>(song);
   const [past, setPast] = useState<Chart[]>([]);
   const [status, setStatus] = useState<"saved" | "saving" | "failed" | "conflict">("saved");
   const pending = useRef<Chart | null>(null);
@@ -32,7 +35,7 @@ export function useChart(song: Song, reload: () => void) {
   }, [song.id]);
 
   const store = useCallback((next: Chart) => {
-    setChart(next);
+    setStored(next);
     pending.current = next;
     setStatus("saving");
     clearTimeout(timer.current);
@@ -40,9 +43,14 @@ export function useChart(song: Song, reload: () => void) {
   }, [flush]);
 
   const edit = useCallback((change: Partial<Chart>) => {
-    setPast((p) => [...p.slice(-99), chart]);
-    store({ ...chart, ...change });
-  }, [chart, store]);
+    setPast((p) => [...p.slice(-99), stored]);
+    const back = -stored.transpose;
+    store({ ...stored, ...change, ...(change.keys && { keys: moveKeys(change.keys, back) }), ...(change.chords && { chords: moveChords(change.chords, back) }) });
+  }, [stored, store]);
+
+  const keys = useMemo(() => moveKeys(stored.keys, stored.transpose), [stored.keys, stored.transpose]);
+  const chords = useMemo(() => moveChords(stored.chords, stored.transpose), [stored.chords, stored.transpose]);
+  const chart = useMemo(() => ({ ...stored, keys, chords }), [stored, keys, chords]);
 
   const undo = useCallback(() => {
     if (!past.length) return;

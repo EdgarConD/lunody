@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, noteNear, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveKeys, movePlan, noteNames, noteNear, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -18,6 +18,29 @@ test("every chord survives being written and read back", () => {
 
 test("the menu offers every chord type once", () => {
   expect([...QUALITY_ORDER].sort()).toEqual(Object.keys(QUALITIES).sort());
+});
+
+test("a song in another key is written as in sheet music, also after its own key changes", () => {
+  const keys = [{ beat: 0, tonic: 6, mode: "major" as const }, { beat: 4, tonic: 7, mode: "major" as const }]; // Gb, then G
+  const chords = [chord(0, 6, "maj", 10), chord(1, 8, "min7"), chord(2, 1, "7"), chord(3, 2, "7#9"), chord(4, 7), chord(5, 11, "min9b5"), chord(6, 4, "7#5b9"), chord(7, 9, "7", 7)];
+  const written = (by: number) => [...moveKeys(keys, by).map(keyName), ...moveChords(chords, by).map((c) => chordName(c, keyAt(moveKeys(keys, by), c.beat)))].join(" ");
+  expect(written(0)).toBe("Gb mayor G mayor Gb/Bb Abm7 Db7 D7#9 G Bm9b5 E7#5b9 A7/G");
+  expect(written(1)).toBe("G mayor Ab mayor G/B Am7 D7 Eb7#9 Ab Cm9b5 F7#5b9 Bb7/Ab");
+  expect(written(-2)).toBe("E mayor F mayor E/G# F#m7 B7 C7#9 F Am9b5 D7#5b9 G7/F");
+  expect(written(4)).toBe("Bb mayor B mayor Bb/D Cm7 F7 Gb7#9 B D#m9b5 G#7#5b9 C#7/B");
+});
+
+test("moving a song and moving it back changes nothing", () => {
+  const chords = [chord(0, 11, "maj9", 3), { ...chord(1, 0), root: null, quality: "N" }];
+  for (let by = -11; by <= 11; by++) expect(moveChords(moveChords(chords, by), -by)).toEqual(chords);
+  expect(moveChords(chords, 0)).toBe(chords); // so what depends on it is not worked out again
+});
+
+test("the jazz version sounds in the new key at once, before its explanations are written again", () => {
+  const plan: Plan = { transpose: 1, answers: [], base: [chord(0, 0)], changes: [{ beat: 0, end: 4, kind: "seventh", options: [{ id: "maj7", level: 1, end: 4, chords: [chord(0, 0, "maj7", 4)], why: "", effect: "", limits: null }] }] };
+  expect(jazzChords(movePlan(plan, -3), [], [])).toEqual([chord(0, 9, "maj7", 1)]);
+  expect(jazzChords(movePlan(plan, -3), [0], [])).toEqual([chord(0, 9)]);
+  expect(movePlan(plan, -3).transpose).toBe(-2);
 });
 
 test("reads the usual alternative spellings", () => {
@@ -121,7 +144,7 @@ const place = (beat: number, end: number, ...options: Chord[]): Change => ({
   beat, end, kind: "seventh", options: options.map((c) => ({ id: c.quality, level: 1, end, why: "", effect: "", limits: null, chords: [c] })),
 });
 const plan: Plan = {
-  answers: [], base: [chord(0, 0), chord(4, 5)],
+  transpose: 0, answers: [], base: [chord(0, 0), chord(4, 5)],
   changes: [place(0, 4, chord(0, 0, "maj7"), chord(0, 0, "maj6")), place(2, 4, chord(2, 0, "7"))],
 };
 const jazz = (kept: number[], picks: Choice[] = []) => jazzChords(plan, kept, picks).map((c) => [c.beat, c.quality]);

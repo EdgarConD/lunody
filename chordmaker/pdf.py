@@ -7,7 +7,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
-from . import lettering
+from . import lettering, transpose
 from .harmony import chord_name, key_name, key_at, numbered_bars
 from .text import artist
 
@@ -44,7 +44,7 @@ def render(song: dict) -> bytes:
         lettering.draw(page, MARGIN, top + 2, lettering.shorten(lettering.runs(credit), 11, room), 11)
         top -= 16
     page.setFont("Text", 10)
-    page.drawString(MARGIN, top, f"Tonalidad: {key_name(keys[0])}     "
+    page.drawString(MARGIN, top, f"Tonalidad: {key_name(keys[0])}{f' (transpuesta {transpose.said(song)})' if transpose.distance(song) else ''}     "
                                  f"Tempo: {song['tempo']}     Compás: {song['beatsPerBar']}/4")
     y = top - 48
     width = room / BARS_PER_LINE

@@ -1,5 +1,5 @@
 """The chart as plain text, easy to correct by hand and to compare with what was detected."""
-from . import explain, reharmony
+from . import explain, reharmony, transpose
 from .harmony import chord_name, key_name, key_at, numbered_bars
 
 HELP = """\
@@ -88,5 +88,6 @@ def render(song: dict, notes: list[str] | None = None) -> str:
     keys = [key_name(k) + (f" desde el compás {bar_of[k['beat']]}" if k["beat"] else "") for k in song["keys"]]
     credit = artist(song)
     head = [f"Título: {song['title']}", *([f"Artista: {credit}"] if credit else []), f"Tonalidad: {', '.join(keys)}",
+            *([f"Transpuesta: {transpose.said(song)} respecto a la grabación"] if transpose.distance(song) else []),
             f"Pulsos por compás: {song['beatsPerBar']}", f"Tempo: {song['tempo']}"]
     return "\n".join([*head, "", HELP, "", *lines, "", *(corrections(song) if notes is None else notes), ""])

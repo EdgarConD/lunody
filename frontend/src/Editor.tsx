@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, otherNames, parseBeat, QUALITIES, QUALITY_ORDER, replaceAll, same, shortlist, type Chord, type Key, type KeyChange, type Named } from "./music";
+import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, moveChords, noteNames, otherNames, parseBeat, QUALITIES, QUALITY_ORDER, replaceAll, same, shortlist, type Chord, type Key, type KeyChange, type Named } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
 import { getOptions } from "./api";
 import { Sign } from "./Sign";
 import { playChord, playChords } from "./sound";
 
 interface Props {
-  songId: string; beats: number; beat: number; chords: Chord[]; keys: KeyChange[]; opensBar: boolean;
+  songId: string; transpose: number; beats: number; beat: number; chords: Chord[]; keys: KeyChange[]; opensBar: boolean;
   onKey: (key: Key | null) => void; onChange: (chords: Chord[]) => void; onPut: (...added: Chord[]) => void; onSplit: () => void; onConfirm: () => void; onOpenBar: () => void; onClose: () => void;
 }
 
-export function Editor({ songId, beats, beat, chords, keys, opensBar, onKey, onChange, onPut, onSplit, onConfirm, onOpenBar, onClose }: Props) {
+export function Editor({ songId, transpose, beats, beat, chords, keys, opensBar, onKey, onChange, onPut, onSplit, onConfirm, onOpenBar, onClose }: Props) {
   const key = keyAt(keys, beat);
   const names = noteNames(key);
   const change = keys.find((k) => k.beat === beat);
@@ -41,9 +41,9 @@ export function Editor({ songId, beats, beat, chords, keys, opensBar, onKey, onC
   useEffect(() => { setText(name); }, [name]);
   useEffect(() => {
     let stale = false;
-    getOptions(songId, beat, end).then((found) => { if (!stale) setLikeliest(found); }, (reason: Error) => { if (!stale) setFailed(reason.message); });
+    getOptions(songId, beat, end).then((found) => { if (!stale) setLikeliest(moveChords(found, transpose)); }, (reason: Error) => { if (!stale) setFailed(reason.message); });
     return () => { stale = true; };
-  }, [songId, beat, end]);
+  }, [songId, transpose, beat, end]);
 
   function apply(next: Pick<Chord, "root" | "quality" | "bass">) {
     if (everywhere && written) onChange(replaceAll(chords, written, next));
