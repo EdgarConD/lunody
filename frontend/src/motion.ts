@@ -24,13 +24,12 @@ const inSight = (elements: Iterable<HTMLElement>) => [...elements].filter((one) 
 /** The cover of a song in the library, if it can be seen. */
 const coverOf = (id: string): HTMLElement | undefined => inSight(document.querySelectorAll<HTMLElement>(`[data-song="${CSS.escape(id)}"] .frame`))[0];
 
-/** A copy of a cover goes over the page from one place to another. Into a song it fades there, and out of it the picture comes up on the color of the header. */
+/** A copy of a cover goes over the page from one place to another, on a block with the color of the header. The picture keeps its shape at the left while the block gets wider or narrower. Into a song it fades there, and out of it the picture comes up. */
 function fly(picture: Node, from: DOMRect, to: DOMRect, opens: boolean) {
   document.querySelector(".flight")?.remove();
   const block = document.createElement("div");
   block.className = "flight";
   block.append(picture);
-  block.querySelector("svg")?.setAttribute("preserveAspectRatio", "xMidYMid slice"); // it fills the block, as a photo does
   document.body.append(block);
   const at = ({ left, top, width, height }: DOMRect, radius: number): Keyframe => ({ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px`, borderRadius: `${radius}px` });
   const [small, large] = [6, 0];
