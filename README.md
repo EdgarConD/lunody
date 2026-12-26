@@ -9,7 +9,7 @@ Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a
 
 ## Cómo abrirlo
 
-- **Windows 10 u 11:** doble clic en `Harmoscope.exe`. La primera vez dice qué va a descargar (unos 190 MB: Python y los paquetes que analizan el audio) y lo guarda dentro de esta misma carpeta, sin permisos de administrador. Después abre la app en el navegador. Harmoscope sigue encendido mientras esa ventana esté abierta.
+- **Windows 10 u 11:** doble clic en `Harmoscope.exe`. La primera vez dice qué va a descargar (unos 190 MB: Python y los paquetes que analizan el audio) y lo guarda dentro de esta misma carpeta, sin permisos de administrador. Cuando está listo, "Abrir en el navegador" abre la app. Harmoscope sigue encendido mientras esa ventana esté abierta.
 - **Mac o Linux:** `./iniciar.sh`, con [Python](https://www.python.org/downloads/) 3.10 o posterior.
 
 En la computadora la dirección es <http://127.0.0.1:8765>.

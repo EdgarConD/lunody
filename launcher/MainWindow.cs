@@ -119,7 +119,7 @@ sealed class MainWindow : Form
         System.Threading.Tasks.Task.Run(() => Uninstaller.Register(app));
         var mine = server = new Server(app, Log);
         void when(Action act) => Later(() => { if (server == mine) act(); });
-        mine.Opened += () => when(() => { Running(mine); Go(mine.Url!); });
+        mine.Opened += () => when(() => Running(mine));
         mine.DevicesChanged += now => when(() => ShowDevices(now));
         mine.Taken += url => when(() => AlreadyThere(url));
         mine.Failed += () => when(() => Trouble("No se pudo abrir Harmoscope", () => T("Harmoscope se detuvo sin avisar.")));
