@@ -330,10 +330,15 @@ button, a, select, .beat { touch-action: manipulation; }
 .lyrics p { margin: 0; min-width: 0; line-height: 1.25; }
 .lyrics progress { display: block; width: 16rem; max-width: 100%; height: 0.35rem; margin-top: 0.35rem; accent-color: var(--amber); }
 /* A long line gets smaller letters before it is cut. The button beside it takes the rest. */
-.line { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-size: clamp(0.8rem, calc((100cqi - 3.8rem) / var(--letters) / 0.5), 1.45rem); font-stretch: 85%; }
+.line { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; font-size: clamp(0.8rem, calc((100cqi - var(--beside, 3.8rem)) / var(--letters) / 0.5), 1.45rem); font-stretch: 85%; transition: color 0.5s; }
 .line :is(button, span) { display: inline-block; padding: 0; border: 0; border-radius: 0; white-space: pre; line-height: 1.75rem; text-align: left; vertical-align: bottom; }
 .line b { display: block; height: 1.35rem; padding-right: 0.5rem; color: var(--petrol-light); font-size: 1.05rem; line-height: 1.35rem; font-weight: 700; font-stretch: 75%; }
 .line .now { color: var(--amber); }
+/* In an instrumental part the next line waits in a softer color, beside a wave that goes with the beat. The last beats before the voice fill it one by one, and the line lights up. */
+.line.waits { color: var(--petrol-light); }
+.wave { flex: none; align-self: flex-end; display: flex; align-items: flex-end; gap: 0.25rem; height: 2rem; padding-bottom: 0.4rem; }
+.wave i { width: 0.4rem; height: calc(0.4rem + 1.2rem * var(--height)); border-radius: 0.2rem; background: var(--petrol-light); }
+.wave .on { background: var(--amber); }
 .line span { margin-left: 0.7rem; }
 .lyrics .coming { flex: 1 1 0; align-self: flex-end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--petrol-light); font-size: 1.1rem; font-stretch: 85%; line-height: 1.75rem; }
 .correct { flex: none; margin-left: auto; display: grid; place-items: center; padding: 0.3rem 0.45rem; }
@@ -341,6 +346,16 @@ button, a, select, .beat { touch-action: manipulation; }
 .words { margin-top: 1rem; }
 .again { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .again p { flex-basis: 100%; }
+dialog:has(.ways) { width: min(46rem, calc(100vw - 2rem)); }
+.ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr)); gap: 1rem; margin: 1rem 0; }
+.ways section { display: flex; flex-direction: column; align-items: flex-start; gap: 0.7rem; padding: 1rem; border: 1px solid var(--line); border-radius: 6px; }
+.ways section > button { margin-top: auto; }
+.ways :is(h3, p, dl, dd) { margin: 0; }
+.ways h3 { font-size: 1.15rem; line-height: 1.2; }
+.ways dl { display: grid; gap: 0.45rem; }
+.ways dt { color: var(--soft); font-size: 0.95rem; }
+.ways dd { font-weight: 650; }
+dialog .note { margin: 0; color: var(--soft); font-size: 0.95rem; }
 
 /* With a video there are three columns above, and the player goes under all of them. */
 .with-video { grid-template-columns: 20rem minmax(0, 1fr) auto; }
@@ -576,8 +591,10 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 }
 @media (max-width: 700px) {
   /* The title, with what may come and go beside it, takes the first line. */
-  .lyrics:has(.primary) { flex-wrap: wrap; height: auto; }
-  .lyrics:has(.primary) p { order: 1; font-size: 0.85rem; }
+  .line { --beside: 6.4rem; } /* the wave too */
+  .lyrics p[role] { font-size: 0.85rem; }
+  .lyrics:has([role="alert"]) { flex-wrap: wrap; height: auto; }
+  .lyrics [role="alert"] { flex-basis: 100%; }
   .title { flex-basis: 3rem; }
   .top::before { content: ""; order: 1; flex-basis: 100%; margin-top: -0.4rem; }
   .versions, .options { order: 2; }
@@ -606,4 +623,8 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .stage { position: static; }
   .bar { scroll-margin-top: 2rem; }
 }
-@media (prefers-reduced-motion: reduce) { .working .staff i, .listening .staff i, .play.waiting::after { animation: none; } .climb { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .working .staff i, .listening .staff i, .play.waiting::after { animation: none; }
+  .climb, .line { transition: none; }
+  .wave i:not(.on) { height: 0.4rem; }
+}

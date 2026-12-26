@@ -1428,7 +1428,7 @@ def finished(client, url):
 def test_lyrics_are_written_corrected_and_kept(client, song, monkeypatch):
     url = f"/api/songs/{song['id']}/lyrics"
     before = client.get(url).json()
-    assert before["status"] == "none" and before["missing"]["hear"] > before["missing"]["place"] > 3e8
+    assert before["status"] == "none" and before["models"]["writer"]["missing"] > before["models"]["placer"]["missing"] == before["models"]["placer"]["size"] > 3e8
     heard, letters = heard_as("...solymar" + "." * 60)
 
     class Fake:
@@ -1456,9 +1456,36 @@ def test_lyrics_are_written_corrected_and_kept(client, song, monkeypatch):
     client.post(url, json={})
     found = finished(client, url)
     assert found["status"] == "failed" and found["error"] == "Sin internet." and len(found["lines"]) == 2  # what there was stays
+    dismissed = client.delete(f"{url}/work").json()
+    assert dismissed["status"] == "ready" and len(dismissed["lines"]) == 2
     client.put(url, json={"text": " "})
     assert finished(client, url)["lines"] == []
     assert client.get("/api/songs/000000000000/lyrics").status_code == 404
+
+
+def test_lyrics_can_be_stopped(tmp_path):
+    desk = lyrics.Desk(store.Store(tmp_path), lambda song: [])
+    first, second = "a" * 12, "b" * 12
+    for name in (first, second):
+        (tmp_path / name).mkdir()
+    started, free = Event(), Event()
+
+    def work(song_id):
+        started.set()
+        free.wait(10)
+        desk.tell(song_id, "words", 0.5)
+        return {"lines": []}
+
+    desk.begin(first, work)
+    desk.begin(second, work)
+    assert started.wait(10)
+    desk.stop(second)  # it was waiting for its turn, so there is nothing to wait for
+    assert second not in desk.jobs
+    desk.stop(first)
+    assert desk.jobs[first]["step"] == "stopping"
+    free.set()
+    desk.listening.shutdown()
+    assert not desk.jobs and not desk.saved(first) and not desk.saved(second)
 
 
 def test_a_correction_does_not_wait_for_another_song(tmp_path):

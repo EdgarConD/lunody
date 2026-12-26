@@ -3,15 +3,18 @@ import { lastAtOrBefore } from "./music";
 /** Start and end in seconds of the recording, and the text with the space after it. Put together, the words of a line are the line. */
 export type Word = [start: number, end: number, text: string];
 export type Line = Word[];
-export type Step = "queue" | "download" | "voice" | "letters" | "words" | "placing";
+export type Step = "queue" | "download" | "voice" | "letters" | "words" | "placing" | "stopping";
 export interface Lyrics {
   /** `failed` can come with the lyrics there were before. */
   status: "none" | "working" | "ready" | "failed";
   step?: Step; part?: number; error?: string;
+  /** Bytes of the download that is going on. */
+  size?: number;
   source: "heard" | "written" | null; language: string | null; lines: Line[];
-  /** Bytes to download before the app can write lyrics by itself, or place the ones it is given. */
-  missing: { hear: number; place: number };
+  /** The model that finds the moment of each word is always needed; the other one, only for the app to write the lyrics. In bytes. */
+  models: { placer: Model; writer: Model };
 }
+export interface Model { size: number; missing: number }
 
 /** In the order they are offered: first the ones the app was tried with. */
 export const LANGUAGES: [code: string, name: string][] = [
@@ -22,6 +25,8 @@ export const LANGUAGES: [code: string, name: string][] = [
 ];
 
 const RESTS = 1.5; // seconds after a line before the next one takes its place, so there is time to read it
+const INSTRUMENTAL = 5; // seconds without voice that make an instrumental part
+export const COUNT = 4; // beats before the voice that are counted
 const ALMOST = 0.12; // seconds: a chord this close before a word belongs to it
 
 const startOf = (line: Line) => line[0][0];
@@ -31,6 +36,32 @@ const endOf = (line: Line) => line[line.length - 1][1];
 export function lineAt(lines: Line[], time: number): number {
   const at = lastAtOrBefore(lines, time, startOf);
   return at + 1 < lines.length && time > endOf(lines[at]) + RESTS ? at + 1 : at;
+}
+
+/** In an instrumental part, the second when the voice comes back, or Infinity if it does not. */
+export function voiceAfter(lines: Line[], time: number, duration: number): number | null {
+  const at = lastAtOrBefore(lines, time, startOf);
+  const before = startOf(lines[at]) <= time;
+  const from = before ? endOf(lines[at]) + RESTS : 0;
+  const next = before ? lines[at + 1] : lines[0];
+  const to = next ? startOf(next) : Infinity;
+  return time >= from && time < to && Math.min(to, duration) - from >= INSTRUMENTAL - RESTS ? to : null;
+}
+
+/** How many of the last beats before the voice have sounded, or -1 while it is not time to count. */
+export function counted(beats: number[], voice: number, time: number): number {
+  if (voice === Infinity) return -1;
+  const enters = lastAtOrBefore(beats, voice + ALMOST, (beat) => beat);
+  const sounded = lastAtOrBefore(beats, time + 0.02, (beat) => beat) - (enters - COUNT);
+  return time < beats[0] || sounded < 0 ? -1 : Math.min(sounded + 1, COUNT);
+}
+
+/** How high each bar of the wave is, from 0 to 1. It goes with the beat, so it also stops and slows down with the song. */
+export function wave(beats: number[], time: number): number[] {
+  const at = lastAtOrBefore(beats, time, (beat) => beat);
+  const length = (beats[at + 1] ?? beats[at] + 0.5) - beats[at];
+  const phase = (at + Math.max(0, Math.min(1, (time - beats[at]) / length))) / 2;
+  return Array.from({ length: COUNT }, (_, i) => 0.5 + 0.5 * Math.cos(2 * Math.PI * (phase - i / COUNT)));
 }
 
 /** The word that is sung, or -1. */
@@ -64,14 +95,23 @@ export function sizeOf(bytes: number): string {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`;
 }
 
-export function progress({ step, part = 0, missing }: Lyrics): string {
+/** What a way of having lyrics takes from the disk. */
+export function room(...models: Model[]): string {
+  const size = models.reduce((sum, model) => sum + model.size, 0);
+  const missing = models.reduce((sum, model) => sum + model.missing, 0);
+  if (!missing) return `${sizeOf(size)}, ya descargados`;
+  return missing < size ? `${sizeOf(size)}: faltan ${sizeOf(missing)} por descargar` : `${sizeOf(size)}, se descargan una sola vez`;
+}
+
+export function progress({ step, part = 0, size = 0 }: Lyrics): string {
   const done = `${Math.round(part * 100)} %`;
   switch (step) {
-    case "download": return `Descargando lo que hace falta para la letra: ${done}. Solo pasa una vez, y mientras puedes usar la app.`;
+    case "download": return `Descargando ${sizeOf(size)}: ${done}. Solo pasa una vez, y mientras puedes usar la app.`;
     case "voice": return "Separando la voz de la música…";
     case "letters": return `Escuchando la voz: ${done}`;
     case "words": return `Escribiendo la letra: ${done}`;
     case "placing": return "Buscando cuándo se canta cada palabra…";
-    default: return missing.hear ? "Preparando la descarga…" : "Esperando a que termine la letra de otra canción…";
+    case "stopping": return "Deteniendo…";
+    default: return "Esperando a que termine la letra de otra canción…";
   }
 }

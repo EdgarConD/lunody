@@ -3,7 +3,7 @@ import json
 import re
 import unicodedata
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
 
@@ -170,6 +170,10 @@ def tidy(line: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]
     return [*line[:-1], (last[0], last[1], text)]
 
 
+class Stopped(Exception):
+    """The person does not want it any more."""
+
+
 class Desk:
     """Listens to one song at a time, because each takes all the processor and over two gigabytes of memory. A correction needs neither, so it does not wait."""
 
@@ -177,6 +181,7 @@ class Desk:
         self.store, self.sung = store, sung
         self.weights = store.root / WEIGHTS
         self.jobs: dict[str, dict] = {}
+        self.turns: dict[str, Future] = {}
         self.lock = Lock()
         self.listening, self.placing = ThreadPoolExecutor(1, "lyrics"), ThreadPoolExecutor(1, "placing")
 
@@ -185,7 +190,7 @@ class Desk:
             if self.jobs.get(song_id, {}).get("status") == "working":
                 raise HTTPException(409, "Ya se está escribiendo la letra de esta canción.")
             self.jobs[song_id] = {"status": "working", "step": "queue", "part": 0}
-        (self.placing if light else self.listening).submit(self.run, song_id, work)
+            self.turns[song_id] = (self.placing if light else self.listening).submit(self.run, song_id, work)
 
     def run(self, song_id: str, work: Callable[[str], dict]) -> None:
         try:
@@ -194,17 +199,31 @@ class Desk:
             draft.write_text(json.dumps(found, ensure_ascii=False), "utf-8")
             swap(draft, draft.with_name(LYRICS))
             self.jobs.pop(song_id, None)
+        except Stopped:
+            self.jobs.pop(song_id, None)
         except Exception as problem:
             reason = str(problem) if isinstance(problem, weights.NoWeights) else "No se pudo escribir la letra de esta canción. Cierra otros programas y vuelve a intentarlo."
             if isinstance(problem, MemoryError) or "alloc" in str(problem).lower():
                 reason = "No hay memoria suficiente para escribir la letra. Cierra otros programas y vuelve a intentarlo."
             self.jobs[song_id] = {"status": "failed", "error": reason}
 
-    def tell(self, song_id: str, step: str, part: float = 0) -> None:
-        self.jobs[song_id] = {"status": "working", "step": step, "part": round(part, 3)}
+    def tell(self, song_id: str, step: str, part: float = 0, **more) -> None:
+        with self.lock:
+            if self.jobs[song_id].get("step") == "stopping":
+                raise Stopped
+            self.jobs[song_id] = {"status": "working", "step": step, "part": round(part, 3), **more}
+
+    def stop(self, song_id: str) -> None:
+        """The work ends the next time it tells how it goes. What was downloaded stays. A failure is just forgotten."""
+        with self.lock:
+            if self.jobs.get(song_id, {}).get("status") == "working" and not self.turns[song_id].cancel():
+                self.jobs[song_id] = {"status": "working", "step": "stopping"}
+            else:
+                self.jobs.pop(song_id, None)
 
     def fetch(self, song_id: str, *names: str) -> None:
-        weights.fetch(self.weights, names, lambda part: self.tell(song_id, "download", part))
+        size = weights.missing(self.weights, *names)
+        weights.fetch(self.weights, names, lambda part: self.tell(song_id, "download", part, size=size))
 
     def voice(self, song_id: str) -> np.ndarray:
         import librosa  # slow to import
@@ -271,7 +290,8 @@ class Desk:
         job = self.jobs.get(song_id, {})
         saved = self.saved(song_id)
         return {"status": "ready" if saved else "none", "lines": [], "language": None, "source": None, **saved, **job,
-                "missing": {"hear": weights.missing(self.weights, "placer", "writer"), "place": weights.missing(self.weights, "placer")}}
+                "models": {name: {"size": sum(size for size, _ in files.values()), "missing": weights.missing(self.weights, name)}
+                           for name, (_, _, files) in weights.FOLDERS.items()}}
 
 
 def routes(store: Store, sung: Callable[[dict], list[dict]]) -> APIRouter:
@@ -294,6 +314,12 @@ def routes(store: Store, sung: Callable[[dict], list[dict]]) -> APIRouter:
     def give(song_id: str, given: Given):
         store.load(song_id)
         desk.begin(song_id, lambda song: desk.lay(song, given.text), light=(store.folder(song_id) / LETTERS).is_file())
+        return desk.state(song_id)
+
+    @router.delete("/{song_id}/lyrics/work")
+    def stop(song_id: str):
+        store.load(song_id)
+        desk.stop(song_id)
         return desk.state(song_id)
 
     return router

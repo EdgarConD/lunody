@@ -5,7 +5,7 @@ import { Diagrams, InstrumentChoice, savedInstrument, type Instrument } from "./
 import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
-import { LyricsRow } from "./LyricsRow";
+import { LyricsOptions, LyricsRow } from "./LyricsRow";
 import { KeyMenu } from "./KeyMenu";
 import { Analysis, Legend, LevelChoice, Proposal } from "./Jazz";
 import { Menu } from "./Menu";
@@ -15,6 +15,7 @@ import { Player } from "./player";
 import { follow, playChord, setChordLevel, setRecordingLevel, setSound, wake } from "./sound";
 import { SOUNDS, type Sound } from "./sounds";
 import { useChart } from "./useChart";
+import { useLyrics } from "./useLyrics";
 import { Voice } from "./Voice";
 
 const SPEEDS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
@@ -56,9 +57,9 @@ function savedSound(): Sound {
 
 const NO_SOUND = "No se pudo cargar el sonido de los acordes, así que siguen con el de antes. Comprueba que Chord Maker siga abierto y vuelve a elegirlo en Opciones.";
 
-function savedShown(what: "voice" | "lyrics"): boolean {
+function savedVoice(): boolean {
   try {
-    return localStorage.getItem(what) !== "off";
+    return localStorage.getItem("voice") !== "off";
   } catch {
     return true;
   }
@@ -85,8 +86,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [found, setPlan] = useState<Plan | null>(null);
   const [heard, setMelody] = useState<SungNote[] | null>(null);
   const [unheard, setUnheard] = useState(false);
-  const [showVoice, setShowVoice] = useState(() => savedShown("voice"));
-  const [showLyrics, setShowLyrics] = useState(() => savedShown("lyrics"));
+  const [showVoice, setShowVoice] = useState(savedVoice);
+  const lyrics = useLyrics(song.id);
   const [instrument, setInstrument] = useState(savedInstrument);
   const [levels, setLevels] = useState(savedLevels);
   const withChords = levels.chords > 0;
@@ -401,11 +402,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                     <input type="checkbox" checked={showVoice} onChange={(e) => { setShowVoice(e.target.checked); remember("voice", e.target.checked ? "on" : "off"); }} />
                     Ver las notas de la voz
                   </label>
-                  <label className="check">
-                    <input type="checkbox" checked={showLyrics} onChange={(e) => { setShowLyrics(e.target.checked); remember("lyrics", e.target.checked ? "on" : "off"); }} />
-                    Ver la letra
-                  </label>
                 </section>
+                <LyricsOptions desk={lyrics} close={close} />
                 <section>
                   <h3>Apariencia</h3>
                   <AppearanceChoice />
@@ -457,7 +455,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             </span>
           )}
         </div>
-        {showLyrics && <LyricsRow songId={song.id} time={time} duration={duration} changes={changes} onSeek={visit} />}
+        <LyricsRow desk={lyrics} time={time} duration={duration} beats={beats} changes={changes} onSeek={visit} />
         {error && <p className="error" role="alert">{error}</p>}
         {status === "conflict" && (
           <p className="error" role="alert">

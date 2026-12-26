@@ -97,6 +97,8 @@ const json = (method: string, body: object): RequestInit => ({ method, headers: 
 export const getLyrics = (id: string): Promise<Lyrics> => call(`/${id}/lyrics`).then((r) => r.json());
 /** Has the app write the lyrics from the voice. It answers at once and works on; without a language it finds out by itself. */
 export const hearLyrics = (id: string, language: string | null): Promise<Lyrics> => call(`/${id}/lyrics`, json("POST", { language })).then((r) => r.json());
+/** Leaves the work half done, or forgets why it failed. The lyrics there were stay. */
+export const stopLyrics = (id: string): Promise<Lyrics> => call(`/${id}/lyrics/work`, { method: "DELETE" }).then((r) => r.json());
 /** Gives the lyrics written by a person, to find when each word is sung. */
 export const giveLyrics = (id: string, text: string): Promise<Lyrics> => call(`/${id}/lyrics`, json("PUT", { text })).then((r) => r.json());
 
