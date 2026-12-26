@@ -1,4 +1,5 @@
 """Harmoscope: detect, correct and export the chords of a song."""
 NAME = "Harmoscope"
 REPOSITORY = "github.com/EdgarConD/harmoscope"
-__version__ = "0.40.0"
+DONATIONS = "ko-fi.com/edgarcond"
+__version__ = "0.41.0"

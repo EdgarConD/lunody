@@ -1,0 +1,75 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace Harmoscope;
+
+/// <summary>The folder of the app: where its things are and what it says about itself.</summary>
+sealed class App
+{
+    public readonly string Folder;
+    readonly string about = "", project = "";
+
+    public App(string folder)
+    {
+        Folder = folder;
+        if (!File.Exists(At("chordmaker", "__init__.py")) || !File.Exists(At("pyproject.toml"))) return;
+        about = File.ReadAllText(At("chordmaker", "__init__.py"));
+        project = File.ReadAllText(At("pyproject.toml"));
+    }
+
+    public bool Exists => about != "";
+    public string Version => Said("__version__");
+    public string Repository => "https://" + Said("REPOSITORY");
+    public string Donations => "https://" + Said("DONATIONS");
+    public string Python => At(".venv", "Scripts", "python.exe");
+
+    /// <summary>Written when everything was installed. It says which packages those were, to know when a new version needs others.</summary>
+    string Stamp => At(".venv", "listo");
+    public bool Installed => File.Exists(Python) && File.Exists(Stamp);
+    public bool UpToDate => Installed && File.ReadAllText(Stamp).Trim() == Needs;
+    public void MarkInstalled() => File.WriteAllText(Stamp, Needs);
+
+    string Needs
+    {
+        get
+        {
+            using var hash = SHA256.Create();
+            var packages = Regex.Match(project, @"^dependencies = \[.*?^\]", RegexOptions.Multiline | RegexOptions.Singleline).Value;
+            return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(packages.Replace("\r", "")))).Replace("-", "").ToLowerInvariant();
+        }
+    }
+
+    /// <summary>The songs of the person, as default_data() in server.py says.</summary>
+    public static string Songs
+    {
+        get
+        {
+            var chosen = Environment.GetEnvironmentVariable("CHORD_MAKER_DATA");
+            return string.IsNullOrEmpty(chosen) ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Chord Maker") : chosen;
+        }
+    }
+
+    /// <summary>Whether the person lets other devices in. It is remembered for the next time.</summary>
+    public static bool Devices
+    {
+        get => File.Exists(DevicesFile);
+        set
+        {
+            try
+            {
+                Directory.CreateDirectory(Songs);
+                if (value) File.WriteAllText(DevicesFile, "");
+                else File.Delete(DevicesFile);
+            }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { } // it only means asking again next time
+        }
+    }
+
+    static string DevicesFile => Path.Combine(Songs, "other-devices");
+
+    public string At(params string[] parts) => Path.Combine(Folder, Path.Combine(parts));
+    string Said(string name) => Regex.Match(about, $"^{name} = \"(.*)\"", RegexOptions.Multiline).Groups[1].Value;
+}

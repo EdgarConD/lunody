@@ -3,8 +3,11 @@ import ipaddress
 import socket
 
 
+HOTSPOT = "192.168.137.1"  # this computer, for the devices that use the wifi it shares from Windows
+
+
 def lan_addresses() -> list[str]:
-    """This computer's private addresses, the one that reaches the router first."""
+    """This computer's private addresses where another device can find it, the one that reaches the router first."""
     found = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         try:
@@ -16,7 +19,12 @@ def lan_addresses() -> list[str]:
         found += socket.gethostbyname_ex(socket.gethostname())[2]
     except OSError:
         pass
-    return [ip for ip in dict.fromkeys(found) if is_lan(ip)]
+    return reachable([ip for ip in dict.fromkeys(found) if is_lan(ip)])
+
+
+def reachable(addresses: list[str]) -> list[str]:
+    """Without the networks that exist only inside this computer, such as those of WSL, Docker or a virtual machine: there it is the router itself, the number 1."""
+    return [ip for ip in addresses if not ip.endswith(".1") or ip == HOTSPOT] or addresses[:1]
 
 
 def is_lan(host: str) -> bool:

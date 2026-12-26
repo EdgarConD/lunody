@@ -1,7 +1,6 @@
 {
   " ": " ",
   ", ": ", ",
-  " o ": " or ",
   "Añadir desde un enlace": "Add from a link",
   "Enlaces, uno por línea": "Links, one per line",
   "https://…/cancion.mp3": "https://…/song.mp3",
@@ -346,7 +345,7 @@
   "a tono {n} %": "in tune {n}%",
   "Oye la canción. Con audífonos te sigue mejor.": "It hears the song. With headphones it follows you better.",
   "La primera vez avisa que no conoce la página, porque la hace tu propia computadora: toca \"Mostrar detalles\" y luego \"visitar este sitio web\".": "The first time it warns that it does not know the page, because your own computer makes it: tap \"Show Details\" and then \"visit this website\".",
-  "Cierra Harmoscope en la computadora y ábrelo otra vez con iniciar-ipad.bat.": "Close Harmoscope on the computer and open it again with iniciar-ipad.bat.",
+  "Cierra Harmoscope en la computadora y ábrelo otra vez.": "Close Harmoscope on the computer and open it again.",
   "Abrir la conexión segura": "Open the secure connection",
   "Escuchando la voz": "Listening to the voice",
   "Faltan las notas de la voz": "The voice notes are missing",

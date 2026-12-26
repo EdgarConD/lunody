@@ -2,21 +2,25 @@ import ast
 import hashlib
 import io
 import json
+import os
 import re
+import socket
 import ssl
 import subprocess
+import sys
 import time
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
 
+import httpx
 import imageio_ffmpeg
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, notes, opportunities, pdf, placer, refine, reharmony, secure, store, text, translate, transpose, underlay, weights, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, network, notes, opportunities, pdf, placer, refine, reharmony, secure, server, store, text, translate, transpose, underlay, weights, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1859,6 +1863,77 @@ def test_the_https_address_keeps_its_certificate_until_the_address_changes(tmp_p
 def test_the_page_knows_where_its_https_address_is(tmp_path):
     ask = lambda **how: TestClient(create_app(tmp_path, 8765, **how), base_url="http://127.0.0.1:8765").get("/api/network").json()["secure"]
     assert [ask(), ask(lan=True), ask(lan=True, secure=True)] == [None, None, 8766]
+
+
+def test_other_devices_have_one_address_that_opens_and_closes(tmp_path, monkeypatch):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    monkeypatch.setattr(door, "lan_addresses", lambda: ["127.0.0.2", "127.0.0.3"])  # this computer too, without needing a network
+    monkeypatch.setattr(network, "is_lan", lambda host: host.startswith("127.0.0.") and host != "127.0.0.1")
+    monkeypatch.setattr(server, "is_lan", network.is_lan)
+    app = create_app(tmp_path, port)
+    way = door.Door(app, tmp_path, port)
+    trust = ssl.create_default_context()
+    ask = lambda url: httpx.get(url, verify=trust, trust_env=False)
+    for _ in range(2):  # it can open again after closing
+        way.open()
+        assert way.addresses == [f"https://127.0.0.2:{port + 1}", f"https://127.0.0.3:{port + 1}"] and not way.problem
+        trust.load_verify_locations(tmp_path / "secure" / "certificate.pem")
+        assert ask(way.addresses[0] + "/api/version").status_code == 200
+        old = ask(f"http://127.0.0.2:{port}/api/version?a=1")  # what people saved from before
+        assert (old.status_code, old.headers["location"]) == (307, f"https://127.0.0.2:{port + 1}/api/version?a=1")
+        way.close()
+        assert way.addresses == []
+        with pytest.raises(httpx.ConnectError):
+            ask(f"https://127.0.0.2:{port + 1}/api/version")
+    # Without a certificate the app still opens, by http.
+    monkeypatch.setattr(secure, "certificate", lambda *_: 1 / 0)
+    way.open()
+    assert way.addresses[0] == f"http://127.0.0.2:{port}" and way.problem
+    assert ask(way.addresses[0] + "/api/version").status_code == 200
+    way.close()
+
+
+def test_the_networks_inside_the_computer_are_not_offered():
+    assert network.reachable(["192.168.3.20", "172.30.176.1"]) == ["192.168.3.20"]  # the wifi, and the one of WSL
+    assert network.reachable(["192.168.3.20", "10.0.0.7", network.HOTSPOT]) == ["192.168.3.20", "10.0.0.7", network.HOTSPOT]
+    assert network.reachable(["172.30.176.1"]) == ["172.30.176.1"] and network.reachable([]) == []
+
+
+def test_the_window_opens_the_app_lets_devices_in_and_turns_it_off(tmp_path):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    start = lambda: subprocess.Popen([sys.executable, "-m", "chordmaker", "--window", "--no-browser", "--port", str(port)], text=True,
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**os.environ, "CHORD_MAKER_DATA": str(tmp_path)})
+    app = start()
+    hear = lambda: json.loads(app.stdout.readline())
+    assert hear() == {"url": f"http://127.0.0.1:{port}"}
+    assert hear() == {"devices": False, "address": None, "others": [], "qr": [], "problem": ""}
+    second = start()
+    assert json.loads(second.communicate(timeout=60)[0]) == {"taken": f"http://127.0.0.1:{port}"}
+    app.stdin.write("devices on\n")
+    app.stdin.flush()
+    now = hear()
+    if now["address"]:  # there may be no network here
+        assert now["address"].startswith("https://") and {len(row) for row in now["qr"]} == {len(now["qr"])}
+    app.stdin.close()  # as when the window ends, also if it is all of a sudden
+    assert app.wait(10) == 0
+
+
+def test_the_program_for_windows_says_everything_in_three_languages():
+    """It has its own texts, because it runs before there is any Python."""
+    folder = Path(__file__).parents[1] / "launcher"
+    text = r'"((?:[^"\\]|\\.)+)"'
+    book = (folder / "Texts.cs").read_text("utf-8")
+    known = set(re.findall(r"\[" + text + r"\] =", book))
+    code = "".join(path.read_text("utf-8") for path in folder.glob("*.cs") if path.name != "Texts.cs")
+    assert set(re.findall(r"\bT\(" + text, code)) <= known
+    assert not {said for said in known if f'"{said}"' not in code}
+    for name in ("REPOSITORY", "DONATIONS", "__version__"):
+        assert f'Said("{name}")' in code
+        assert re.search(f'^{name} = ".+"$', Path(network.__file__).with_name("__init__.py").read_text("utf-8"), re.M)
 
 
 def texts_of_the_code():

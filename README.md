@@ -9,19 +9,20 @@ Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a
 
 ## Cómo abrirlo
 
-Necesitas [Python](https://www.python.org/downloads/) 3.10 o posterior. En Windows, marca "Add python.exe to PATH" al instalarlo.
+- **Windows 10 u 11:** doble clic en `Harmoscope.exe`. La primera vez dice qué va a descargar (unos 190 MB: Python y los paquetes que analizan el audio) y lo guarda dentro de esta misma carpeta, sin permisos de administrador. Después abre la app en el navegador. Harmoscope sigue encendido mientras esa ventana esté abierta.
+- **Mac o Linux:** `./iniciar.sh`, con [Python](https://www.python.org/downloads/) 3.10 o posterior.
 
-- **Windows:** doble clic en `iniciar.bat`.
-- **Mac o Linux:** `./iniciar.sh`
-
-La primera vez descarga lo que necesita. Después se abre solo en el navegador, en <http://127.0.0.1:8765>.
+En la computadora la dirección es <http://127.0.0.1:8765>.
 Tus canciones y correcciones se guardan en la carpeta `Chord Maker` de tu usuario, que conserva el primer nombre de la app para no mover lo que ya tienes.
+
+`Harmoscope.exe` tiene que quedarse en esta carpeta, porque abre los archivos que tiene al lado; para tenerlo en el escritorio, crea un acceso directo. No lleva firma digital, así que Windows puede avisar que no conoce al editor si lo descargaste de internet. Su código está en `launcher/`.
 
 ### En el iPad o el teléfono
 
-Abre `iniciar-ipad.bat` (en Mac o Linux, `./iniciar.sh --lan`). La ventana muestra una dirección como `http://192.168.1.20:8765`;
-escríbela en Safari con el iPad en el mismo wifi. Debajo sale otra que empieza con `https`, para cantar con el micrófono del iPad. Si Windows pregunta por el firewall, permite las redes privadas.
-Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus canciones.
+En la ventana de Harmoscope, activa "Permitir otros dispositivos de mi wifi" y apunta la cámara del iPad al código, o escribe la dirección que sale al lado. En Mac o Linux, `./iniciar.sh --lan` la muestra. Si Windows pregunta por el firewall, permite las redes privadas.
+
+Es una sola dirección, y empieza con `https` porque los navegadores solo prestan el micrófono en páginas seguras. La primera vez Safari avisa que la conexión no es privada, porque el certificado lo hace tu propia computadora y nadie más responde por él: toca "Mostrar detalles" y luego "visitar este sitio web". Puede volver a avisar si tu computadora cambia de dirección en el wifi. Las direcciones `http` de versiones anteriores llevan a la nueva.
+Mientras esté activado, cualquiera en tu red puede ver y cambiar tus canciones.
 
 ## Cómo se usa
 
@@ -40,7 +41,6 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
   - **Acordes:** la hoja. En cada compás eliges "Nombre", "Piano" o "Guitarra". Con "Nombre", el diagrama del acorde que suena sale arriba, entre su nombre y la voz. Con las otras dos, cada acorde lleva su dibujo debajo del nombre, en gris hasta que llega su compás. Un acorde que dura un pulso tiene tanto sitio como uno que dura tres, y donde hay muchos acordes seguidos esos cuatro compases se escriben en dos líneas o más, para que los dibujos se puedan leer.
   - **Voz:** las notas que se cantan en grande, con la letra y los acordes debajo, y el diagrama del acorde que suena en la esquina. Cuando viene un cambio grande de notas, la vista se aleja antes para que quepan todas, y se vuelve a acercar cuando el rango baja.
 - **Cantar con el micrófono:** en Voz, el botón del micrófono lo prende, y su luz roja se ilumina mientras escucha. Una línea dibuja las notas que haces, encima de las del cantante. Es rosa cuando vas a tono, a medio tono o menos y en cualquier octava; si cambias de octava, la línea entera se acomoda en menos de un segundo. El sonido se escucha en el momento y no se guarda ni sale de tu navegador; el micrófono se apaga al salir de la vista. Con audífonos te sigue mejor. Por bocinas, la app nota que el micrófono oye la canción, te lo dice y dibuja solo lo que suena más fuerte que ella; si está muy alta, pierde parte de tu voz.
-- **El micrófono en el iPad o el teléfono:** los navegadores solo lo prestan en páginas seguras, así que `iniciar-ipad.bat` abre también una dirección que empieza con `https`. Al tocar el micrófono en la normal, la app te ofrece ir a la segura. La primera vez Safari avisa que la conexión no es privada, porque el certificado lo hace tu propia computadora y nadie más responde por él: toca "Mostrar detalles" y luego "visitar este sitio web". Puede volver a avisar si tu computadora cambia de dirección en el wifi.
 - **Con voz o sin voz:** en Voz, "Cantante", en "Opciones", quita al cantante de la grabación. La primera vez en cada canción tarda unos segundos, y puede quedar algo de la voz o faltar algo de la música.
 - **Tocar encima:** en "Sonido", dentro de "Opciones", cambia la velocidad sin cambiar el tono y repite los compases que elijas: "Repetir", "Desde este compás", y luego ajusta cuáles junto al reproductor. Ahí también están los volúmenes de la música y de los acordes, que son los mismos en Original y en Jazz; con "Acordes" en cero solo suena la canción. En "Suenan a" eliges con qué suenan: piano de cola, piano eléctrico, órgano, guitarra, cuerdas o el sonido sencillo. La barra espaciadora reproduce y pausa, también después de hacer clic en un compás o en un botón. Si el botón de reproducir tiene un anillo que gira, está esperando el sonido.
 - **Cambiar de tono:** el botón con el tono de la canción, como `Db` o `Bm`, ofrece los doce tonos. Se mueven los acordes, los bajos, las notas de la voz, la versión jazz y la grabación, sin cambiar la velocidad, y también lo que exportas. Si la canción cambia de tonalidad a la mitad, ese cambio se conserva. Lo guardado sigue en el tono de la grabación: para volver, elige "original". La primera vez en cada tono la música tarda un poco en sonar, y la voz suena menos natural cuanto más la alejas.
@@ -111,9 +111,10 @@ pytest
 python -m chordmaker --no-browser     # servidor
 cd frontend && npm install && npm run dev   # interfaz con recarga automática
 npm test && npm run build                   # la compila en chordmaker/web
+dotnet build launcher -c Release      # Harmoscope.exe, también desde Mac o Linux
 ```
 
-Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`).
+Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`). El programa que la abre en Windows es C# (`launcher/`), sobre el .NET Framework que Windows ya trae; habla con Python por su entrada y su salida (`chordmaker/window.py`).
 Los colores están solo al principio de `frontend/src/style.css`, una lista para claro y otra para oscuro; `npm test` avisa si una regla usa un color suelto o si un texto no se lee bien.
 Los textos están en español en el código, dentro de `tr("…")`, y sus traducciones en `chordmaker/translations/` y `frontend/src/translations/`, un archivo por idioma. Al cambiar un texto hay que cambiarlo también ahí: si falta uno, no compila o fallan las pruebas. Para añadir un idioma, pon sus dos archivos y su nombre en `frontend/src/translate.ts`.
 La grabación suena por Web Audio, con el mismo reloj que los acordes (`frontend/src/player.ts`): el servidor la decodifica y la página pide las muestras por tramos.

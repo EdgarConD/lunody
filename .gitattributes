@@ -1,5 +1,4 @@
 * text=auto eol=lf
-*.bat text eol=crlf
 *.npz binary
 *.bin binary
 *.wasm binary
@@ -7,3 +6,5 @@
 *.ttf binary
 *.woff2 binary
 chordmaker/web/** -diff
+*.exe binary
+*.ico binary

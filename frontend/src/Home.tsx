@@ -162,7 +162,7 @@ export function Home({ notice }: { notice: string }) {
   );
   // On the iPad itself there is nothing to connect.
   const network = addresses.length > 0 && !addresses.some((address) => address.includes(`//${location.hostname}:`)) && (
-    <p className="network">{tr("En el iPad, con el mismo wifi, abre")} <b>{addresses.join(tr(" o "))}</b></p>
+    <p className="network">{tr("En el iPad, con el mismo wifi, abre")} <b>{addresses[0]}</b></p>
   );
   const problem = (
     <>

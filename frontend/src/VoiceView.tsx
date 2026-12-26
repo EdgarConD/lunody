@@ -87,7 +87,7 @@ function Problem({ singer: { problem, insecure } }: { singer: Singer }) {
   useEffect(() => { if (insecure) getSecurePage().then(setPage, () => undefined); }, [insecure]);
   return (
     <div className="notice" role="alert">
-      <p>{joined(problem, page ? tr("La primera vez avisa que no conoce la página, porque la hace tu propia computadora: toca \"Mostrar detalles\" y luego \"visitar este sitio web\".") : insecure && tr("Cierra Harmoscope en la computadora y ábrelo otra vez con iniciar-ipad.bat."))}</p>
+      <p>{joined(problem, page ? tr("La primera vez avisa que no conoce la página, porque la hace tu propia computadora: toca \"Mostrar detalles\" y luego \"visitar este sitio web\".") : insecure && tr("Cierra Harmoscope en la computadora y ábrelo otra vez."))}</p>
       {page && <button className="primary" onClick={() => location.assign(page)}>{tr("Abrir la conexión segura")}</button>}
     </div>
   );

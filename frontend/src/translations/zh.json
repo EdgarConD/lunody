@@ -1,7 +1,6 @@
 {
   " ": "",
   ", ": "、",
-  " o ": " 或 ",
   "Añadir desde un enlace": "从链接添加",
   "Enlaces, uno por línea": "链接，每行一个",
   "https://…/cancion.mp3": "https://…/song.mp3",
@@ -346,7 +345,7 @@
   "a tono {n} %": "音准 {n}%",
   "Oye la canción. Con audífonos te sigue mejor.": "麦克风听到了歌曲。戴上耳机跟踪更准。",
   "La primera vez avisa que no conoce la página, porque la hace tu propia computadora: toca \"Mostrar detalles\" y luego \"visitar este sitio web\".": "第一次会提示不认识该网页，因为它由你自己的电脑提供：请点“显示详细信息”，再点“访问此网站”。",
-  "Cierra Harmoscope en la computadora y ábrelo otra vez con iniciar-ipad.bat.": "请在电脑上关闭 Harmoscope，并用 iniciar-ipad.bat 重新打开。",
+  "Cierra Harmoscope en la computadora y ábrelo otra vez.": "请在电脑上关闭 Harmoscope，然后重新打开。",
   "Abrir la conexión segura": "打开安全连接",
   "Escuchando la voz": "正在听人声",
   "Faltan las notas de la voz": "缺少人声音符",

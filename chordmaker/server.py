@@ -15,7 +15,7 @@ from urllib.parse import urlsplit
 
 import imageio_ffmpeg
 from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
@@ -24,7 +24,7 @@ from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, encode, has_video
 from .harmony import NO_CHORD, QUALITIES
 from .library import HEARD, new_chart
-from .network import allowed_host, lan_addresses
+from .network import allowed_host, is_lan, lan_addresses
 from .store import Store, swap
 from .translate import closest, language, tr
 from .work import Dropped, Work, breathe
@@ -108,6 +108,7 @@ def web_copy(source: Path) -> Path:
 
 def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = False) -> FastAPI:
     app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
+    app.state.lan, app.state.secure = lan, secure  # whether other devices may come in, and by https. Door changes them while the app runs
     store = app.state.store = Store(data)
     writing, hearing, parting, asking, work = Lock(), Lock(), Lock(), Lock(), Work()
     app.state.work = work
@@ -119,8 +120,10 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         """Other websites open in the browser must not reach this server. The answer comes in the language of the page."""
         host, origin = request.headers.get("host", ""), request.headers.get("origin")
         language.set(closest(request.headers.get("accept-language", "").split(",")))
-        if not allowed_host(host, lan) or (origin and urlsplit(origin).netloc != host):
+        if not allowed_host(host, app.state.lan) or (origin and urlsplit(origin).netloc != host):
             return JSONResponse({"detail": "forbidden"}, 403)
+        if app.state.secure and request.url.scheme == "http" and is_lan(request.url.hostname or ""):
+            return RedirectResponse(request.url.replace(scheme="https", port=port + 1), 307)
         response = await call_next(request)
         if request.url.path in ("/", "/index.html"):
             response.headers["Cache-Control"] = "no-cache"  # so an update is seen on the next visit
@@ -142,7 +145,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     @app.get("/api/network")
     def network():
         """`secure` is the port of the https address, where other devices lend their microphone."""
-        return {"addresses": [f"http://{ip}:{port}" for ip in lan_addresses()] if lan else [], "secure": port + 1 if secure else None}
+        scheme, door = ("https", port + 1) if app.state.secure else ("http", port)
+        return {"addresses": [f"{scheme}://{ip}:{door}" for ip in lan_addresses()] if app.state.lan else [], "secure": port + 1 if app.state.secure else None}
 
     @app.get("/api/models")
     def installed_models():
