@@ -56,7 +56,7 @@ export function SongCard({ song, fresh, ask, fail }: Props) {
       {song.listening ? <p role="status">Buscando otra vez sus acordes</p> : (
         <>
           {song.artist && <p className="artist">{song.artist}</p>}
-          <p className="data"><span>{keyName(song.key)}</span><span>{song.tempo} bpm</span><span>{clock(song.duration)}</span></p>
+          <p className="data"><span className="key">{keyName(song.key)}</span><span className="tempo">{song.tempo} bpm</span><span className="duration">{clock(song.duration)}</span></p>
           {fresh && <p className="fresh" role="status">Acordes nuevos. <button onClick={() => ask("earlier")}>Ver los de antes</button></p>}
         </>
       )}

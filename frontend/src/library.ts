@@ -2,8 +2,28 @@ import type { SongSummary } from "./api";
 import { keyName } from "./music";
 
 /** The ways to order the library, as the menu shows them. */
-export const ORDERS = { recent: "Añadidas hace poco", title: "Título", artist: "Artista", key: "Tonalidad", tempo: "Tempo" };
+export const ORDERS = { recent: "Añadidas hace poco", title: "Título", artist: "Artista", key: "Tonalidad", tempo: "Tempo", duration: "Duración" };
 export type Order = keyof typeof ORDERS;
+/** The columns of the list. Touching the name of one puts the songs in its order. */
+export const COLUMNS: Order[] = ["title", "artist", "key", "tempo", "duration"];
+
+/** The ways to see the library. */
+export const VIEWS = { cards: "Tarjetas", rows: "Lista" };
+export type View = keyof typeof VIEWS;
+
+/** A choice kept on each device, or the usual one if there is none. */
+export function savedChoice<T extends string>(name: string, choices: Record<T, string>, usual: T): T {
+  try {
+    const found = localStorage.getItem(name);
+    return found && Object.hasOwn(choices, found) ? found as T : usual;
+  } catch {
+    return usual;
+  }
+}
+
+export function saveChoice(name: string, choice: string) {
+  try { localStorage.setItem(name, choice); } catch { /* private browsing: not remembered */ }
+}
 
 export const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
 
@@ -36,6 +56,7 @@ export function ordered(songs: SongSummary[], order: Order): SongSummary[] {
     artist: (a, b) => Number(!a.artist) - Number(!b.artist) || letters.compare(a.artist, b.artist) || byTitle(a, b),
     key: (a, b) => a.key.tonic - b.key.tonic || a.key.mode.localeCompare(b.key.mode) || byTitle(a, b),
     tempo: (a, b) => a.tempo - b.tempo || byTitle(a, b),
+    duration: (a, b) => a.duration - b.duration || byTitle(a, b),
   };
   return [...songs].sort(compare[order]);
 }

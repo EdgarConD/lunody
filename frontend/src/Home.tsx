@@ -1,20 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { addSong, getAddresses, listSongs, lookForCovers, redetect, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
-import { matches, ordered, ORDERS, type Order } from "./library";
+import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
 
 export { clock } from "./library";
 
-function savedOrder(): Order {
-  try {
-    const found = localStorage.getItem("order");
-    return found && found in ORDERS ? found as Order : "recent";
-  } catch {
-    return "recent";
-  }
-}
+const ICONS: Record<View, string> = { cards: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z", rows: "M4 5h3v3H4zM9 5h11v3H9zM4 10.5h3v3H4zM9 10.5h11v3H9zM4 16h3v3H4zM9 16h11v3H9z" };
 
 export function Home({ notice }: { notice: string }) {
   const [songs, setSongs] = useState<SongSummary[] | null>(null);
@@ -23,7 +16,8 @@ export function Home({ notice }: { notice: string }) {
   const [over, setOver] = useState(false);
   const [addresses, setAddresses] = useState<string[]>([]);
   const [search, setSearch] = useState("");
-  const [order, setOrder] = useState(savedOrder);
+  const [order, setOrder] = useState(() => savedChoice<Order>("order", ORDERS, "recent"));
+  const [view, setView] = useState(() => savedChoice<View>("view", VIEWS, "cards"));
   const [asked, setAsked] = useState<{ id: string; action: Action } | null>(null);
   const [fresh, setFresh] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -63,7 +57,12 @@ export function Home({ notice }: { notice: string }) {
 
   function sortBy(next: Order) {
     setOrder(next);
-    try { localStorage.setItem("order", next); } catch { /* private browsing: not remembered */ }
+    saveChoice("order", next);
+  }
+
+  function see(next: View) {
+    setView(next);
+    saveChoice("view", next);
   }
 
   function hearAgain(id: string) {
@@ -135,10 +134,23 @@ export function Home({ notice }: { notice: string }) {
               {Object.entries(ORDERS).map(([name, label]) => <option key={name} value={name}>{label}</option>)}
             </select>
           </label>
+          <div className="views" role="group" aria-label="Ver como">
+            {(Object.keys(VIEWS) as View[]).map((one) => (
+              <button key={one} aria-pressed={one === view} aria-label={VIEWS[one]} title={VIEWS[one]} onClick={() => see(one)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[one]} /></svg>
+              </button>
+            ))}
+          </div>
         </div>
         {problem}
-        <ul className="cards">
+        <ul className={view}>
           {!search.trim() && <li className="card add">{drop}</li>}
+          {view === "rows" && shown.length > 0 && (
+            <li className="columns">
+              <span aria-hidden="true">#</span>
+              {COLUMNS.map((one) => <button key={one} aria-label={`Ordenar por ${ORDERS[one].toLowerCase()}`} aria-pressed={one === order} onClick={() => sortBy(one)}>{ORDERS[one]}</button>)}
+            </li>
+          )}
           {shown.map((s) => (
             <SongCard key={s.id} song={s} fresh={fresh.includes(s.id)} ask={(action) => { setError(""); setAsked({ id: s.id, action }); }} fail={setError} />
           ))}

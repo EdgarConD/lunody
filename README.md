@@ -21,7 +21,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 
 ## Cómo se usa
 
-- **Tus canciones:** la pantalla de inicio las muestra con su portada. Búscalas por título, artista o tonalidad, y elige el orden. Para añadir otra, usa "Elegir audio o video" o suelta el archivo en cualquier parte de la pantalla.
+- **Tus canciones:** la pantalla de inicio las muestra con su portada. Búscalas por título, artista o tonalidad, y elige el orden. Con los dos botones de la derecha las ves como tarjetas o como lista; en la lista, toca el nombre de una columna para ordenar por ella. Cada dispositivo recuerda la vista y el orden. Para añadir otra, usa "Elegir audio o video" o suelta el archivo en cualquier parte de la pantalla.
 - **Portadas:** salen de la carátula del archivo o, en los videos, de un cuadro. Sin ninguna de las dos, la app dibuja la armonía de la canción: en ámbar y al centro el acorde de la tonalidad, y los demás, más arriba o abajo cuanto más lejos quedan en el círculo de quintas. Puedes poner tu propia imagen en "Editar información".
 - **Menú de cada canción (los tres puntos):** exporta la versión original en PDF o texto, edita título, artista y portada, vuelve a detectar los acordes o borra la canción.
 - **Volver a detectar:** reemplaza los acordes, también los que corregiste. Antes guarda la hoja completa, y "Versiones anteriores", en el mismo menú, la recupera cuando quieras. Sirve para las canciones añadidas con una versión anterior de la app; en las demás salen los mismos acordes de la primera vez.
