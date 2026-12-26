@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import melody, pdf, reharmony, text
+from . import melody, midi, pdf, reharmony, text
 from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -215,6 +215,14 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             return Response(text.render(song), media_type="text/plain")
         plan = jazz_plan(song)
         return Response(text.render(reharmony.jazz_song(song, plan), text.reasons(song, plan)), media_type="text/plain")
+
+    @app.get("/api/songs/{song_id}/midi")
+    def voice(song_id: str):
+        song = store.load(song_id)
+        notes = sung(song)
+        if not notes:
+            raise HTTPException(422, "No se oye a nadie cantar en esta canción, así que no hay melodía que exportar.")
+        return Response(midi.render(song, notes), media_type="audio/midi")
 
     web = Path(__file__).parent / "web"
     if web.is_dir():

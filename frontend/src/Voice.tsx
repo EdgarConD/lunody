@@ -1,14 +1,18 @@
-import { memo, useMemo } from "react";
-import { keyAt, lastAtOrBefore, sungName, type Chord, type KeyChange, type SungNote } from "./music";
+import { memo, useMemo, useRef, type KeyboardEvent, type PointerEvent } from "react";
+import { clock } from "./Home";
+import { keyAt, lastAtOrBefore, noteNear, sungName, type Chord, type KeyChange, type SungNote } from "./music";
 
 const SECOND = 6; // rem that one second takes
 const SHORT = 0.22; // seconds; the name does not fit in a shorter note
 const REST = 1.5; // seconds a note stays in view after the voice stops
+const LINE = 0.25; // where the fixed line is, from the left; style.css repeats it
+const REACH = 0.12; // seconds around a note that still count as touching it, because short ones are narrow
 
-interface Props { notes: SungNote[] | null; failed: boolean; time: number; beats: number[]; chords: Chord[]; keys: KeyChange[] }
+interface Props { notes: SungNote[] | null; failed: boolean; time: number; beats: number[]; chords: Chord[]; keys: KeyChange[]; onSeek: (time: number) => void }
 
-/** The note the voice sings now, and the ones around it running past a fixed line. */
-export function Voice({ notes, failed, time, beats, chords, keys }: Props) {
+/** The note the voice sings now, and the ones around it running past a fixed line. Touching one goes to where it starts. */
+export function Voice({ notes, failed, time, beats, chords, keys, onSeek }: Props) {
+  const touched = useRef(0);
   const named = useMemo(() => (notes ?? []).map((note) => {
     const beat = lastAtOrBefore(beats, (note.start + note.end) / 2, (t) => t);
     const chord = chords[lastAtOrBefore(chords, beat, (c) => c.beat)];
@@ -26,13 +30,30 @@ export function Voice({ notes, failed, time, beats, chords, keys }: Props) {
   const last = named[lastAtOrBefore(named, time, (n) => n.start)];
   const started = last.start <= time;
   const sings = started && time < last.end;
+
+  // The notes move under the finger, so what counts is where it went down.
+  const touch = (event: PointerEvent<HTMLElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const at = time + (event.clientX - box.left - box.width * LINE) / (SECOND * rem);
+    touched.current = noteNear(named, at, REACH)?.start ?? at;
+  };
+  const press = (event: KeyboardEvent) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    event.stopPropagation(); // on the rest of the page the arrows go from beat to beat
+    const to = event.key === "ArrowLeft" ? named.filter((n) => n.start < time - 0.01).pop() : named.find((n) => n.start > time + 0.01);
+    if (to) onSeek(to.start);
+  };
   return (
     <div className="voice">
       <p className={`sung${sings ? "" : " resting"}`}>
         <span>Voz</span>
         <strong aria-label="Nota de la voz">{started && time < last.end + REST ? last.name : "–"}</strong>
       </p>
-      <div className="lane" aria-hidden="true">
+      <div className="lane" role="slider" tabIndex={0} aria-label="Notas de la voz" title="Toca una nota para ir a ella"
+        aria-valuemin={0} aria-valuemax={named.length} aria-valuenow={started ? named.indexOf(last) + 1 : 0} aria-valuetext={`${last.name} en ${clock(last.start)}`}
+        onPointerDown={touch} onClick={() => onSeek(touched.current)} onKeyDown={press}>
         <div className="run" style={{ transform: `translateX(${-time * SECOND}rem)` }}>
           <Notes notes={named} now={sings ? last.start : null} />
         </div>

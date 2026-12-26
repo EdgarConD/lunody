@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Chord, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, noteNear, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Chord, type Plan } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -136,4 +136,11 @@ test("a sung note is named with its octave and spelled as in its chord", () => {
   const minor = { tonic: 2, mode: "minor" as const };
   expect([69, 60, 81, 73].map((n) => sungName(n, undefined, minor))).toEqual(["A4", "C4", "A5", "Db5"]);
   expect(sungName(73, chord(0, 9, "7"), minor)).toBe("C#5");
+});
+
+test("a touch finds the note under it, or a narrow one beside it", () => {
+  const notes = [{ start: 1, end: 1.5, note: 60 }, { start: 1.5, end: 1.6, note: 62 }, { start: 3, end: 4, note: 64 }];
+  const found = [1.2, 1.55, 1.68, 2.92, 2.2, 0.5, 9].map((t) => noteNear(notes, t, 0.12)?.note);
+  expect(found).toEqual([60, 62, 62, 64, undefined, undefined, undefined]);
+  expect(noteNear([], 1, 1)).toBeUndefined();
 });

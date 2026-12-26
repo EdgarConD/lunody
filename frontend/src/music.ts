@@ -9,6 +9,13 @@ export interface Chart { title: string; keys: KeyChange[]; beatsPerBar: number; 
 export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
 /** A note of the voice, in seconds. 69 is A4. */
 export interface SungNote { start: number; end: number; note: number }
+/** The note at a moment, or the closest one no further than `reach` seconds. */
+export function noteNear(notes: SungNote[], time: number, reach: number): SungNote | undefined {
+  const distance = (n: SungNote) => Math.max(0, n.start - time, time - n.end);
+  const here = lastAtOrBefore(notes, time, (n) => n.start);
+  const [closest] = notes.slice(here, here + 2).sort((a, b) => distance(a) - distance(b));
+  return closest && distance(closest) <= reach ? closest : undefined;
+}
 /** One proposal of the jazz version: the chords it writes, up to the beat where they stop. `clash` is there when the voice may rub against some of them. */
 export interface Change {
   beat: number; end: number; kind: "seventh" | "held" | "cadence" | "passing"; why: string; chords: Chord[]; clash?: { beats: number[]; text: string };

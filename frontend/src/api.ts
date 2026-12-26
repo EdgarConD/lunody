@@ -24,6 +24,8 @@ export const getSong = (id: string): Promise<Song> => call(`/${id}`).then((r) =>
 export const getPlan = (id: string): Promise<Plan> => call(`/${id}/reharmony`).then((r) => r.json());
 /** What the voice sings. The first time, the song is listened to, which takes a while. */
 export const getMelody = (id: string): Promise<SungNote[]> => call(`/${id}/melody`).then((r) => r.json());
+/** The melody of the voice as a MIDI file. */
+export const getMidi = (id: string): Promise<Blob> => call(`/${id}/midi`).then((r) => r.blob());
 /** The likeliest chords between two beats. The first time, a song from before version 0.9 is heard again, which takes a while. */
 export const getOptions = (id: string, start: number, end: number): Promise<Named[]> => call(`/${id}/options?start=${start}&end=${end}`).then((r) => r.json());
 export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" });

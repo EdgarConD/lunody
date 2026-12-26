@@ -12,8 +12,11 @@ export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, p
   const here = bars.findIndex((b) => beat >= b.first && beat < b.last);
   const target = selected === null ? here : bars.findIndex((b) => selected >= b.first && selected < b.last);
 
+  const seen = useRef(target);
   useEffect(() => {
-    if (!playing && selected === null) return;
+    // In pause the sheet only moves when the song was taken to another bar.
+    if (!playing && selected === null && seen.current === target) return;
+    seen.current = target;
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
     list.current?.children[target]?.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
   }, [target, playing, selected]);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getExport, getMelody, getOptions, getPlan, mediaUrl } from "./api";
+import { getExport, getMelody, getMidi, getOptions, getPlan, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
@@ -201,6 +201,12 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     if (player?.paused) setSelected(to); // while the song plays, a click only jumps
   }, [onset, seek, player]);
 
+  /** Go to a moment of the song. While a chord is open, the panel follows to the one that sounds there. */
+  const visit = useCallback((to: number) => {
+    seek(to);
+    if (player?.paused) setSelected((open) => (open === null ? null : lastAtOrBefore(beats, to + 0.02, (t) => t)));
+  }, [seek, player, beats]);
+
   const nextDoubt = () => {
     player?.pause();
     const rest = chart.chords.filter((c) => c.doubtful && c.beat !== selected);
@@ -232,13 +238,14 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     return () => window.removeEventListener("keydown", press);
   }, [undo, toggle, select, selected, beat, beats.length, halves]);
 
-  async function save(format: "pdf" | "text") {
+  async function save(format: "pdf" | "text" | "midi") {
     setError("");
     try {
       await flush();
       const link = document.createElement("a");
-      link.href = URL.createObjectURL(await getExport(song.id, format, jazz ? "jazz" : "original"));
-      link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - acordes${jazz ? " jazz" : ""}.${format === "pdf" ? "pdf" : "txt"}`;
+      link.href = URL.createObjectURL(await (format === "midi" ? getMidi(song.id) : getExport(song.id, format, jazz ? "jazz" : "original")));
+      const contents = format === "midi" ? "voz.mid" : `acordes${jazz ? " jazz" : ""}.${format === "pdf" ? "pdf" : "txt"}`;
+      link.download = `${chart.title.replace(/[\\/:*?"<>|]/g, "_")} - ${contents}`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
     } catch (reason) {
@@ -270,10 +277,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
           </button>
           <Menu label="Exportar" className="export">
-            {(close) => (["pdf", "text"] as const).map((format) => (
-              <button key={format} onClick={() => { close(); void save(format); }}>
-                <b>{format === "pdf" ? "PDF" : "Texto"}</b>{format === "pdf" ? "para leer o imprimir" : "para editar en el Bloc de notas"}
-              </button>
+            {(close) => ([["pdf", "PDF", "para leer o imprimir"], ["text", "Texto", "para editar en el Bloc de notas"], ["midi", "MIDI", "la melodía de la voz"]] as const).map(([format, name, use]) => (
+              <button key={format} onClick={() => { close(); void save(format); }}><b>{name}</b>{use}</button>
             ))}
           </Menu>
         </div>
@@ -282,7 +287,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
         </div>
         {pictured && <video ref={picture} src={mediaUrl(song.id)} preload="auto" muted playsInline onError={() => setPictured(false)} />}
-        {showVoice && <Voice notes={melody} failed={unheard} time={time} beats={beats} chords={chart.chords} keys={chart.keys} />}
+        {showVoice && <Voice notes={melody} failed={unheard} time={time} beats={beats} chords={chart.chords} keys={chart.keys} onSeek={visit} />}
         <div className="transport">
           <button className="play" onClick={toggle} aria-label={playing ? "Pausar" : "Reproducir"}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z"} /></svg>

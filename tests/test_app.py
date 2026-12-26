@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, chords, harmony, lettering, melody, notes, pdf, refine, reharmony, store, text
+from chordmaker import analysis, chords, harmony, lettering, melody, midi, notes, pdf, refine, reharmony, store, text
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -631,3 +631,77 @@ def test_notes_are_named_with_their_octave():
     key = {"tonic": 2, "mode": "minor"}
     assert harmony.sung_name(69, None, key) == "A4" and harmony.sung_name(60, None, key) == "C4"
     assert harmony.sung_name(73, {"root": 9, "quality": "7"}, key) == "C#5" and harmony.sung_name(73, None, key) == "Db5"
+
+
+def read_midi(data):
+    """The events of each track as (tick, bytes), and the seconds of a tick according to the tempo changes."""
+    assert data[:14] == b"MThd\0\0\0\6\0\1\0\2" + midi.QUARTER.to_bytes(2, "big")
+    tracks, at = [], 14
+    while at < len(data):
+        assert data[at:at + 4] == b"MTrk"
+        end, at, tick, events = at + 8 + int.from_bytes(data[at + 4:at + 8], "big"), at + 8, 0, []
+
+        def count():
+            nonlocal at
+            value = 0
+            while True:
+                at += 1
+                value = value << 7 | data[at - 1] & 0x7F
+                if data[at - 1] < 0x80:
+                    return value
+
+        while at < end:
+            tick += count()
+            start = at
+            if data[at] == 0xFF:
+                at += 2
+                size = count()
+                at += size
+                events.append((tick, bytes((0xFF, data[start + 1])) + data[at - size:at]))
+            else:
+                at += 3
+                events.append((tick, data[start:at]))
+        tracks.append(events)
+    tempos = [(tick, int.from_bytes(e[2:], "big")) for tick, e in tracks[0] if e[:2] == b"\xff\x51"]
+
+    def seconds(tick):
+        return sum((min(tick, end) - start) * tempo / 1e6 / midi.QUARTER
+                   for (start, tempo), end in zip(tempos, [t for t, _ in tempos[1:]] + [10 ** 9]) if tick > start)
+
+    return tracks, seconds
+
+
+@pytest.mark.parametrize("first, bars, expected", [
+    (0.0, [0, 4, 8], [(0, 4)]),
+    (0.1, [0, 4, 8], [(0, 4)]),  # too short for a beat of its own
+    (1.6, [2, 6, 10], [(0, 1), (1, 4)]),  # three beats of silence and two of pickup make a bar and a beat
+    (0.5, [0, 4, 7], [(0, 1), (1, 4), (5, 3), (8, 5)]),
+])
+def test_midi_bars_fall_on_the_bars_of_the_chart(first, bars, expected):
+    beats = [round(first + 0.5 * b + 0.02 * (b % 3), 3) for b in range(12)]
+    song = {**written("C . . . | F . . . | G . . ."), "title": "Año 그", "beats": beats, "bars": bars, "duration": 7.0}
+    song["keys"] = [{"beat": 0, "tonic": 3, "mode": "major"}, {"beat": 4, "tonic": 6, "mode": "minor"}]
+    notes = [{"start": beats[bars[1]], "end": beats[bars[1]] + 0.3, "note": 69}, {"start": beats[bars[1]] + 0.3, "end": beats[bars[1]] + 0.41, "note": 69},
+             {"start": beats[-1] + 0.2, "end": beats[-1] + 0.9, "note": 72}]
+    (guide, voice), seconds = read_midi(midi.render(song, notes))
+    lead = midi.lead_in(beats)
+    assert [(tick / midi.QUARTER, e[2]) for tick, e in guide if e[1] == 0x58] == expected
+    assert [e[2:] for _, e in guide if e[1] == 0x59] == [b"\xfd\0", b"\3\1"]
+    assert guide[0][1][2:].decode() == "Año 그"
+    ons, offs = ([tick for tick, e in voice if e[0] == kind] for kind in (0x90, 0x80))
+    assert ons[0] == (lead + bars[1]) * midi.QUARTER
+    assert np.allclose([[seconds(a), seconds(b)] for a, b in zip(ons, offs)], [[n["start"], n["end"]] for n in notes], atol=0.002)
+    assert [e[0] for _, e in voice if e[0] != 0xFF] == [0x90, 0x80] * 3
+
+
+def test_a_song_nobody_sings_has_no_midi(client, song):
+    answer = client.get(f"/api/songs/{song['id']}/midi")
+    assert answer.status_code == 422 and "nadie cantar" in answer.json()["detail"]
+
+
+def test_the_melody_is_exported(client, song):
+    kept = client.app.state.store.folder(song["id"]) / "melody.json"
+    kept.write_text("[[1.0, 1.5, 69, 0.0]]", "utf-8")
+    answer = client.get(f"/api/songs/{song['id']}/midi")
+    assert answer.headers["content-type"] == "audio/midi" and bytes((0x90, 69, midi.LOUDNESS)) in answer.content
+    kept.write_text("[]", "utf-8")  # the other tests share this song
