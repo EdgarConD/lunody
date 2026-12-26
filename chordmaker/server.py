@@ -1,4 +1,5 @@
 """Local web server: the API and the built interface."""
+import math
 import mimetypes
 import os
 import secrets
@@ -11,13 +12,13 @@ from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
 import imageio_ffmpeg
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from . import pdf, reharmony, text
-from .analysis import analyse
+from .analysis import analyse, hear_again, options
 from .audio import UnreadableMedia, has_video
 from .harmony import NO_CHORD, QUALITIES
 from .network import allowed_host, lan_addresses
@@ -28,6 +29,7 @@ PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".
 for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/mp4", ".m4a"), ("audio/flac", ".flac"),
                      ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
     mimetypes.add_type(kind, ending)
+HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
 Pitch = Field(ge=0, le=11)
 # A chord can also start halfway through a beat, as 74.5. Whole beats stay whole numbers, because they index lists.
 ChordBeat = Annotated[float, Field(ge=0, multiple_of=0.5), AfterValidator(lambda beat: int(beat) if beat == int(beat) else beat)]
@@ -76,8 +78,8 @@ def web_copy(source: Path) -> Path:
 
 def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     app = FastAPI(title="Chord Maker", docs_url=None, redoc_url=None, openapi_url=None)
-    store = Store(data)
-    writing = Lock()
+    store = app.state.store = Store(data)
+    writing, hearing = Lock(), Lock()
 
     @app.middleware("http")
     async def same_origin(request: Request, call_next):
@@ -109,7 +111,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         try:
             with media.open("wb") as out:
                 shutil.copyfileobj(file.file, out)
-            result = analyse(media)
+            result = analyse(media, folder / HEARD)
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
             song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzKept": [], "jazzBold": False,
@@ -127,6 +129,20 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
         return {"revision": 0, "jazzKept": [], "jazzBold": False, **store.load(song_id)}
+
+    @app.get("/api/songs/{song_id}/options")
+    def other_chords(song_id: str, start: Annotated[float, Query(ge=0)], end: float):
+        """What else could sound between two beats, whatever the chart says there now."""
+        song = store.load(song_id)
+        first, last = math.floor(start), math.ceil(min(end, len(song["beats"])))
+        if first >= last:
+            raise HTTPException(422, "Ese tramo no está en la canción.")
+        heard = store.folder(song_id) / HEARD
+        if not heard.is_file():
+            with hearing:  # opening a song and touching a chord can both ask before it is ready
+                if not heard.is_file():
+                    hear_again(heard.with_name(song["media"]), song["beats"], heard)
+        return options(heard, first, last)
 
     @app.get("/api/songs/{song_id}/reharmony")
     def reharmonised(song_id: str):

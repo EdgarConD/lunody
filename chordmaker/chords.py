@@ -16,6 +16,7 @@ CHANGE_COST = 1.0
 FOREIGN_NOTE_COST = 0.5  # for each chord note outside the key; at 2 it starts to erase real borrowed chords
 COLOURFUL = ("dim", "dim7", "aug")  # these leave the key on purpose
 NOT_MINOR = 4.0
+BASS_IN_OPTIONS = 1.5  # weight of the low notes among the options: most corrections change the bass
 BASS_CHANGE_COST = 0.3  # a bass that walks under a held chord, as in Bm Bm/A
 # Cost of a bass other than the root: once when it starts, and again on every beat it lasts.
 # A passing bass often lasts one beat, and the third is by far the most common one.
@@ -114,6 +115,20 @@ def decode(scores: np.ndarray, bass: np.ndarray | None = None) -> list[tuple[int
     for i in range(beats - 1, 0, -1):
         path.append(int(back[i].flat[path[-1]]))
     return [divmod(state, 12) for state in path[::-1]]
+
+
+def likeliest(scores: np.ndarray, bass: np.ndarray, count: int) -> list[dict]:
+    """The chords that best fit these beats heard as one, from the most to the least likely."""
+    scores, bass = scores.mean(0), BASS_IN_OPTIONS * bass.mean(0)
+    fits = scores[:, None] + bass - STAYING
+    fits[NO_CHORD, 0] = scores[NO_CHORD] + bass.mean()
+    fits[UNKNOWN] = -np.inf
+    out = []
+    for state in np.argsort(-fits, axis=None)[:count]:
+        index, low = divmod(int(state), 12)
+        root, quality = label(index)
+        out.append({"root": root, "quality": quality, "bass": None if root in (None, low) else low})
+    return out
 
 
 def label(index: int) -> tuple[int | None, str]:

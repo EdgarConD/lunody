@@ -485,3 +485,29 @@ def test_the_jazz_version_is_saved_and_exported(client, song):
     assert "versión jazz" not in client.get(url + "/text").text
     assert client.get(url + "/pdf?version=jazz").content.startswith(b"%PDF")
     assert client.get(url + "/pdf?version=blues").status_code == 422
+
+
+def test_offers_the_likeliest_chords_of_a_stretch(client, song):
+    url = f"/api/songs/{song['id']}"
+    first, second = song["detected"]["chords"][:2]
+    found = client.get(f"{url}/options", params={"start": first["beat"], "end": second["beat"]}).json()
+    assert len(found) == 12 and found[0] == {k: first[k] for k in ("root", "quality", "bass")}
+    assert len({tuple(c.values()) for c in found}) == 12
+    assert client.get(f"{url}/options", params={"start": 4.5, "end": 5}).status_code == 200
+    assert client.get(f"{url}/options", params={"start": 9999, "end": 10000}).status_code == 422
+
+
+def test_a_song_from_an_older_version_is_heard_again_and_its_chart_stays(client, song):
+    folder = client.app.state.store.folder(song["id"])
+    chart, params = (folder / "song.json").read_bytes(), {"start": 0, "end": 4}
+    before = client.get(f"/api/songs/{song['id']}/options", params=params).json()
+    (folder / "heard.npz").unlink()
+    assert client.get(f"/api/songs/{song['id']}/options", params=params).json() == before
+    assert (folder / "heard.npz").is_file() and (folder / "song.json").read_bytes() == chart
+
+
+def test_a_low_note_among_the_options_changes_the_bass():
+    scores, bass = np.full((2, 170), -9.0), np.full((2, 12), np.log(0.02))
+    scores[:, chords.QUALITIES.index("maj")] = -0.1
+    bass[:, 4] = np.log(0.8)
+    assert chords.likeliest(scores, bass, 1) == [{"root": 0, "quality": "maj", "bass": 4}]

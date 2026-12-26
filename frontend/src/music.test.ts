@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, type Chord, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, noteNames, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, shortlist, type Chord, type Plan } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -51,6 +51,13 @@ test("offers the other names of a chord over the same bass", () => {
   expect(others("Ab6")).toEqual(["Fm7/Ab"]);
   expect(others("Bdim7")).toHaveLength(3);
   for (const plain of ["Db", "Ebm", "Ab7", "Db/F", "N.C."]) expect(others(plain), plain).toEqual([]);
+});
+
+test("the options start with the written chord and repeat nothing", () => {
+  const read = (text: string) => parseChord(text)!;
+  const found = ["C", "C/E", "Am7/C", "C/F", "F", "G", "Am", "Em", "Dm", "Bb"].map(read);
+  const names = shortlist(read("C6"), found).map((c) => chordName(c, { tonic: 0, mode: "major" }));
+  expect(names).toEqual(["C6", "C", "C/E", "C/F", "F", "G", "Am"]);
 });
 
 test("names follow the key", () => {

@@ -132,6 +132,7 @@ button, a, select, .beat { touch-action: manipulation; }
 fieldset { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0; padding: 0; border: 0; }
 legend { float: left; width: 3.2rem; padding: 0.3rem 0; }
 fieldset button { padding: 0.25rem 0.55rem; min-width: 2.4rem; border-color: #a9bfc0; }
+.wait { padding: 0.3rem 0; }
 fieldset button:hover { border-color: var(--petrol); }
 fieldset button[aria-pressed="true"] { background: var(--petrol); border-color: var(--petrol); color: #fff; }
 

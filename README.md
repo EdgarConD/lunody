@@ -22,7 +22,7 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 ## Cómo se usa
 
 - **Tocar encima:** cambia la velocidad sin cambiar el tono y repite los compases que elijas. La barra espaciadora reproduce y pausa.
-- **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones. "O bien" ofrece otros nombres para las mismas notas, como `Gb/Ab` en lugar de `Absus4`.
+- **Corregir:** en pausa, haz clic en cualquier pulso. Escribe el acorde (`Bbm7`, `C7b9`, `F/A`) o elígelo con los botones. "Quizá" ofrece los acordes más probables según lo que se oye en ese tramo, y "O bien", otros nombres para las mismas notas, como `Gb/Ab` en lugar de `Absus4`.
 - **Dos acordes en un pulso:** escribe los dos juntos, `Bb/D Eb`, o pulsa "Partir el pulso en dos" y añade el segundo. En el texto exportado van entre corchetes, `[Bb/D Eb]`.
 - **Exportar texto:** guarda los acordes por compás y pulso en un `.txt` que puedes editar con el Bloc de notas. Al final anota lo que corregiste en la app.
 - **Acordes dudosos:** los que el modelo no tiene claros salen en rojo y subrayados. Se revisan uno por uno.

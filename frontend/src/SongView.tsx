@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getExport, getPlan, mediaUrl } from "./api";
+import { getExport, getOptions, getPlan, mediaUrl } from "./api";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
 import { barsFrom, barsOf, chordName, jazzChords, keyAt, lastAtOrBefore, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song } from "./music";
@@ -108,6 +108,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     setChordLevel(levels.chords);
     if (media.current) setRecordingLevel(media.current, levels.song, withChords);
   }, [levels.song, levels.chords, withChords]);
+
+  // Get them ready, so they are there when a chord is touched. The editor reports any failure.
+  useEffect(() => { getOptions(song.id, 0, 1).catch(() => undefined); }, [song.id]);
 
   // The server works on the saved chart, so ask again once a correction is stored.
   const saved = status === "saved";
@@ -320,7 +323,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           onKeep={(jazzKept) => edit({ jazzKept })} onClose={() => setSelected(null)} />
       )}
       {selected !== null && !jazz && (
-        <Editor key={selected} beat={selected} chords={chart.chords} keys={chart.keys}
+        <Editor key={selected} songId={song.id} beats={beats.length} beat={selected} chords={chart.chords} keys={chart.keys}
           opensBar={bars.some((b) => b.first === selected)}
           onKey={(changed) => edit({ keys: putKey(chart.keys, selected, changed) })}
           onChange={(chords) => edit({ chords })}

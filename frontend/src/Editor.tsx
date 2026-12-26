@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, otherNames, parseBeat, QUALITIES, QUALITY_ORDER, replaceAll, type Chord, type Key, type KeyChange } from "./music";
+import { chordName, countEqual, keyAt, keyName, lastAtOrBefore, noteNames, otherNames, parseBeat, QUALITIES, QUALITY_ORDER, replaceAll, same, shortlist, type Chord, type Key, type KeyChange, type Named } from "./music";
 import { KeyOptions, readKey } from "./KeyOptions";
+import { getOptions } from "./api";
 import { playChord, playChords } from "./sound";
 
 interface Props {
-  beat: number; chords: Chord[]; keys: KeyChange[]; opensBar: boolean;
+  songId: string; beats: number; beat: number; chords: Chord[]; keys: KeyChange[]; opensBar: boolean;
   onKey: (key: Key | null) => void; onChange: (chords: Chord[]) => void; onPut: (...added: Chord[]) => void; onSplit: () => void; onConfirm: () => void; onOpenBar: () => void; onClose: () => void;
 }
 
-export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, onSplit, onConfirm, onOpenBar, onClose }: Props) {
+export function Editor({ songId, beats, beat, chords, keys, opensBar, onKey, onChange, onPut, onSplit, onConfirm, onOpenBar, onClose }: Props) {
   const key = keyAt(keys, beat);
   const names = noteNames(key);
   const change = keys.find((k) => k.beat === beat);
@@ -24,6 +25,11 @@ export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, o
   const equal = written ? countEqual(chords, written) : 0;
   const name = chordName(shown, key);
   const others = otherNames(shown);
+  // These stay in place while someone tries them one after another, so they start from the chord first found here.
+  const [original] = useState(shown);
+  const [end] = useState(chords.find((c) => c.beat > beat)?.beat ?? beats);
+  const [likeliest, setLikeliest] = useState<Named[] | null>(null);
+  const [failed, setFailed] = useState("");
 
   // On a touch screen this would open the keyboard over the sheet every time.
   useEffect(() => {
@@ -32,6 +38,11 @@ export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, o
     input.current?.select();
   }, []);
   useEffect(() => { setText(name); }, [name]);
+  useEffect(() => {
+    let stale = false;
+    getOptions(songId, beat, end).then((found) => { if (!stale) setLikeliest(found); }, (reason: Error) => { if (!stale) setFailed(reason.message); });
+    return () => { stale = true; };
+  }, [songId, beat, end]);
 
   function apply(next: Pick<Chord, "root" | "quality" | "bass">) {
     if (everywhere && written) onChange(replaceAll(chords, written, next));
@@ -79,6 +90,14 @@ export function Editor({ beat, chords, keys, opensBar, onKey, onChange, onPut, o
         </label>
       )}
       <div className="choices">
+        <fieldset aria-label="Los acordes más probables aquí">
+          <legend>Quizá</legend>
+          {likeliest
+            ? shortlist(original, likeliest).map((option) => (
+              <button key={chordName(option, key)} type="button" aria-pressed={same(option, shown)} onClick={() => apply(option)}>{chordName(option, key)}</button>
+            ))
+            : <span className="wait" role="status">{failed || "Buscando otras opciones. La primera vez en cada canción tarda un poco."}</span>}
+        </fieldset>
         {others.length > 0 && (
           <fieldset aria-label="Otros nombres para este acorde">
             <legend>O bien</legend>

@@ -1,4 +1,4 @@
-import type { Chart, Key, Plan, Song } from "./music";
+import type { Chart, Key, Named, Plan, Song } from "./music";
 
 export interface SongSummary { id: string; title: string; duration: number; key: Key; tempo: number }
 
@@ -22,6 +22,8 @@ async function call(path: string, options?: RequestInit): Promise<Response> {
 export const listSongs = (): Promise<SongSummary[]> => call("").then((r) => r.json());
 export const getSong = (id: string): Promise<Song> => call(`/${id}`).then((r) => r.json());
 export const getPlan = (id: string): Promise<Plan> => call(`/${id}/reharmony`).then((r) => r.json());
+/** The likeliest chords between two beats. The first time, a song from before version 0.9 is heard again, which takes a while. */
+export const getOptions = (id: string, start: number, end: number): Promise<Named[]> => call(`/${id}/options?start=${start}&end=${end}`).then((r) => r.json());
 export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" });
 export const getAddresses = (): Promise<string[]> => fetch("/api/network").then((r) => r.json()).then((body) => body.addresses);
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`;

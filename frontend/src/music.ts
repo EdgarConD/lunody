@@ -167,13 +167,13 @@ export function lastAtOrBefore<T>(items: T[], value: number, start: (item: T) =>
   return low;
 }
 
-const same = (a: Chord, b: Chord) => a.root === b.root && a.quality === b.quality && a.bass === b.bass;
+export const same = (a: Named, b: Named) => a.root === b.root && a.quality === b.quality && a.bass === b.bass;
 
 export function putChord(chords: Chord[], chord: Chord): Chord[] {
   return [...chords.filter((c) => c.beat !== chord.beat), chord].sort((a, b) => a.beat - b.beat);
 }
 
-type Named = Pick<Chord, "root" | "quality" | "bass">;
+export type Named = Pick<Chord, "root" | "quality" | "bass">;
 
 /** A dominant without its third goes by three names: Absus4, Gb/Ab and Ebm7/Ab. */
 function suspendedNames(low: number): Named[] {
@@ -202,6 +202,12 @@ export function otherNames({ root, quality, bass }: Named): Named[] {
     }
   }
   return names.filter((c) => !isShown(c));
+}
+
+/** The chord written first and then the likeliest others, without those that `otherNames` already offers. */
+export function shortlist(written: Named, likeliest: Named[]): Named[] {
+  const offered = [written, ...otherNames(written)];
+  return [written, ...likeliest.filter((c) => !offered.some((o) => same(o, c))).slice(0, 6)];
 }
 
 /** The jazz version without the changes a person left out. chordmaker/reharmony.py repeats this for the PDF and the text. */
