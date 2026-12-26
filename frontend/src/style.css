@@ -105,6 +105,11 @@ h1 { margin: 0 0 2rem; max-width: 14ch; font-size: clamp(2.6rem, 7vw, 5rem); lin
 
 .network { margin: 1.2rem 0 0; }
 
+/* Instead of the app, when it cannot go on */
+.stopped { max-width: 36rem; margin: 0 auto; padding: 4rem 1.5rem; }
+.stopped h2 { margin: 0 0 0.75rem; font-size: 2rem; line-height: 1.1; font-stretch: 80%; }
+.stopped .detail { margin-top: 2rem; color: var(--soft); font-size: 0.9rem; overflow-wrap: anywhere; }
+
 /* Song */
 .stage {
   position: sticky; top: 0; z-index: 2; background: var(--petrol); color: var(--on-petrol); padding: 0.5rem max(1rem, calc(50vw - 38rem)) 0.6rem;

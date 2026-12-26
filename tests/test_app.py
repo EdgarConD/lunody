@@ -2,6 +2,7 @@ import io
 import json
 import subprocess
 import unicodedata
+from pathlib import Path
 
 import imageio_ffmpeg
 import numpy as np
@@ -778,3 +779,9 @@ def test_the_melody_is_exported(client, song):
     answer = client.get(f"/api/songs/{song['id']}/midi")
     assert answer.headers["content-type"] == "audio/midi" and bytes((0x90, 69, midi.LOUDNESS)) in answer.content
     kept.write_text("[]", "utf-8")  # the other tests share this song
+
+
+def test_the_page_can_tell_which_program_answers(client):
+    package = json.loads((Path(__file__).parents[1] / "frontend" / "package.json").read_text("utf-8"))
+    assert client.get("/api/version").json() == {"version": package["version"]}
+    assert client.get("/").headers["cache-control"] == "no-cache"

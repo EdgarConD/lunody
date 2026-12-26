@@ -17,7 +17,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import melody, midi, pdf, reharmony, text
+from . import __version__, melody, midi, pdf, reharmony, text
 from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -95,11 +95,19 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
         host, origin = request.headers.get("host", ""), request.headers.get("origin")
         if not allowed_host(host, lan) or (origin and urlsplit(origin).netloc != host):
             return JSONResponse({"detail": "forbidden"}, 403)
-        return await call_next(request)
+        response = await call_next(request)
+        if request.url.path in ("/", "/index.html"):
+            response.headers["Cache-Control"] = "no-cache"  # so an update is seen on the next visit
+        return response
 
     @app.exception_handler(KeyError)
     async def missing(request, error):
         return JSONResponse({"detail": "Esa canción ya no está guardada."}, 404)
+
+    @app.get("/api/version")
+    def version():
+        """The page compares it with its own: they differ if the app was updated while this ran."""
+        return {"version": __version__}
 
     @app.get("/api/network")
     def network():
