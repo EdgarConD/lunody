@@ -10,10 +10,11 @@ SIMPLE, COMPLEX = 0.25, 0.6  # share of the time with sevenths, sixths or tensio
 APART = 2  # bars between two chords added only for movement, so the song stays recognisable
 
 # Semitones above the root that a voice can hold over each chord. The rest rub against one of its notes.
+# The third over a suspended chord is there because a musician heard no clash in it.
 SINGABLE = {quality: steps for qualities, steps in {
     ("maj", "maj6", "add9"): (0, 2, 4, 7, 9, 11), ("min", "min7", "min9"): (0, 2, 3, 5, 7, 9, 10),
     ("7", "9", "13", "7#11"): (0, 2, 3, 4, 6, 7, 9, 10), ("7b9",): (0, 1, 3, 4, 6, 7, 8, 9, 10), ("7#9",): (0, 3, 4, 6, 7, 8, 10),
-    ("maj7", "maj9", "maj7b5"): (2, 4, 6, 7, 9, 11), ("maj9#5",): (2, 4, 6, 8, 9, 11), ("sus4", "7sus4"): (0, 2, 5, 7, 9, 10),
+    ("maj7", "maj9", "maj7b5"): (2, 4, 6, 7, 9, 11), ("maj9#5",): (2, 4, 6, 8, 9, 11), ("sus4", "7sus4"): (0, 2, 4, 5, 7, 9, 10),
     ("sus2",): (0, 2, 4, 5, 7, 9, 11), ("min6", "minmaj7", "minmaj9"): (0, 2, 3, 5, 7, 9, 11), ("hdim7", "min9b5"): (0, 2, 3, 5, 6, 8, 10),
     ("dim", "dim7"): (0, 2, 3, 5, 6, 8, 9, 11), ("7#5", "aug"): (0, 2, 4, 6, 8, 10), ("7#5b9",): (0, 1, 3, 4, 6, 8, 10),
 }.items() for quality in qualities}
@@ -292,7 +293,7 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
 def listen(song: dict, base: list[dict], changes: list[dict], melody: list[dict]) -> int:
     """Compare what each change writes with the voice. A major seventh under its own root becomes a sixth; other clashes are noted.
 
-    Only what the original did not already have counts. Returns how many chords took the sixth.
+    Where the voice already clashed with the original, it counts only if the new chord makes it worse. Returns how many chords took the sixth.
     """
     kept, sixths = set(song.get("jazzKept", [])), 0
     for change in changes:
@@ -311,7 +312,15 @@ def listen(song: dict, base: list[dict], changes: list[dict], melody: list[dict]
                                  if len(change["chords"]) == 1 else f"{change['why']} Vuelve con la sexta porque la voz sostiene {name}, la raíz.")
                 c["quality"] = "maj6"
                 sixths += 1
-            clashes += [(c, note) for note in dict.fromkeys(held) if clash(note, c) and not clash(note, original)]
+            worse = [note for note in dict.fromkeys(held) if clash(note, c) and (not clash(note, original) or rubs(note, c) > rubs(note, original))]
+            sixth = {**c, "quality": "maj6"}
+            if worse and c["quality"] in ("maj7", "maj9") and all(rubs(note, sixth) <= rubs(note, original) for note in worse):
+                note = sung_name(worse[0], original, key)
+                change["why"] = f"{change['why']} Lleva la sexta y no {chord_name(c, key)}, que rozaría más con el {note} de la voz."
+                c["quality"] = "maj6"
+                sixths += 1
+                worse = []
+            clashes += [(c, note) for note in worse]
         if clashes:
             c, note = clashes[0]
             change["clash"] = {"beats": list(dict.fromkeys(c["beat"] for c, _ in clashes)),
@@ -323,11 +332,16 @@ def clash(note: int, c: dict) -> bool:
     return c["root"] is not None and (note - c["root"]) % 12 not in SINGABLE[c["quality"]]
 
 
+def rubs(note: int, c: dict) -> int:
+    """How many notes of the chord are a semitone away from the one the voice sings."""
+    return 0 if c["root"] is None else sum((note - c["root"] - step) % 12 in (1, 11) for step in QUALITIES[c["quality"]][1])
+
+
 def beside_voice(song: dict, changes: list[dict], melody: list[dict], sixths: int) -> str:
     if not melody:
         return "No se oye a nadie cantar, así que no hay con qué comparar."
     marked = sum("clash" in c and c["beat"] not in song.get("jazzKept", []) for c in changes)
-    first = f"En {count(sixths, 'acorde', 'acordes')} la voz sostiene la raíz: ahí propone la sexta en lugar de la séptima mayor. " if sixths else ""
+    first = f"En {count(sixths, 'acorde', 'acordes')} propone la sexta en lugar de la séptima mayor, que chocaría con la voz. " if sixths else ""
     return first + ("Ningún cambio choca con ella." if not marked else
                     f"{count(marked, 'cambio puede', 'cambios pueden')} chocar con ella y {'va marcado' if marked == 1 else 'van marcados'} en rojo.")
 

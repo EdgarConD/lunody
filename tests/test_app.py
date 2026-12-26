@@ -555,13 +555,25 @@ def test_the_sixth_replaces_the_seventh_under_its_own_root():
 
 
 def test_a_clash_with_the_voice_is_marked_and_written():
-    song, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 76))
-    assert [c.get("clash") for c in plan["changes"]][1] == {"beats": [4], "text": "Puede chocar con la voz, que canta E5 sobre Csus4."}
+    song, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 71))
+    assert [c.get("clash") for c in plan["changes"]][1] == {"beats": [4], "text": "Puede chocar con la voz, que canta B4 sobre Csus4."}
     assert any("Puede chocar con la voz" in line for line in text.reasons(song, plan))
-    kept, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 76), jazzKept=[4])
+    kept, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 71), jazzKept=[4])
     assert plan["answers"][-1]["answer"] == "Ningún cambio choca con ella."
     _, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 73))  # it already clashed with the original
     assert not any("clash" in c for c in plan["changes"])
+
+
+def test_the_third_can_be_sung_over_a_suspended_chord():
+    _, plan = sung_over("C . . . | . . . . | G7 . C .", (2.0, 2.9, 76))
+    assert not any("clash" in c for c in plan["changes"])
+
+
+def test_a_clash_that_was_there_does_not_get_worse():
+    _, plan = sung_over("C . . . | . . . . | G7 . C .", (3.0, 3.9, 73))  # Db rubs against C, and in Cmaj9 against D too
+    assert [c["quality"] for c in plan["changes"][1]["chords"]] == ["sus4", "maj6"] and "clash" not in plan["changes"][1]
+    _, plan = sung_over("C . F . | G . C .", (0.1, 0.9, 70))  # Bb fits C, but not the B of Cmaj7
+    assert "Bb4 sobre Cmaj7" in plan["changes"][0]["clash"]["text"]
 
 
 def test_every_quality_knows_what_can_be_sung_over_it():
