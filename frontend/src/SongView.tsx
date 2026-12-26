@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Appearance } from "./Appearance";
+import { AppearanceChoice } from "./Appearance";
 import { getExport, getMelody, getMidi, getOptions, getPlan, mediaUrl } from "./api";
-import { Diagrams, InstrumentMenu, savedInstrument, type Instrument } from "./Diagrams";
+import { Diagrams, InstrumentChoice, savedInstrument, type Instrument } from "./Diagrams";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, chosen, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
+import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
 import { LyricsRow } from "./LyricsRow";
 import { KeyMenu } from "./KeyMenu";
-import { KeyOptions, readKey } from "./KeyOptions";
-import { Answers, LevelChoice, Proposal } from "./Jazz";
+import { Analysis, Legend, LevelChoice, Proposal } from "./Jazz";
 import { Menu } from "./Menu";
 import { Sheet } from "./Sheet";
 import { Sign } from "./Sign";
@@ -69,6 +68,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [jazz, setJazz] = useState(false);
+  const [analysing, setAnalysing] = useState(false);
   const [found, setPlan] = useState<Plan | null>(null);
   const [heard, setMelody] = useState<SungNote[] | null>(null);
   const [unheard, setUnheard] = useState(false);
@@ -82,14 +82,24 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const { beats, duration } = song;
   const nameOf = (chord: Chord) => chordName(chord, keyAt(chart.keys, chord.beat));
   const bars = useMemo(() => barsOf({ ...chart, beats }), [chart, beats]);
-  const { jazzKept: kept, jazzPicks: picks, transpose } = chart;
+  const { jazzKept: kept, jazzPicks: picks, jazzEdits: edits, transpose } = chart;
   // The plan comes in the key the song had when it was asked for, and the voice in the one of the recording.
   const plan = useMemo(() => found && movePlan(found, transpose - found.transpose), [found, transpose]);
   const melody = useMemo(() => (heard && transpose ? heard.map((n) => ({ ...n, note: n.note + transpose })) : heard), [heard, transpose]);
-  const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept, picks) : chart.chords), [jazz, plan, kept, picks, chart.chords]);
+  const shown = useMemo(() => (jazz && plan ? jazzChords(plan, kept, picks, edits) : chart.chords), [jazz, plan, kept, picks, edits, chart.chords]);
   const used = useMemo(() => (jazz && plan ? plan.changes.flatMap((c) => (kept.includes(c.beat) ? [] : chosen(c, picks) ?? [])) : []), [jazz, plan, kept, picks]);
-  const changed = useMemo(() => new Set(used.flatMap((c) => c.chords.map((one) => one.beat))), [used]);
-  const clashing = useMemo(() => new Set(used.flatMap((c) => c.clash?.beats ?? [])), [used]);
+  const changed = useMemo(() => {
+    if (!jazz || !plan) return new Set<number>();
+    const beats = new Set(used.flatMap((c) => c.chords.map((one) => one.beat)));
+    for (const { beat, chord } of edits) {
+      const original = plan.base[lastAtOrBefore(plan.base, beat, (c) => c.beat)];
+      if (chord && !same(chord, original)) beats.add(beat);
+      else beats.delete(beat);
+    }
+    return beats;
+  }, [jazz, plan, used, edits]);
+  // How a chord the person wrote sits with the voice is for them to judge.
+  const clashing = useMemo(() => new Set(used.flatMap((c) => c.clash?.beats ?? []).filter((b) => !edits.some((e) => e.beat === b))), [used, edits]);
   const onset = useCallback((b: number) => secondsAt(beats, b, duration), [beats, duration]);
   const halves = useMemo(() => new Set(shown.map((c) => c.beat).filter((b) => b % 1 !== 0)), [shown]);
   const whole = lastAtOrBefore(beats, time + 0.02, (t) => t);
@@ -97,7 +107,6 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const changes = useMemo(() => shown.map((c) => ({ start: onset(c.beat), name: chordName(c, keyAt(chart.keys, c.beat)) })), [shown, onset, chart.keys]);
   const position = lastAtOrBefore(shown, beat, (c) => c.beat);
   const current: Chord | undefined = shown[position]?.beat <= beat ? shown[position] : undefined;
-  const key = keyAt(chart.keys, selected ?? beat);
   const next = shown[current ? position + 1 : 0];
   const doubtful = chart.chords.filter((c) => c.doubtful).length;
 
@@ -169,7 +178,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     let stale = false;
     getPlan(song.id).then((found) => { if (!stale) setPlan(found); }, (reason: Error) => { if (!stale) setError(reason.message); });
     return () => { stale = true; };
-  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar, kept, picks, chart.jazzLevel]);
+  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar, kept, picks, edits, chart.jazzLevel]);
 
   // The melody is written in the key and the chords of the chart, so it follows the corrections too.
   useEffect(() => {
@@ -191,6 +200,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     setJazz(on);
     setPlan(null);
     setSelected(null);
+  };
+
+  const writeJazz = (next: Chord[]) => {
+    if (plan) edit({ jazzEdits: editsFor(edits, jazzChords(plan, kept, picks), shown, next) });
   };
 
   const setLevel = (which: keyof Levels, value: number) => {
@@ -235,6 +248,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
+      if (target.closest("dialog")) return;
       const typing = target.matches("input:not([type=range]):not([type=checkbox])");
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) {
         event.preventDefault();
@@ -280,23 +294,102 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <input className="title" aria-label="Título" value={chart.title} maxLength={200}
             onChange={(e) => { if (e.target.value.trim()) edit({ title: e.target.value }); }} />
           <span className={`status ${status}`} role="status">
-            {status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
+            {jazz && !plan && !error ? "Preparando la versión jazz" : status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
           </span>
           {/* Before the buttons, so it takes room from the title and they stay where they are. */}
-          {jazz && <LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} />}
+          {canUndo && (
+            <button className="undo" onClick={undo} aria-label="Deshacer" title="Deshacer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
+            </button>
+          )}
           <div className="versions" role="group" aria-label="Versión">
             <button aria-pressed={!jazz} onClick={() => showJazz(false)}>Original</button>
             <button aria-pressed={jazz} onClick={() => showJazz(true)}>Jazz</button>
           </div>
-          <button className="undo" onClick={undo} disabled={!canUndo} aria-label="Deshacer" title="Deshacer">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5L4 10l5 5M4.5 10H14a5 5 0 0 1 0 10h-3" /></svg>
-          </button>
-          <InstrumentMenu instrument={instrument} onChange={chooseInstrument} />
-          <Appearance />
-          <Menu label="Exportar" className="export">
-            {(close) => ([["pdf", "PDF", "para leer o imprimir"], ["text", "Texto", "para editar en el Bloc de notas"], ["midi", "MIDI", "la melodía de la voz"]] as const).map(([format, name, use]) => (
-              <button key={format} onClick={() => { close(); void save(format); }}><b>{name}</b>{use}</button>
-            ))}
+          <Menu label="Opciones" className="options">
+            {(close) => (
+              <>
+                <section>
+                  <h3>{jazz ? "Versión jazz" : "Acordes"}</h3>
+                  {jazz ? (
+                    <>
+                      <div className="line-of">
+                        <LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} />
+                        <button disabled={!plan} onClick={() => { close(); setAnalysing(true); }}>Análisis</button>
+                      </div>
+                      {plan && <Legend changed={changed.size} clashing={clashing.size} />}
+                    </>
+                  ) : (
+                    <>
+                      <button className="doubts" disabled={!doubtful} onClick={() => { close(); nextDoubt(); }}>
+                        {doubtful ? <><Sign of="?" /> Revisar dudosos ({doubtful})</> : "No quedan acordes dudosos"}
+                      </button>
+                      <label>Pulsos por compás
+                        <select value={chart.beatsPerBar} onChange={(e) => {
+                          const beatsPerBar = Number(e.target.value);
+                          const start = chart.bars[0] ?? 0;
+                          edit({ beatsPerBar, bars: barsFrom([], start % beatsPerBar, beatsPerBar, beats.length) });
+                        }}>
+                          {[2, 3, 4, 5, 6, 7].map((n) => <option key={n}>{n}</option>)}
+                        </select>
+                        <small>{song.tempo} BPM</small>
+                      </label>
+                    </>
+                  )}
+                </section>
+                <section>
+                  <h3>Practicar</h3>
+                  <button aria-pressed={loop !== null} onClick={() => {
+                    close();
+                    const here = lastAtOrBefore(bars, selected ?? beat, (b) => b.first);
+                    setLoop(loop ? null : { from: here, to: Math.min(here + 3, bars.length - 1) });
+                  }}>{loop ? "Dejar de repetir" : "Repetir desde este compás"}</button>
+                </section>
+                <section className="sound">
+                  <h3>Sonido</h3>
+                  {([["song", "Música"], ["chords", "Acordes"]] as const).map(([which, name]) => (
+                    <label key={which}>{name}
+                      <input type="range" aria-label={`Volumen: ${name.toLowerCase()}`} min={0} max={1} step={0.05} value={levels[which]}
+                        onChange={(e) => setLevel(which, Number(e.target.value))} />
+                    </label>
+                  ))}
+                  {withChords && (
+                    <label>Entran
+                      <select aria-label="Cuándo entran los acordes" value={early} onChange={(e) => { setEarly(Number(e.target.value)); remember("chordsEarly", e.target.value); }}>
+                        {EARLY.map((ms) => <option key={ms} value={ms}>{ms === 0 ? "a tiempo" : `${Math.abs(ms)} ms ${ms > 0 ? "antes" : "después"}`}</option>)}
+                      </select>
+                    </label>
+                  )}
+                </section>
+                <section>
+                  <h3>Diagramas</h3>
+                  <InstrumentChoice instrument={instrument} onChange={chooseInstrument} />
+                </section>
+                <section>
+                  <h3>Mostrar</h3>
+                  <label className="check">
+                    <input type="checkbox" checked={showVoice} onChange={(e) => { setShowVoice(e.target.checked); remember("voice", e.target.checked ? "on" : "off"); }} />
+                    Ver las notas de la voz
+                  </label>
+                  <label className="check">
+                    <input type="checkbox" checked={showLyrics} onChange={(e) => { setShowLyrics(e.target.checked); remember("lyrics", e.target.checked ? "on" : "off"); }} />
+                    Ver la letra
+                  </label>
+                </section>
+                <section>
+                  <h3>Apariencia</h3>
+                  <AppearanceChoice />
+                </section>
+                <section className="export">
+                  <h3>Exportar</h3>
+                  <div className="line-of">
+                    {([["pdf", "PDF", "Para leer o imprimir"], ["text", "Texto", "Para editar en el Bloc de notas"], ["midi", "MIDI", "La melodía de la voz"]] as const).map(([format, name, use]) => (
+                      <button key={format} title={use} onClick={() => { close(); void save(format); }}>{name}</button>
+                    ))}
+                  </div>
+                </section>
+              </>
+            )}
           </Menu>
         </div>
         <div className="chords">
@@ -320,47 +413,19 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
               {SPEEDS.map((s) => <option key={s} value={s}>{Math.round(s * 100)} %</option>)}
             </select>
           </label>
-          <span className="loop">
-            <button aria-pressed={loop !== null} onClick={() => {
-              const here = lastAtOrBefore(bars, selected ?? beat, (b) => b.first);
-              setLoop(loop ? null : { from: here, to: Math.min(here + 3, bars.length - 1) });
-            }}>Repetir</button>
-            {loop && (["from", "to"] as const).map((end) => (
-              <label key={end}>{end === "from" ? "del" : "al"}
-                <select aria-label={end === "from" ? "Repetir desde el compás" : "Repetir hasta el compás"} value={Math.min(loop[end], bars.length - 1)}
-                  onChange={(e) => setLoop({ ...loop, [end]: Number(e.target.value) })}>
-                  {bars.map((b, i) => <option key={b.first} value={i}>{b.number}</option>)}
-                </select>
-              </label>
-            ))}
-          </span>
-          <Menu label="Sonido" className="sound">
-            {() => (
-              <>
-                {([["song", "Música"], ["chords", "Acordes"]] as const).map(([which, name]) => (
-                  <label key={which}>{name}
-                    <input type="range" aria-label={`Volumen: ${name.toLowerCase()}`} min={0} max={1} step={0.05} value={levels[which]}
-                      onChange={(e) => setLevel(which, Number(e.target.value))} />
-                  </label>
-                ))}
-                {withChords && (
-                  <label>Entran
-                    <select aria-label="Cuándo entran los acordes" value={early} onChange={(e) => { setEarly(Number(e.target.value)); remember("chordsEarly", e.target.value); }}>
-                      {EARLY.map((ms) => <option key={ms} value={ms}>{ms === 0 ? "a tiempo" : `${Math.abs(ms)} ms ${ms > 0 ? "antes" : "después"}`}</option>)}
-                    </select>
-                  </label>
-                )}
-                <label className="check">
-                  <input type="checkbox" checked={showVoice} onChange={(e) => { setShowVoice(e.target.checked); remember("voice", e.target.checked ? "on" : "off"); }} />
-                  Ver las notas de la voz
+          {loop && (
+            <span className="loop">
+              <button aria-pressed="true" onClick={() => setLoop(null)} title="Dejar de repetir">Repetir</button>
+              {(["from", "to"] as const).map((end) => (
+                <label key={end}>{end === "from" ? "del" : "al"}
+                  <select aria-label={end === "from" ? "Repetir desde el compás" : "Repetir hasta el compás"} value={Math.min(loop[end], bars.length - 1)}
+                    onChange={(e) => setLoop({ ...loop, [end]: Number(e.target.value) })}>
+                    {bars.map((b, i) => <option key={b.first} value={i}>{b.number}</option>)}
+                  </select>
                 </label>
-                <label className="check">
-                  <input type="checkbox" checked={showLyrics} onChange={(e) => { setShowLyrics(e.target.checked); remember("lyrics", e.target.checked ? "on" : "off"); }} />
-                  Ver la letra
-                </label>
-              </>
-            )}
-          </Menu>
+              ))}
+            </span>
+          )}
         </div>
         {showLyrics && <LyricsRow songId={song.id} time={time} duration={duration} changes={changes} onSeek={visit} />}
         {error && <p className="error" role="alert">{error}</p>}
@@ -372,53 +437,33 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         )}
       </header>
 
-      {/* Both versions take one line here, so changing between them does not move the sheet. */}
-      <div className="facts">
-        {jazz ? <Answers plan={plan} used={used} level={chart.jazzLevel} onGo={select} /> : (
-          <>
-            <label title="Corrige cómo se escriben las notas. Para mover la canción, usa Tono">Escrita en
-              <select value={`${key.tonic} ${key.mode}`} onChange={(e) => edit({ keys: putKey(chart.keys, key.beat, readKey(e.target.value)) })}>
-                <KeyOptions />
-              </select>
-            </label>
-            <label>Pulsos por compás
-              <select value={chart.beatsPerBar} onChange={(e) => {
-                const beatsPerBar = Number(e.target.value);
-                const start = chart.bars[0] ?? 0;
-                edit({ beatsPerBar, bars: barsFrom([], start % beatsPerBar, beatsPerBar, beats.length) });
-              }}>
-                {[2, 3, 4, 5, 6, 7].map((n) => <option key={n}>{n}</option>)}
-              </select>
-            </label>
-            <span>{song.tempo} BPM</span>
-            {doubtful > 0
-              ? <button className="doubts" onClick={nextDoubt}><Sign of="?" /> Revisar dudosos ({doubtful})</button>
-              : <span>No quedan acordes dudosos</span>}
-          </>
-        )}
-      </div>
-
       <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} doubts={!jazz} changed={changed} clashing={clashing}
         selected={selected} loop={loop} playing={playing} onSelect={select} />
 
       {selected !== null && jazz && plan && (
-        <Proposal beat={selected} plan={plan} chords={shown} keys={chart.keys} beats={beats} bars={bars} kept={kept} picks={picks}
-          onGo={select} onChoose={(jazzKept, jazzPicks) => edit({ jazzKept, jazzPicks })} onClose={() => setSelected(null)} />
+        <Editor key={`jazz ${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={shown} keys={chart.keys}
+          onChange={writeJazz} onPut={(...added) => writeJazz(added.reduce(putChord, shown))} onSplit={() => select(selected + 0.5)} onClose={() => setSelected(null)}>
+          <Proposal beat={selected} plan={plan} chords={shown} keys={chart.keys} beats={beats} bars={bars} kept={kept} picks={picks} edits={edits}
+            onGo={select} onChoose={(jazzKept, jazzPicks, jazzEdits) => edit({ jazzKept, jazzPicks, jazzEdits })} />
+        </Editor>
       )}
       {selected !== null && !jazz && (
         <Editor key={`${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={chart.chords} keys={chart.keys}
-          opensBar={bars.some((b) => b.first === selected)}
-          onKey={(changed) => edit({ keys: putKey(chart.keys, selected, changed) })}
+          song={{
+            opensBar: bars.some((b) => b.first === selected),
+            onKey: (changed) => edit({ keys: putKey(chart.keys, selected, changed) }),
+            onConfirm: () => {
+              edit({ chords: chart.chords.map((c) => (c.beat === selected ? { ...c, doubtful: false } : c)) });
+              nextDoubt();
+            },
+            onOpenBar: () => edit({ bars: barsFrom(chart.bars, selected, chart.beatsPerBar, beats.length) }),
+          }}
           onChange={(chords) => edit({ chords })}
           onPut={(...added) => edit({ chords: added.reduce(putChord, chart.chords) })}
           onSplit={() => select(selected + 0.5)}
-          onConfirm={() => {
-            edit({ chords: chart.chords.map((c) => (c.beat === selected ? { ...c, doubtful: false } : c)) });
-            nextDoubt();
-          }}
-          onOpenBar={() => edit({ bars: barsFrom(chart.bars, selected, chart.beatsPerBar, beats.length) })}
           onClose={() => setSelected(null)} />
       )}
+      {analysing && plan && <Analysis plan={plan} level={chart.jazzLevel} onGo={select} close={() => setAnalysing(false)} />}
     </div>
   );
 }

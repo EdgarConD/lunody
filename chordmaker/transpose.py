@@ -13,6 +13,8 @@ def moved(song: dict) -> dict:
     if not by:
         return song
     out = {**song, **_moved(song, by)}
+    if "jazzEdits" in song:
+        out["jazzEdits"] = [{**edit, "chord": edit["chord"] and _chord(edit["chord"], by)} for edit in song["jazzEdits"]]
     if "detected" in song:
         out["detected"] = {**song["detected"], **_moved(song["detected"], by)}
     return out
@@ -20,7 +22,11 @@ def moved(song: dict) -> dict:
 
 def _moved(chart: dict, by: int) -> dict:
     return {"keys": [{**key, "tonic": (key["tonic"] + by) % 12} for key in chart["keys"]],
-            "chords": [{**chord, "root": _note(chord["root"], by), "bass": _note(chord["bass"], by)} for chord in chart["chords"]]}
+            "chords": [_chord(chord, by) for chord in chart["chords"]]}
+
+
+def _chord(chord: dict, by: int) -> dict:
+    return {**chord, "root": _note(chord["root"], by), "bass": _note(chord["bass"], by)}
 
 
 def _note(note: int | None, by: int) -> int | None:

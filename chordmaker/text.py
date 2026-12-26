@@ -60,7 +60,10 @@ def reasons(song: dict, plan: dict) -> list[str]:
     """What the jazz version does in each place, why, and what to expect from it."""
     lines = []
     bar_of = {beat: (number, first) for number, first, last in numbered_bars(song) for beat in range(first, last)}
+    edits = song.get("jazzEdits", [])
     for change, use in reharmony.in_use(plan["changes"], song.get("jazzKept", []), reharmony.picks(song)):
+        if {c["beat"] for c in use["chords"]} <= {e["beat"] for e in edits}:
+            continue  # nothing of it is left
         before = [c for c in plan["base"] if c["beat"] <= change["beat"]][-1]
         named = lambda chords: " – ".join(chord_name(c, key_at(song["keys"], change["beat"])) for c in chords)
         number, first = bar_of[int(change["beat"])]
@@ -69,9 +72,17 @@ def reasons(song: dict, plan: dict) -> list[str]:
                   *(f"#     {label}: {said}" for label, said in (
                       ("Con la voz", " ".join(filter(None, (use.get("voice"), use.get("clash", {}).get("text"))))), ("Cómo enlaza", use.get("link")), ("Efecto", use["effect"]),
                       ("Ten en cuenta", use["limits"]), ("También puede ser", " | ".join(others))) if said)]
+    by_hand = []
+    proposed = reharmony.played(plan, song.get("jazzKept", []), reharmony.picks(song))
+    for edit in edits:
+        beat = edit["beat"]
+        name = lambda c: chord_name(c, key_at(song["keys"], beat)) if c else "nada"
+        number, first = bar_of[int(beat)]
+        by_hand.append(f"# compás {number}, pulso {place(beat, first)}: {name(next((c for c in proposed if c['beat'] == beat), None))} -> {name(edit['chord'])}")
     level = reharmony.jazz_level(song)
     return [f"# Nivel de la versión jazz: {level}, {explain.LEVELS[level]}.",
-            *(["# Cambios (original -> jazz):", *lines] if lines else ["# Sin cambios."])]
+            *(["# Cambios (original -> jazz):", *lines] if lines else [] if by_hand else ["# Sin cambios."]),
+            *(["# Corregido a mano en la versión jazz (propuesto -> corregido):", *by_hand] if by_hand else [])]
 
 
 def render(song: dict, notes: list[str] | None = None) -> str:

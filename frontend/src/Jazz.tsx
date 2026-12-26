@@ -1,5 +1,5 @@
-import { Menu } from "./Menu";
-import { chordName, chosen, jazzChords, keyAt, lastAtOrBefore, secondsAt, type Answer, type Bar, type Chord, type KeyChange, type Level, type Option, type Choice, type Plan } from "./music";
+import { Dialog } from "./Dialog";
+import { chordName, chosen, jazzChords, keyAt, lastAtOrBefore, secondsAt, type Answer, type Bar, type Chord, type KeyChange, type Level, type Option, type Choice, type JazzEdit, type Plan } from "./music";
 import { Sign } from "./Sign";
 import { playChords } from "./sound";
 
@@ -40,52 +40,57 @@ function Reply({ question, answer, places = [], level, onGo }: Answer & { level:
   );
 }
 
-/** What the marks on the sheet mean, how many there are, and what the jazz version found in the song. */
-export function Answers({ plan, used, level, onGo }: { plan: Plan | null; used: Option[]; level: Level; onGo: (beat: number) => void }) {
-  if (!plan) return <p role="status">Preparando la versión jazz. La primera vez escucha antes la voz.</p>;
-  const clashes = used.filter((option) => option.clash).length;
+/** What the marks on the sheet mean and how many there are. */
+export function Legend({ changed, clashing }: { changed: number; clashing: number }) {
   return (
-    <>
-      <p className="legend">
-        <span><b className="changed">Subrayado</b> cambia el original ({used.length})</span>
-        {clashes > 0 && <span><Sign of="!" /> puede chocar con la voz ({clashes})</span>}
-        <span className="how">Toca uno en pausa</span>
-      </p>
-      <Menu label="Análisis" className="analysis">
-        {(close) => (
-          <>
-            {[{ title: "Cómo es la canción", found: plan.answers.filter((a) => !a.places) }, { title: "Qué se le puede hacer", found: plan.answers.filter((a) => a.places) }].map(({ title, found }) => (
-              <section key={title}>
-                <h3>{title}</h3>
-                <dl>{found.map((a) => <Reply key={a.question} {...a} level={level} onGo={(beat) => { close(); onGo(beat); }} />)}</dl>
-              </section>
-            ))}
-            <h3>Niveles</h3>
-            <dl>
-              {LEVELS.map((l) => <div key={l.level}><dt>Nivel {l.level}, {l.name.toLowerCase()}{l.level === level && " (en uso)"}</dt><dd>{l.means}</dd></div>)}
-            </dl>
-          </>
-        )}
-      </Menu>
-    </>
+    <p className="legend">
+      <span><b className="changed">Subrayado</b> cambia el original ({changed})</span>
+      {clashing > 0 && <span><Sign of="!" /> puede chocar con la voz ({clashing})</span>}
+    </p>
+  );
+}
+
+/** What the jazz version found in the song, and what each level does. */
+export function Analysis({ plan, level, onGo, close }: { plan: Plan; level: Level; onGo: (beat: number) => void; close: () => void }) {
+  return (
+    <Dialog title="Análisis" close={close}>
+      <div className="analysis">
+        {[{ title: "Cómo es la canción", found: plan.answers.filter((a) => !a.places) }, { title: "Qué se le puede hacer", found: plan.answers.filter((a) => a.places) }].map(({ title, found }) => (
+          <section key={title}>
+            <h3>{title}</h3>
+            <dl>{found.map((a) => <Reply key={a.question} {...a} level={level} onGo={(beat) => { close(); onGo(beat); }} />)}</dl>
+          </section>
+        ))}
+        <h3>Niveles</h3>
+        <dl>
+          {LEVELS.map((l) => <div key={l.level}><dt>Nivel {l.level}, {l.name.toLowerCase()}{l.level === level && " (en uso)"}</dt><dd>{l.means}</dd></div>)}
+        </dl>
+      </div>
+      <div className="confirm"><button onClick={close}>Cerrar</button></div>
+    </Dialog>
   );
 }
 
 interface Props {
-  beat: number; plan: Plan; chords: Chord[]; keys: KeyChange[]; beats: number[]; bars: Bar[]; kept: number[]; picks: Choice[];
-  onGo: (beat: number) => void; onChoose: (kept: number[], picks: Choice[]) => void; onClose: () => void;
+  beat: number; plan: Plan; chords: Chord[]; keys: KeyChange[]; beats: number[]; bars: Bar[]; kept: number[]; picks: Choice[]; edits: JazzEdit[];
+  onGo: (beat: number) => void; onChoose: (kept: number[], picks: Choice[], edits: JazzEdit[]) => void;
 }
 
-/** The place that rules on a beat: what it can become, and what to expect from the chosen option. */
-export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, onGo, onChoose, onClose }: Props) {
+/** The place that rules on a beat: what it can become, and what to expect from the chosen option. What the person wrote there themselves goes first. */
+export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, edits, onGo, onChoose }: Props) {
   const key = keyAt(keys, beat);
-  const place = plan.changes.filter((c) => c.beat <= beat && beat < c.end).pop();
+  const placeAt = (b: number) => plan.changes.filter((c) => c.beat <= b && b < c.end).pop();
+  const place = placeAt(beat);
   const original = plan.base[lastAtOrBefore(plan.base, place?.beat ?? beat, (c) => c.beat)];
   const names = (list: Chord[]) => list.map((c) => chordName(c, key)).join(" – ");
-  const at = place?.beat ?? beat;
-  const use = place && !kept.includes(place.beat) ? chosen(place, picks) : null;
+  const proposed = jazzChords(plan, kept, picks);
+  // Without a place, what rules is the chord that sounds here, up to the next one.
+  const at = place?.beat ?? proposed[lastAtOrBefore(proposed, beat, (c) => c.beat)]?.beat ?? beat;
+  const end = place?.end ?? proposed.find((c) => c.beat > beat)?.beat ?? beats.length;
+  const mine = edits.filter((e) => e.beat >= at && e.beat < end && placeAt(e.beat) === place);
+  const use = place && !mine.length && !kept.includes(place.beat) ? chosen(place, picks) : null;
   // An idea comes on top of what the other places made of this chord, so the way back is to that.
-  const rest = place?.optional ? jazzChords(plan, [...kept, place.beat], picks) : plan.base;
+  const rest = !place ? proposed : place.optional ? jazzChords(plan, [...kept, place.beat], picks) : plan.base;
   const without = rest[lastAtOrBefore(rest, at, (c) => c.beat)];
   const next = plan.base.find((c) => c.beat > original.beat)?.beat ?? beats.length;
   const near = plan.changes.filter((c) => c !== place && c.beat >= original.beat && c.beat < next);
@@ -103,27 +108,30 @@ export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, o
   }
 
   function choose(option: Option | null) {
-    if (!place) return;
-    listen(place.beat, option?.end ?? place.end, option?.chords ?? [without]);
-    if (option === use) return;
+    listen(at, option?.end ?? end, option?.chords ?? [without]);
+    const left = edits.filter((e) => !mine.includes(e));
+    if (!place) return mine.length ? onChoose(kept, picks, left) : undefined;
+    if (option === use && !mine.length) return;
     const others = kept.filter((b) => b !== place.beat);
-    if (!option && !place.optional) onChoose([...others, place.beat], picks);
-    else onChoose(others, [...picks.filter((p) => p.beat !== place.beat), ...(!option || !place.optional && option === place.options[0] ? [] : [{ beat: place.beat, option: option.id }])]);
+    if (!option && !place.optional) onChoose([...others, place.beat], picks, left);
+    else onChoose(others, [...picks.filter((p) => p.beat !== place.beat), ...(!option || !place.optional && option === place.options[0] ? [] : [{ beat: place.beat, option: option.id }])], left);
   }
 
   return (
-    <aside className="editor proposal" aria-label="Propuesta de jazz">
+    <div className="proposal">
       <p className="where">
-        <b>Compás {spot(at).number}, {spot(at).pulse}</b>
-        {place?.optional ? "Aquí no hace falta cambiar nada; son ideas por si quieres probar." : place ? "Toca un acorde para oírlo y usarlo." : `${chordName(original, key)} se queda como está en este nivel.`}
+        <b>Compás {spot(beat).number}, {spot(beat).pulse}</b>
+        {place?.optional ? "Aquí no hace falta cambiar nada; son ideas por si quieres probar. " : place ? "Toca una propuesta para oírla y usarla, o pon tu propio acorde. " : "En este nivel no hay propuestas aquí, pero puedes poner tu propio acorde. "}
+        Solo cambia la versión jazz.
         {original.doubtful && " El original está por revisar: confírmalo en Original, porque la propuesta parte de él."}
       </p>
-      <button className="close" onClick={onClose}>Cerrar</button>
-      {place && (
+      {(place || mine.length > 0) && (
         <>
-          <div className="row" role="group" aria-label="Qué acorde usar aquí">
-            <button aria-pressed={!use} onClick={() => choose(null)}>{chordName(without, key)} <small>{place.optional ? "sin cambiar" : "original"}</small></button>
-            {place.options.map((option, i) => (
+          <div className="row" role="group" aria-label="Propuestas para este lugar">
+            <span className="kind">Jazz</span>
+            {mine.length > 0 && <button aria-pressed="true" onClick={() => listen(at, end, chords.filter((c) => c.beat >= at && c.beat < end))}>{mine.map((e) => (e.chord ? chordName(e.chord, key) : "sin acorde")).join(" – ")} <small>tuyo</small></button>}
+            <button aria-pressed={!use && !mine.length} onClick={() => choose(null)}>{chordName(without, key)} <small>{!place ? "como estaba" : place.optional ? "sin cambiar" : "original"}</small></button>
+            {place?.options.map((option, i) => (
               <button key={option.id} aria-pressed={option === use} className={option.clash ? "rubs" : ""} onClick={() => choose(option)}>
                 {names(option.chords)}{i === 0 && !place.optional && place.options.length > 1 && <small> recomendado{option.clash && ","}</small>}{option.clash && <small> <Sign of="!" /> puede chocar</small>}
               </button>
@@ -137,7 +145,7 @@ export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, o
               <div><dt>Qué se oye</dt><dd>{use.effect}</dd></div>
               {use.limits && <div><dt>Ten en cuenta</dt><dd>{use.limits}</dd></div>}
             </dl>
-          ) : !place.optional && <p className="where">Aquí suena el acorde original de la canción.</p>}
+          ) : place && !place.optional && !mine.length && <p className="where">Aquí suena el acorde original de la canción.</p>}
         </>
       )}
       {near.length > 0 && (
@@ -146,6 +154,6 @@ export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, o
           {near.map((c) => <button key={c.beat} onClick={() => onGo(c.beat)}>{spot(c.beat).number !== spot(at).number && `compás ${spot(c.beat).number}, `}{spot(c.beat).pulse}</button>)}
         </p>
       )}
-    </aside>
+    </div>
   );
 }

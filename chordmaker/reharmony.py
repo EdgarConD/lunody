@@ -141,7 +141,7 @@ def reharmonise(song: dict, melody: list[dict] | None = None) -> dict:
     plan = places_of(song, found, melody)
     if not found["total"]:
         return plan
-    calm, whole = (places_of({**song, "jazzLevel": n, "jazzKept": [], "jazzPicks": []}, found, melody) for n in (2, 3))
+    calm, whole = (places_of({**song, "jazzLevel": n, "jazzKept": [], "jazzPicks": [], "jazzEdits": []}, found, melody) for n in (2, 3))
     return {**plan, "answers": plan["answers"] + opportunities.answers(song, found["parts"], calm["changes"], whole["changes"], melody or [])}
 
 
@@ -294,7 +294,8 @@ def places_of(song: dict, found: dict, melody: list[dict] | None) -> dict:
     for change in changes:
         for o in change["options"]:
             o.pop("grazes", None)
-            following = next((c for c in layered(base, [x for x in now if x["chords"][0]["beat"] >= o["end"]]) if c["beat"] >= o["end"]), None)
+            coming = layered(base, [x for x in now if x["chords"][0]["beat"] >= o["end"]])
+            following = next((c for c in edited(coming, [e for e in song.get("jazzEdits", []) if e["beat"] >= o["end"]]) if c["beat"] >= o["end"]), None)
             if following:
                 o["link"] = explain.link(o["chords"][-1], following, key_at(song["keys"], int(following["beat"])))
     if melody is not None:
@@ -423,7 +424,8 @@ def advise_colours(changes: list[dict], single: list[dict], melody: list[dict], 
 def beside_voice(song: dict, changes: list[dict], melody: list[dict], sixths: int) -> str:
     if not melody:
         return "No se oye a nadie cantar, así que no hay con qué comparar."
-    marked = sum("clash" in use for _, use in in_use(changes, song.get("jazzKept", []), picks(song)))
+    written = {e["beat"] for e in song.get("jazzEdits", [])}
+    marked = sum("clash" in use and not written.issuperset(use["clash"]["beats"]) for _, use in in_use(changes, song.get("jazzKept", []), picks(song)))
     first = f"En {count(sixths, 'acorde', 'acordes')} propone la sexta en lugar de la séptima mayor, que chocaría con la voz. " if sixths else ""
     return first + ("Ningún cambio choca con ella." if not marked else
                     f"{count(marked, 'cambio puede', 'cambios pueden')} chocar con ella y {'va marcado' if marked == 1 else 'van marcados'} con !.")
@@ -448,6 +450,16 @@ def played(plan: dict, kept: list[float] = (), picked: dict | None = None) -> li
         if not out or any(out[-1][k] != at[beat][k] for k in ("root", "quality", "bass")):
             out.append(at[beat])
     return out
+
+
+def edited(chords: list[dict], edits: list[dict]) -> list[dict]:
+    """The jazz version with what the person wrote over it. Only the chords they touched change: the next one stays where it was."""
+    at = {c["beat"]: c for c in chords}
+    for edit in edits:
+        at.pop(edit["beat"], None)
+        if edit["chord"]:
+            at[edit["beat"]] = {"beat": edit["beat"], **edit["chord"], "doubtful": False}
+    return [at[beat] for beat in sorted(at)]
 
 
 def count(n: int, one: str, many: str) -> str:
@@ -489,4 +501,4 @@ def answers(song: dict, found: dict) -> list[dict]:
 
 def jazz_song(song: dict, plan: dict) -> dict:
     """The song as the PDF and the text should show it."""
-    return {**song, "title": f"{song['title']} (versión jazz)", "chords": played(plan, song.get("jazzKept", []), picks(song))}
+    return {**song, "title": f"{song['title']} (versión jazz)", "chords": edited(played(plan, song.get("jazzKept", []), picks(song)), song.get("jazzEdits", []))}

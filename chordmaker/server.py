@@ -38,18 +38,21 @@ Semitones = Annotated[int, Field(ge=-transpose.FURTHEST, le=transpose.FURTHEST)]
 ChordBeat = Annotated[float, Field(ge=0, multiple_of=0.5), AfterValidator(lambda beat: int(beat) if beat == int(beat) else beat)]
 
 
-class Chord(BaseModel):
-    beat: ChordBeat
+class Notes(BaseModel):
     root: int | None = Field(ge=0, le=11)
     quality: str
     bass: int | None = Field(None, ge=0, le=11)
-    doubtful: bool = False
 
     @model_validator(mode="after")
     def known_quality(self):
         if (self.root is None) != (self.quality == NO_CHORD) or (self.root is not None and self.quality not in QUALITIES):
             raise ValueError("unknown chord")
         return self
+
+
+class Chord(Notes):
+    beat: ChordBeat
+    doubtful: bool = False
 
 
 class Key(BaseModel):
@@ -63,6 +66,12 @@ class Pick(BaseModel):
     option: str = Field(max_length=20)
 
 
+class JazzEdit(BaseModel):
+    """What the person wrote on a beat of the jazz version, or nothing where they took its chord out."""
+    beat: ChordBeat
+    chord: Notes | None
+
+
 class Edits(BaseModel):
     """What a person can change; the audio analysis itself stays as it was."""
     title: str = Field(min_length=1, max_length=200)
@@ -72,6 +81,7 @@ class Edits(BaseModel):
     chords: list[Chord]
     jazzKept: list[ChordBeat] = []  # beats where the jazz version keeps the original chord
     jazzPicks: list[Pick] = []  # places where the person took another option than the recommended one
+    jazzEdits: list[JazzEdit] = []  # chords the person wrote in the jazz version, over whatever it proposes; the original does not change
     jazzLevel: Literal[1, 2, 3] = 2
     transpose: Semitones = 0  # the chords and the keys above stay in the key of the recording
     revision: int
@@ -164,7 +174,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
         song = store.load(song_id)
-        return {"revision": 0, "jazzKept": [], "jazzPicks": [], "transpose": 0, **song, "jazzLevel": reharmony.jazz_level(song)}
+        return {"revision": 0, "jazzKept": [], "jazzPicks": [], "jazzEdits": [], "transpose": 0, **song, "jazzLevel": reharmony.jazz_level(song)}
 
     @app.get("/api/songs/{song_id}/options")
     def other_chords(song_id: str, start: Annotated[float, Query(ge=0)], end: float):
@@ -214,7 +224,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
             total = len(song["beats"])
             beats = [c.beat for c in edits.chords]
             keys = [k.beat for k in edits.keys]
-            for order in (beats, edits.bars, keys):
+            for order in (beats, edits.bars, keys, [e.beat for e in edits.jazzEdits]):
                 if order != sorted(set(order)) or any(not 0 <= b < total for b in order):
                     raise HTTPException(422, "Los acordes, los compases o las tonalidades no están en orden.")
             if keys[0] != 0:

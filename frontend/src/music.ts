@@ -5,11 +5,13 @@ export interface KeyChange extends Key { beat: number }
 /** `beat` can fall halfway, as 74.5, when two chords share a beat. */
 export interface Chord { beat: number; root: number | null; quality: string; bass: number | null; doubtful: boolean }
 /** The part of a song a person can change. `transpose` is how many semitones the song was moved from the key of its recording. */
-export interface Chart { transpose: number; title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzPicks: Choice[]; jazzLevel: Level }
+export interface Chart { transpose: number; title: string; keys: KeyChange[]; beatsPerBar: number; bars: number[]; chords: Chord[]; jazzKept: number[]; jazzPicks: Choice[]; jazzEdits: JazzEdit[]; jazzLevel: Level }
 /** How far the jazz version goes: conservative, jazz or adventurous. */
 export type Level = 1 | 2 | 3;
 /** The option a person took on a beat, where it is not the recommended one. */
 export interface Choice { beat: number; option: string }
+/** What a person wrote on a beat of the jazz version, or null where they took its chord out. The original does not change. */
+export interface JazzEdit { beat: number; chord: Named | null }
 export interface Song extends Chart { id: string; video: boolean; duration: number; tempo: number; beats: number[]; revision: number }
 /** A note of the voice, in seconds. 69 is A4. */
 export interface SungNote { start: number; end: number; note: number }
@@ -149,6 +151,10 @@ export function moveKeys(keys: KeyChange[], by: number): KeyChange[] {
   return by ? keys.map((k) => ({ ...k, tonic: (k.tonic + by + 12) % 12 })) : keys;
 }
 
+export function moveEdits(edits: JazzEdit[], by: number): JazzEdit[] {
+  return by ? edits.map((e) => ({ ...e, chord: e.chord && moveChords([e.chord], by)[0] })) : edits;
+}
+
 /** The chords of the jazz version in another key. Its explanations name the ones it was written with, until a new one comes. */
 export function movePlan(plan: Plan, by: number): Plan {
   if (!by) return plan;
@@ -265,15 +271,28 @@ export function chosen(change: Change, picks: Choice[]): Option | null {
   return change.options.find((o) => o.id === picked) ?? (change.optional ? null : change.options[0]);
 }
 
-/** The jazz version with what the person picked, and the original where they kept it. chordmaker/reharmony.py repeats this for the PDF and the text. */
-export function jazzChords(plan: Plan, kept: number[], picks: Choice[]): Chord[] {
+/** The jazz version with what the person picked, the original where they kept it, and over all that what they wrote. chordmaker/reharmony.py repeats this for the PDF and the text. */
+export function jazzChords(plan: Plan, kept: number[], picks: Choice[], edits: JazzEdit[] = []): Chord[] {
   const at = new Map(plan.base.map((c) => [c.beat, c]));
   for (const change of plan.changes) {
     if (kept.includes(change.beat)) continue;
     for (const c of chosen(change, picks)?.chords ?? []) at.set(c.beat, { ...c, doubtful: at.get(c.beat)?.doubtful ?? false });
   }
   const sorted = [...at.values()].sort((a, b) => a.beat - b.beat);
-  return sorted.filter((c, i) => i === 0 || !same(c, sorted[i - 1]));
+  const proposed = sorted.filter((c, i) => i === 0 || !same(c, sorted[i - 1]));
+  return edits.reduce((all, { beat, chord }) => (chord ? putChord(all, { ...chord, beat, doubtful: false }) : all.filter((c) => c.beat !== beat)), proposed);
+}
+
+/** What has to be written over the `proposed` jazz version so that it goes from `now` to `next`. A beat that ends up as proposed needs nothing. */
+export function editsFor(edits: JazzEdit[], proposed: Chord[], now: Chord[], next: Chord[]): JazzEdit[] {
+  const at = (chords: Chord[], beat: number) => chords.find((c) => c.beat === beat);
+  const equal = (a: Chord | undefined, b: Chord | undefined) => (a && b ? same(a, b) : a === b);
+  const touched = [...new Set([...now, ...next].map((c) => c.beat))].filter((beat) => !equal(at(now, beat), at(next, beat)));
+  const written = touched.filter((beat) => !equal(at(proposed, beat), at(next, beat))).map((beat) => {
+    const chord = at(next, beat);
+    return { beat, chord: chord ? { root: chord.root, quality: chord.quality, bass: chord.bass } : null };
+  });
+  return [...edits.filter((e) => !touched.includes(e.beat)), ...written].sort((a, b) => a.beat - b.beat);
 }
 
 /** Give every chord equal to `old` the new value. */

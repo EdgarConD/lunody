@@ -695,6 +695,40 @@ def test_the_jazz_version_is_saved_and_exported(client, song):
     assert client.get(url + "/pdf?version=blues").status_code == 422
 
 
+def test_a_chord_corrected_in_the_jazz_version_leaves_the_original_alone(client, song):
+    url = f"/api/songs/{song['id']}"
+    now = client.get(url).json()
+    plain = client.get(url + "/text").text
+    first, last = now["chords"][0]["beat"], now["chords"][-1]["beat"]
+    mine = [{"beat": first, "chord": {"root": 1, "quality": "maj7#11", "bass": None}}, {"beat": last, "chord": None}]
+    assert client.put(url, json={**edits(now), "jazzEdits": mine}).status_code == 200
+    again = client.get(url).json()
+    assert again["jazzEdits"] == mine and again["chords"] == now["chords"]
+    assert client.get(url + "/text").text == plain
+    sheet = client.get(url + "/text?version=jazz").text
+    assert "Dbmaj7#11" in sheet and "# Corregido a mano en la versión jazz" in sheet
+    assert client.get(url + "/pdf?version=jazz").content.startswith(b"%PDF")
+
+    assert client.put(url, json={**edits(again), "jazzEdits": mine, "transpose": 2}).status_code == 200
+    assert "Ebmaj7#11" in client.get(url + "/text?version=jazz").text
+    assert client.get(url).json()["jazzEdits"] == mine  # what is saved stays in the key of the recording
+
+    stored = client.get(url).json()
+    for wrong in (mine[::-1], [{"beat": 10_000, "chord": None}], [{"beat": 0, "chord": {"root": 1, "quality": "?"}}]):
+        assert client.put(url, json={**edits(stored), "jazzEdits": wrong}).status_code == 422
+    assert client.put(url, json=edits(stored)).status_code == 200  # the other tests share this song
+
+
+def test_what_was_written_by_hand_only_changes_its_own_beat():
+    line = "Am . . . | C . . ."
+    song = {**written(line), "jazzEdits": [{"beat": 2, "chord": None}, {"beat": 4, "chord": {"root": 9, "quality": "min", "bass": 0}}]}
+    plan = reharmony.reharmonise(song)
+    before = reharmony.played(plan)
+    assert [c["beat"] for c in before] == [0, 2, 4]
+    after = reharmony.jazz_song(song, plan)["chords"]
+    assert [(c["beat"], c["quality"]) for c in after] == [(0, before[0]["quality"]), (4, "min")]
+
+
 def test_offers_the_likeliest_chords_of_a_stretch(client, song):
     url = f"/api/songs/{song['id']}"
     first, second = song["detected"]["chords"][:2]

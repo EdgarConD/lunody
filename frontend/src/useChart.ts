@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Conflict, getSong, saveSong } from "./api";
-import { moveChords, moveKeys, type Chart, type Song } from "./music";
+import { moveChords, moveEdits, moveKeys, type Chart, type Song } from "./music";
 
 /**
  * The editable chart, with undo and automatic saving. What is stored stays in the key of the recording. The rest of the page reads and corrects it
@@ -45,12 +45,13 @@ export function useChart(song: Song, reload: () => void) {
   const edit = useCallback((change: Partial<Chart>) => {
     setPast((p) => [...p.slice(-99), stored]);
     const back = -stored.transpose;
-    store({ ...stored, ...change, ...(change.keys && { keys: moveKeys(change.keys, back) }), ...(change.chords && { chords: moveChords(change.chords, back) }) });
+    store({ ...stored, ...change, ...(change.keys && { keys: moveKeys(change.keys, back) }), ...(change.chords && { chords: moveChords(change.chords, back) }), ...(change.jazzEdits && { jazzEdits: moveEdits(change.jazzEdits, back) }) });
   }, [stored, store]);
 
   const keys = useMemo(() => moveKeys(stored.keys, stored.transpose), [stored.keys, stored.transpose]);
   const chords = useMemo(() => moveChords(stored.chords, stored.transpose), [stored.chords, stored.transpose]);
-  const chart = useMemo(() => ({ ...stored, keys, chords }), [stored, keys, chords]);
+  const jazzEdits = useMemo(() => moveEdits(stored.jazzEdits, stored.transpose), [stored.jazzEdits, stored.transpose]);
+  const chart = useMemo(() => ({ ...stored, keys, chords, jazzEdits }), [stored, keys, chords, jazzEdits]);
 
   const undo = useCallback(() => {
     if (!past.length) return;

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveKeys, movePlan, noteNames, noteNear, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
+import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -167,6 +167,27 @@ test("an optional place keeps the chord until one of its ideas is picked", () =>
   expect(names([], [])).toEqual(["maj7", "maj"]);
   expect(names([], [{ beat: 2, option: "7" }])).toEqual(["maj7", "7", "maj"]);
   expect(names([2], [{ beat: 2, option: "7" }])).toEqual(["maj7", "maj"]);
+});
+
+test("what a person writes in the jazz version stays over the proposals and moves with the song", () => {
+  const proposed = jazzChords(plan, [], []);
+  const first = proposed[0];
+  const mine = editsFor([], proposed, proposed, putChord(proposed, chord(first.beat, 2, "min9")));
+  expect(mine).toEqual([{ beat: first.beat, chord: { root: 2, quality: "min9", bass: null } }]);
+  const shown = jazzChords(plan, [], [], mine);
+  expect(shown[0]).toMatchObject({ beat: first.beat, root: 2, quality: "min9" });
+  expect(shown.slice(1)).toEqual(proposed.slice(1));
+  expect(moveEdits(moveEdits(mine, 3), -3)).toEqual(mine);
+  // Going back to what was proposed leaves nothing written.
+  expect(editsFor(mine, proposed, shown, proposed)).toEqual([]);
+});
+
+test("a chord taken out of the jazz version stays out", () => {
+  const proposed = jazzChords(plan, [], []);
+  const last = proposed[proposed.length - 1];
+  const without = editsFor([], proposed, proposed, proposed.filter((c) => c !== last));
+  expect(without).toEqual([{ beat: last.beat, chord: null }]);
+  expect(jazzChords(plan, [], [], without)).toEqual(proposed.slice(0, -1));
 });
 
 test("a ninth never sticks out above the other chords", () => {

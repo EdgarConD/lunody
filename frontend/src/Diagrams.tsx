@@ -1,15 +1,14 @@
 import { memo } from "react";
 import { guitarShape, pitches } from "./guitar";
-import { Menu } from "./Menu";
 import { chordName, keyAt, noteName, type Chord, type Key, type KeyChange } from "./music";
 import { KEYS, pianoHands } from "./piano";
 
 export type Instrument = "none" | "piano" | "guitar";
 
-const CHOICES: { instrument: Instrument; name: string; means?: string }[] = [
-  { instrument: "none", name: "Sin diagramas" },
-  { instrument: "piano", name: "Piano", means: "el bajo a la izquierda y el acorde a la derecha" },
-  { instrument: "guitar", name: "Guitarra", means: "los números son los dedos, desde el índice" },
+const CHOICES: { instrument: Instrument; name: string }[] = [
+  { instrument: "none", name: "Ninguno" },
+  { instrument: "piano", name: "Piano" },
+  { instrument: "guitar", name: "Guitarra" },
 ];
 
 /** Kept on each device. */
@@ -22,22 +21,17 @@ export function savedInstrument(): Instrument {
   }
 }
 
-export function InstrumentMenu({ instrument, onChange }: { instrument: Instrument; onChange: (instrument: Instrument) => void }) {
+export function InstrumentChoice({ instrument, onChange }: { instrument: Instrument; onChange: (instrument: Instrument) => void }) {
   return (
-    <Menu label="Diagramas de acordes" className={`instrument${instrument === "none" ? "" : " on"}`}
-      icon={<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h17v14h-17zM9.2 13v6M14.8 13v6" /><path className="black" d="M7.4 5h3.6v8H7.4zM13 5h3.6v8H13z" /></svg>}>
-      {(close) => CHOICES.map((one) => (
-        <button key={one.instrument} aria-pressed={one.instrument === instrument} onClick={() => { onChange(one.instrument); close(); }}>
-          <b>{one.name}</b>{one.means}
-        </button>
-      ))}
-    </Menu>
+    <div className="segments" role="group" aria-label="Diagramas de acordes">
+      {CHOICES.map((one) => <button key={one.instrument} aria-pressed={one.instrument === instrument} onClick={() => onChange(one.instrument)}>{one.name}</button>)}
+    </div>
   );
 }
 
 interface Props { instrument: "piano" | "guitar"; current: Chord | undefined; next: Chord | undefined; keys: KeyChange[] }
 
-/** How to play the chord that sounds, and the one that follows where there is room for both. */
+/** How to play the chord that sounds and, smaller and paler, the one that follows where there is room for both. */
 export const Diagrams = memo(function Diagrams({ instrument, current, next, keys }: Props) {
   const Diagram = instrument === "piano" ? Piano : Guitar;
   return (

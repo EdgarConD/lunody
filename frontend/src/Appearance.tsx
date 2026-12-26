@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Menu } from "./Menu";
 
 const CHOICES = { system: "Como el dispositivo", light: "Claro", dark: "Oscuro" };
+const SHORT: typeof CHOICES = { ...CHOICES, system: "Automática" };
 type Choice = keyof typeof CHOICES;
 
 const night = matchMedia("(prefers-color-scheme: dark)");
@@ -28,16 +29,29 @@ paint();
 night.addEventListener("change", paint);
 
 /** Light, dark, or whatever the device uses. Kept on each device. */
-export function Appearance() {
+function useAppearance() {
   const [choice, setChoice] = useState(chosen);
-
-  function choose(next: Choice) {
+  const choose = (next: Choice) => {
     chosen = next;
     setChoice(next);
     try { localStorage.setItem("appearance", next); } catch { /* private browsing: not remembered */ }
     paint();
-  }
+  };
+  return { choice, choose };
+}
 
+/** The same choice in one line, inside another menu. */
+export function AppearanceChoice() {
+  const { choice, choose } = useAppearance();
+  return (
+    <div className="segments" role="group" aria-label="Apariencia">
+      {(Object.keys(SHORT) as Choice[]).map((one) => <button key={one} aria-pressed={one === choice} onClick={() => choose(one)}>{SHORT[one]}</button>)}
+    </div>
+  );
+}
+
+export function Appearance() {
+  const { choice, choose } = useAppearance();
   return (
     <Menu label="Apariencia" className="appearance"
       icon={<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" /></svg>}>

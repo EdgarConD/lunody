@@ -24,7 +24,7 @@ class Details(BaseModel):
 
 def new_chart(result: dict) -> dict:
     """The part of a song that comes from hearing it, before anyone corrects it."""
-    return {**result, "jazzKept": [], "jazzPicks": [], "detected": {k: result[k] for k in ("keys", "beatsPerBar", "bars", "chords")}}
+    return {**result, "jazzKept": [], "jazzPicks": [], "jazzEdits": [], "detected": {k: result[k] for k in ("keys", "beatsPerBar", "bars", "chords")}}
 
 
 def keep_cover(folder: Path, source: Path, duration: float = 0) -> int:
