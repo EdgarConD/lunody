@@ -95,6 +95,6 @@ test("what is wanted of a new song is asked for once its chords are there", asyn
   await expect(send({ voice: false, lyrics: false })).resolves.toEqual({ id: "x" });
   expect(asked.splice(0)).toEqual(["POST /api/songs voice=false"]);
   await expect(send({ voice: true, lyrics: true })).resolves.toEqual({ id: "x" });
-  expect(asked).toEqual(["POST /api/songs voice=true", "GET /api/songs/x/melody", "POST /api/songs/x/lyrics"]);
+  expect(asked).toEqual(["POST /api/songs voice=true", "POST /api/songs/x/melody", "POST /api/songs/x/lyrics"]);
   vi.unstubAllGlobals();
 });

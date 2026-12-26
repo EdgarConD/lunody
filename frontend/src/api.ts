@@ -51,9 +51,14 @@ async function call(path: string, options?: RequestInit): Promise<Response> {
 
 export const listSongs = (): Promise<SongSummary[]> => call("").then((r) => r.json());
 export const getSong = (id: string): Promise<Song> => call(`/${id}`).then((r) => r.json());
-export const getPlan = (id: string): Promise<Plan> => call(`/${id}/reharmony`).then((r) => r.json());
-/** What the voice sings, in the key of the recording. The first time, the song is listened to, which takes a while. */
-export const getMelody = (id: string): Promise<SungNote[]> => call(`/${id}/melody`).then((r) => r.json());
+export const getPlan = (id: string, signal?: AbortSignal): Promise<Plan> => call(`/${id}/reharmony`, { signal }).then((r) => r.json());
+/**
+ * What the voice sings, in the key of the recording. The first time, the song is listened to, which takes a while. Whoever stops waiting has to say so with
+ * `signal`: a browser has only six requests going at once, and if all of them wait for voices nothing else arrives, not even the sound.
+ */
+export const getMelody = (id: string, signal?: AbortSignal): Promise<SungNote[]> => call(`/${id}/melody`, { signal }).then((r) => r.json());
+/** Has the program listen to the voice when it can. It answers at once. */
+export const askForMelody = (id: string) => call(`/${id}/melody`, { method: "POST" });
 /** The melody of the voice as a MIDI file. */
 export const getMidi = (id: string): Promise<Blob> => call(`/${id}/midi`).then((r) => r.blob());
 /** The likeliest chords between two beats, in the key of the recording. The first time, a song from before version 0.9 is heard again, which takes a while. */

@@ -4,10 +4,11 @@ import { load, type Sampled, type Sound } from "./sounds";
 
 type Named = Pick<Chord, "root" | "quality" | "bass">;
 
-interface Output { context: AudioContext; recording: GainNode; chords: GainNode }
+interface Output { context: AudioContext; recording: GainNode; chords: GainNode; /** The chords someone asks to hear, apart from the ones that go with the song. */ asked: GainNode }
 
 let ready: Output | undefined;
 let output: GainNode | undefined;
+const LOUDEST = 1.6;
 let chordLevel = 0;
 let recordingLevel = 1;
 let wanted: Sound = "simple";
@@ -20,11 +21,12 @@ export function getOutput(): Output {
     const context = new AudioContext();
     const recording = context.createGain();
     const chords = context.createGain();
-    recording.connect(context.destination);
-    chords.connect(context.destination);
-    ready = { context, recording, chords };
-    setChordLevel(chordLevel);
-    setRecordingLevel(recordingLevel);
+    const asked = context.createGain();
+    for (const one of [recording, chords, asked]) one.connect(context.destination);
+    recording.gain.value = recordingLevel;
+    chords.gain.value = chordLevel * LOUDEST;
+    asked.gain.value = askedLevel() * LOUDEST;
+    ready = { context, recording, chords, asked };
     // Otherwise the silent mode of an iPad silences everything.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = "playback";
@@ -37,18 +39,24 @@ export function wake() {
   getOutput().context.resume().catch(() => undefined); // the player notices when it does not sound
 }
 
-const LOUDEST = 1.6;
+/** With the chords turned off, one that someone asks to hear still sounds. */
+const askedLevel = () => chordLevel || 0.6;
 
-/** Set how loud the chords sound, from 0 to 1. With them turned off, a chord someone asks to hear still sounds. */
+/** Without a jump, which would be heard as a click while the sound goes on. */
+const turn = ({ gain }: GainNode, level: number) => { gain.setTargetAtTime(level, getOutput().context.currentTime, 0.015); };
+
+/** Set how loud the chords sound, from 0 to 1. */
 export function setChordLevel(level: number) {
   chordLevel = level;
-  if (ready) ready.chords.gain.value = (level || 0.6) * LOUDEST;
+  if (!ready) return;
+  turn(ready.chords, level * LOUDEST);
+  turn(ready.asked, askedLevel() * LOUDEST);
 }
 
 /** Set how loud the recording sounds, from 0 to 1. */
 export function setRecordingLevel(level: number) {
   recordingLevel = level;
-  if (ready) ready.recording.gain.value = level;
+  if (ready) turn(ready.recording, level);
 }
 
 /** Choose what plays the chords. Until it has loaded they keep the sound they had. Fails if it cannot be loaded. */
@@ -74,7 +82,7 @@ export function playChord(chord: Named, seconds = 1.8) {
 
 export function playChords(list: { chord: Named; seconds: number }[]) {
   wake();
-  const play = newPlayer();
+  const play = newPlayer("asked");
   let at = getOutput().context.currentTime;
   for (const { chord, seconds } of list) {
     play(chord, at, seconds);
@@ -83,11 +91,11 @@ export function playChords(list: { chord: Named; seconds: number }[]) {
 }
 
 /** Silence the previous chords and return a function that plays one at a second of the audio clock. */
-function newPlayer() {
-  const { context, chords } = getOutput();
+function newPlayer(through: "chords" | "asked") {
+  const { context, [through]: way } = getOutput();
   silence();
   const target = context.createGain();
-  target.connect(chords);
+  target.connect(way);
   output = target;
   return (chord: Named, at: number, seconds: number) => schedule(context, target, chord, at, seconds);
 }
@@ -117,7 +125,7 @@ export function follow(player: Pick<Player, "timing">, chords: Timed[], early: n
     const soon = Math.max(context.currentTime + 0.01, timing.at);
     const here = timing.from + (soon - timing.at) * speed;
     if (!play) {
-      play = newPlayer();
+      play = newPlayer("chords");
       next = chords.findIndex((c) => c.end > here + 0.05);
       if (next < 0) next = chords.length;
     }

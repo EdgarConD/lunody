@@ -344,7 +344,7 @@ dialog:has(.models) { width: min(46rem, calc(100vw - 2rem)); }
 .chords { grid-row: 2; display: flex; align-items: baseline; gap: 1rem; min-width: 0; white-space: nowrap; }
 .current {
   display: block; line-height: 1; font-weight: 800; font-stretch: 75%; letter-spacing: -0.02em;
-  font-size: min(4.4rem, calc(14rem / var(--letters) / 0.5));
+  font-size: min(4.4rem, calc((15.5rem - var(--beside) * 0.72rem) / var(--letters) / 0.5)); /* with the next one beside it */
 }
 .next { display: block; font-size: 1.1rem; line-height: 1.7rem; color: var(--petrol-light); }
 .next b { color: var(--on-petrol); font-size: 1.5rem; font-stretch: 80%; margin-left: 0.3rem; }
@@ -620,7 +620,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .measure { container-type: inline-size; min-width: 0; scroll-margin: calc(var(--header, 11rem) + 1.5rem) 0 0; }
 .bar { position: relative; display: grid; height: 4.2rem; border-left: 2px solid var(--barline); }
 .editing .measure { scroll-margin-bottom: 21rem; }
-.measure:nth-child(4n) .bar, .measure:last-child .bar { border-right: 2px solid var(--barline); }
+.measure.ends .bar, .measure:last-child .bar { border-right: 2px solid var(--barline); }
 .number { position: absolute; top: -1.25rem; left: 0; font-size: 0.8rem; color: var(--soft); }
 .modulation { position: absolute; top: -1.4rem; left: 1.7rem; font-size: 0.9rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
 .sounding { background: var(--sounding); }
@@ -650,7 +650,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 :is(.shows-piano, .shows-guitar) .bar .same { inset: 0.3rem auto auto 0.5rem; }
 :is(.shows-piano, .shows-guitar) .bar .beat.playing { background: linear-gradient(var(--playing) 2.5rem, transparent 0); }
 .drawing { position: absolute; bottom: 0.95rem; height: var(--drawn); padding: 0 0.45rem; pointer-events: none; }
-.drawing svg { display: block; width: 100%; height: 100%; }
+.drawing svg { display: block; max-width: 100%; height: 100%; overflow: visible; } /* it starts under its name */
 .shows-piano { --drawn: 4.2rem; }
 .shows-guitar { --drawn: 6.4rem; }
 .drawing .note rect { stroke: var(--ink-key); }
@@ -768,7 +768,6 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .stage .key { position: static; }
   .key .panel { right: 1rem; }
   .sheet { grid-template-columns: repeat(2, 1fr); }
-  .measure:nth-child(2n) .bar { border-right: 2px solid var(--barline); }
   .open .staff { grid-template-columns: repeat(2, 1fr); }
   .open .staff i:nth-child(n + 3) { display: none; }
   .open .drop p { background: var(--petrol); }

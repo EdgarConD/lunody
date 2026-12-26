@@ -1,9 +1,10 @@
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Diagram } from "./Diagrams";
 import type { Bars } from "./Looks";
 import { wordsUnder, type Line, type Word } from "./lyrics";
 import { chordName, keyAt, keyName, lastAtOrBefore, placesIn, type Bar, type Chord, type KeyChange } from "./music";
 import { Sign } from "./Sign";
+import { LEAST, placeOf, shares, smallest, spans, type Stretch } from "./spacing";
 
 interface Props {
   bars: Bar[]; chords: Chord[]; keys: KeyChange[]; beatsPerBar: number; beat: number; selected: number | null;
@@ -23,6 +24,26 @@ export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, p
   const here = bars.findIndex((b) => beat >= b.first && beat < b.last);
   const target = selected === null ? here : bars.findIndex((b) => selected >= b.first && selected < b.last);
 
+  const [{ line, width, screen }, setRoom] = useState<{ line: number; width: number; screen: "large" | "small" }>({ line: 4, width: 0, screen: "large" });
+  useLayoutEffect(() => {
+    const sheet = list.current!;
+    const watch = new ResizeObserver(() => {
+      const { paddingLeft, paddingRight } = getComputedStyle(sheet);
+      const upTo = (limit: number) => matchMedia(`(max-width: ${limit}px)`).matches; // style.css has the same limits
+      setRoom({ line: upTo(760) ? 2 : 4, width: sheet.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight), screen: upTo(900) ? "small" : "large" });
+    });
+    watch.observe(sheet);
+    return () => watch.disconnect();
+  }, []);
+  const wide = useMemo(() => {
+    if (show === "name" || !width) return bars.map(() => 1);
+    const needs = bars.map((bar) => {
+      const { columns, stretches } = columnsOf(bar, byBeat, Math.max(beatsPerBar, bar.last - bar.first), null);
+      return smallest(columns, stretches);
+    });
+    return spans(needs, line, width, LEAST[show][screen]);
+  }, [bars, byBeat, beatsPerBar, show, line, width, screen]);
+
   const seen = useRef(target);
   useEffect(() => {
     // In pause the sheet only moves when the song was taken to another bar.
@@ -35,7 +56,7 @@ export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, p
   return (
     <ol className={`sheet shows-${show}`} ref={list}>
       {bars.map((bar, i) => (
-        <BarView key={bar.first} bar={bar} byBeat={byBeat} doubts={doubts} changed={changed} clashing={clashing} keys={keys} slots={Math.max(beatsPerBar, bar.last - bar.first)}
+        <BarView key={bar.first} span={wide[i]} ends={(i % line + 1) * wide[i] % line === 0} bar={bar} byBeat={byBeat} doubts={doubts} changed={changed} clashing={clashing} keys={keys} slots={Math.max(beatsPerBar, bar.last - bar.first)}
           beat={i === here ? beat : null}
           selected={selected !== null && selected >= bar.first && selected < bar.last ? selected : null}
           looped={loop !== null && i >= Math.min(loop.from, loop.to) && i <= Math.max(loop.from, loop.to)}
@@ -52,31 +73,41 @@ function heldAt(chords: Chord[], beat: number): Chord | undefined {
   return last?.beat <= beat ? last : undefined;
 }
 
+/** The beats of a bar that take a column, and which columns go with each chord. A beat with two chords takes two, so both can be read. */
+function columnsOf(bar: Bar, byBeat: Map<number, Chord>, slots: number, selected: number | null) {
+  const places = placesIn(bar.first, bar.last, (half) => byBeat.has(half) || half === selected);
+  const columns = slots + places.length - (bar.last - bar.first);
+  const written = places.filter((b) => byBeat.has(b));
+  const starts = written.map((b) => places.indexOf(b));
+  const stretches: Stretch[] = starts.map((from, i) => ({ from, to: starts[i + 1] ?? columns, drawn: byBeat.get(written[i])!.root !== null }));
+  if (starts[0] > 0) stretches.unshift({ from: 0, to: starts[0], drawn: false });
+  return { places, columns, written, stretches };
+}
+
 interface BarProps {
+  /** How many places of the line it takes, and whether it is the last one of the line. */
+  span: number; ends: boolean;
   bar: Bar; byBeat: Map<number, Chord>; keys: KeyChange[]; slots: number; beat: number | null; selected: number | null;
   looped: boolean; doubts: boolean; changed: Set<number>; clashing: Set<number>; onSelect: (beat: number) => void;
   show: Bars; held: Chord | undefined; under: { from: number; words: Word[] } | null; word: number | null; onSeek: (time: number) => void;
 }
 
 const sameBar = (a: BarProps, b: BarProps) =>
-  a.bar.first === b.bar.first && a.bar.last === b.bar.last && a.bar.number === b.bar.number && a.byBeat === b.byBeat &&
+  a.span === b.span && a.ends === b.ends && a.bar.first === b.bar.first && a.bar.last === b.bar.last && a.bar.number === b.bar.number && a.byBeat === b.byBeat &&
   a.keys === b.keys && a.slots === b.slots && a.beat === b.beat && a.selected === b.selected && a.looped === b.looped && a.doubts === b.doubts && a.changed === b.changed && a.clashing === b.clashing &&
   a.onSelect === b.onSelect && a.show === b.show && a.held === b.held && a.under === b.under && a.word === b.word && a.onSeek === b.onSeek;
 
-const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected, looped, doubts, changed, clashing, onSelect, show, held, under, word, onSeek }: BarProps) {
-  // A beat with two chords takes two columns, so both can be read.
-  const places = placesIn(bar.first, bar.last, (half) => byBeat.has(half) || half === selected);
-  const columns = slots + places.length - (bar.last - bar.first);
-  const written = places.filter((b) => byBeat.has(b));
+const BarView = memo(function BarView({ span, ends, bar, byBeat, keys, slots, beat, selected, looped, doubts, changed, clashing, onSelect, show, held, under, word, onSeek }: BarProps) {
+  const { places, columns, written, stretches } = columnsOf(bar, byBeat, slots, selected);
+  const room = shares(columns, show === "name" ? [] : stretches);
+  const upTo = (column: number) => placeOf(room, column);
   const change = keys.find((k) => k.beat > 0 && k.beat >= bar.first && k.beat < bar.last);
   // A bar where the chord does not change shows the one that goes on.
-  const drawn = written.length ? written.map((b, i) => {
-    const from = places.indexOf(b);
-    return { chord: byBeat.get(b)!, from, to: i + 1 < written.length ? places.indexOf(written[i + 1]) : columns };
-  }) : held ? [{ chord: held, from: 0, to: columns }] : [];
+  const drawn = written.length ? stretches.filter((s) => s.drawn).map(({ from, to }) => ({ chord: byBeat.get(places[from])!, from, to }))
+    : held && held.root !== null ? [{ chord: held, from: 0, to: columns }] : [];
   return (
-    <li className="measure">
-      <div className={`bar${beat !== null ? " sounding" : ""}${looped ? " looped" : ""}`} style={{ gridTemplateColumns: `repeat(${columns}, 1fr)` }}>
+    <li className={`measure${ends ? " ends" : ""}`} style={{ gridColumn: `span ${span}` }}>
+      <div className={`bar${beat !== null ? " sounding" : ""}${looped ? " looped" : ""}`} style={{ gridTemplateColumns: room.map((share) => `minmax(0, ${share * 100}fr)`).join(" ") }}>
         <span className="number" aria-hidden="true">{bar.number || ""}</span>
         {change && <span className="modulation">{keyName(change)}</span>}
         {places.map((b, i) => {
@@ -90,22 +121,22 @@ const BarView = memo(function BarView({ bar, byBeat, keys, slots, beat, selected
           return (
             <button key={b} className={`beat${half ? " half" : ""}${b === beat ? " playing" : ""}${b === selected ? " selected" : ""}`} onClick={() => onSelect(b)}
               aria-label={`Compás ${bar.number}, pulso ${Math.floor(b) - bar.first + 1}${half ? " y medio" : ""}: ${name ? name + (sign === "?" ? ", por revisar" : "") + (changed.has(b) ? ", cambiado" : "") + (sign === "!" ? ", puede chocar con la voz" : "") : "sin cambio"}`}>
-              {name && <span className="chord" style={{ "--room": (end - i) / columns, "--letters": name.length + (sign ? 1.4 : 0) } as React.CSSProperties}>
+              {name && <span className="chord" style={{ "--room": upTo(end) - upTo(i), "--letters": name.length + (sign ? 1.4 : 0) } as React.CSSProperties}>
                 <span className={changed.has(b) ? "changed" : ""}>{name}</span>{sign && <Sign of={sign} />}
               </span>}
             </button>
           );
         })}
         {written.length === 0 && <span className="same" aria-hidden="true">%</span>}
-        {show !== "name" && drawn.filter(({ chord }) => chord.root !== null).map(({ chord, from, to }) => (
-          <span key={from} className="drawing" style={{ left: `${(from / columns) * 100}%`, width: `${((to - from) / columns) * 100}%` }}>
+        {show !== "name" && drawn.map(({ chord, from, to }) => (
+          <span key={from} className="drawing" style={{ left: `${upTo(from) * 100}%`, width: `${(upTo(to) - upTo(from)) * 100}%` }}>
             <Diagram instrument={show} chord={chord} musicalKey={keyAt(keys, chord.beat)} tight={to - from < columns} />
           </span>
         ))}
       </div>
       {under && (
         <p className="under">
-          <i style={{ flexBasis: `${under.from * 100}%` }} />
+          <i style={{ flexBasis: `${upTo(places.indexOf(bar.first + Math.round(under.from * (bar.last - bar.first)))) * 100}%` }} />
           <span>{under.words.map(([start, , text]) => (
             <span key={start} className={start === word ? "on" : ""} title="Toca una palabra para ir a ella" onClick={() => onSeek(start)}>{text}</span>
           ))}</span>

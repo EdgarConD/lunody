@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal
@@ -108,6 +109,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
     store = app.state.store = Store(data)
     writing, hearing, parting, work = Lock(), Lock(), Lock(), Work()
+    voices = ThreadPoolExecutor(1, "voices")
     recordings = Sound()
 
     @app.middleware("http")
@@ -251,6 +253,19 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     @app.get("/api/songs/{song_id}/melody")
     def melody_of(song_id: str):
         return sung(store.load(song_id))
+
+    @app.post("/api/songs/{song_id}/melody")
+    def ask_for_melody(song_id: str):
+        """Listens to the voice when its turn comes, without making anyone wait for the answer."""
+        song = store.load(song_id)
+
+        def listen():
+            try:
+                sung(song)
+            except Exception:
+                pass  # deleted meanwhile, or it cannot be heard: opening the song asks again and says so
+        voices.submit(listen)
+        return {"asked": True}
 
     def in_new_key(song_id: str) -> tuple[dict, list[dict]]:
         """The song and its melody in the key the person chose."""

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppearanceChoice } from "./Appearance";
-import { getExport, getMelody, getMidi, getOptions, getPlan, mediaUrl } from "./api";
+import { getExport, getMelody, getMidi, getOptions, mediaUrl } from "./api";
 import { Diagrams, InstrumentChoice, savedInstrument, type Instrument } from "./Diagrams";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, type Chord, type Plan, type Song, type SungNote } from "./music";
+import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, type Chord, type Song, type SungNote } from "./music";
 import { savedChoice } from "./library";
 import { BARS, LOOKS, LYRIC_SIZES, PLACES, Segments, type Bars, type Look, type LyricSize, type Place } from "./Looks";
 import { lineAt, wordAt, type Line } from "./lyrics";
@@ -20,6 +20,7 @@ import { follow, playChord, setChordLevel, setRecordingLevel, setSound, wake } f
 import { SOUNDS, type Sound } from "./sounds";
 import { useChart } from "./useChart";
 import { useLyrics, useSwitch } from "./useLyrics";
+import { usePlan } from "./usePlan";
 import { useNamed, Voice, type Hearing } from "./Voice";
 import { VoiceView } from "./VoiceView";
 
@@ -87,9 +88,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [loop, setLoop] = useState<{ from: number; to: number } | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const [title, setTitle] = useState<string | null>(null);
   const [jazz, setJazz] = useState(false);
   const [analysing, setAnalysing] = useState(false);
-  const [found, setPlan] = useState<Plan | null>(null);
+  const { found, problem: noPlan, enter } = usePlan(song.id, chart, jazz, status === "saved");
   const [heard, setMelody] = useState<SungNote[] | null>(null);
   const [unheard, setUnheard] = useState(false);
   const [showVoice, setShowVoice] = useState(savedVoice);
@@ -203,21 +205,13 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   // Get them ready, so they are there when a chord is touched. The editor reports any failure.
   useEffect(() => { getOptions(song.id, 0, 1).catch(() => undefined); }, [song.id]);
 
-  // The server works on the saved chart, so ask again once a correction is stored.
+  // The melody is written in the key and the chords of the chart, so it follows the corrections too, once they are stored.
   const saved = status === "saved";
   useEffect(() => {
-    if (!jazz || !saved) return;
-    let stale = false;
-    getPlan(song.id).then((found) => { if (!stale) setPlan(found); }, (reason: Error) => { if (!stale) setError(reason.message); });
-    return () => { stale = true; };
-  }, [jazz, saved, song.id, chart.chords, chart.keys, chart.bars, chart.beatsPerBar, kept, picks, edits, chart.jazzLevel]);
-
-  // The melody is written in the key and the chords of the chart, so it follows the corrections too.
-  useEffect(() => {
     if (!(showVoice || look !== "chords") || !saved || !listens) return;
-    let stale = false;
-    getMelody(song.id).then((found) => { if (!stale) { setMelody(found); setUnheard(false); } }, () => { if (!stale) setUnheard(true); });
-    return () => { stale = true; };
+    const stop = new AbortController();
+    getMelody(song.id, stop.signal).then((found) => { if (!stop.signal.aborted) { setMelody(found); setUnheard(false); } }, () => { if (!stop.signal.aborted) setUnheard(true); });
+    return () => stop.abort();
   }, [showVoice, look, saved, listens, song.id, chart.chords, chart.keys]);
   const hear = useCallback(() => {
     setUnheard(false);
@@ -239,8 +233,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }, [player, playing, withChords, shown, beats, onset, bars, loop, duration, early]);
 
   const showJazz = (on: boolean) => {
+    if (on) enter();
+    if (on === jazz) return;
     setJazz(on);
-    setPlan(null);
     setSelected(null);
   };
 
@@ -325,9 +320,18 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     if (found) open(found.beat);
   };
 
+  // A button that was clicked keeps the focus, but what the space bar means then is to play, not to press it again. Whoever got to it with the keyboard does want to press it.
+  const clicked = useRef<Element | null>(null);
+  useEffect(() => {
+    const click = (event: PointerEvent) => { clicked.current = (event.target as Element).closest("button"); };
+    window.addEventListener("pointerdown", click);
+    return () => window.removeEventListener("pointerdown", click);
+  }, []);
+
   useEffect(() => {
     const press = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement;
+      if (event.key === "Tab") clicked.current = null;
       if (target.closest("dialog")) return;
       const typing = target.matches("input:not([type=range]):not([type=checkbox])");
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !typing) {
@@ -338,8 +342,10 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         setBare(false);
       }
       else if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
-      else if (event.key === " " && !target.matches("button, a, select, input")) {
+      else if (event.key === " " && (target === clicked.current || target.matches("input[type=range]") || !target.matches("button, a, select, input, summary"))) {
         event.preventDefault();
+        if (event.repeat) return;
+        if (target === clicked.current) target.blur(); // or it would be pressed on letting go of the key
         toggle();
       } else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && !target.matches("select, input")) {
         event.preventDefault();
@@ -386,10 +392,14 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         <div className="controls">
           <div className="top">
             <a href="#" className="back" aria-label="Volver a tus canciones" title="Volver a tus canciones"><Chevron to="left" /></a>
-            <input className="title" aria-label="Título" value={chart.title} maxLength={200}
-              onChange={(e) => { if (e.target.value.trim()) edit({ title: e.target.value }); }} />
+            <input className="title" aria-label="Título" value={title ?? chart.title} maxLength={200} onBlur={() => setTitle(null)}
+              onChange={(e) => {
+                const empty = !e.target.value.trim(); // on the way to another one: the song keeps the one it had until there is something
+                setTitle(empty ? e.target.value : null);
+                if (!empty) edit({ title: e.target.value });
+              }} />
             <span className={`status ${status}`} role="status">
-              {jazz && !plan && !error ? "Preparando la versión jazz" : status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
+              {jazz && !plan && !noPlan && (status === "saved" || status === "saving") ? "Preparando la versión jazz" : status === "saved" ? canUndo && "Guardado" : { saving: "Guardando", failed: "Sin guardar", conflict: "Sin guardar" }[status]}
             </span>
             {/* Before the buttons, so it takes room from the title and they stay where they are. */}
             {canUndo && (
@@ -532,7 +542,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           </div>
         </div>
         {sheet && <div className="chords">
-          <strong className="current" aria-label="Acorde actual" style={{ "--letters": current ? nameOf(current).length : 1 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
+          <strong className="current" aria-label="Acorde actual" style={{ "--letters": current ? nameOf(current).length : 1, "--beside": next ? nameOf(next).length : 0 } as React.CSSProperties}>{current ? nameOf(current) : " "}</strong>
           <span className="next">{next ? <>sigue <b>{nameOf(next)}</b></> : " "}</span>
         </div>}
         {above && <Diagrams instrument={above} current={current} next={next} keys={chart.keys} />}
@@ -541,6 +551,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         {(sheet || size === "small") && <LyricsRow desk={lyrics} />}
         {lined && <LyricsLine lines={lines} time={time} duration={duration} beats={beats} changes={changes} onSeek={visit} />}
         {error && <p className="error" role="alert">{error}</p>}
+        {jazz && noPlan && <p className="error" role="alert">{noPlan} <button onClick={enter}>Reintentar</button></p>}
         {status === "conflict" && (
           <p className="error" role="alert">
             Esta canción se corrigió en otro dispositivo. Tus últimos cambios aquí no se guardaron.{" "}

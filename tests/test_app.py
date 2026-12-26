@@ -1073,6 +1073,24 @@ def test_the_voice_can_wait_until_someone_asks(client, tmp_path):
     client.delete(url)
 
 
+def test_asking_for_the_voice_does_not_make_anyone_wait(client, song, monkeypatch):
+    found = client.app.state.store.folder(song["id"]) / "voice-3.json"
+    before = found.read_bytes() if found.is_file() else None
+    found.unlink(missing_ok=True)
+    go, heard = Event(), Event()
+    monkeypatch.setattr(melody, "listen", lambda media: go.wait(10) and [])
+    monkeypatch.setattr(melody, "keep", lambda path, notes: (path.write_text("[]"), heard.set()))
+    url = f"/api/songs/{song['id']}/melody"
+    assert client.post(url).json() == {"asked": True} and client.post(url).status_code == 200  # nothing has been heard yet
+    assert not found.is_file()
+    go.set()
+    assert heard.wait(10) and client.get(url).json() == []
+    assert client.post("/api/songs/000000000000/melody").status_code == 404
+    found.unlink()
+    if before is not None:
+        found.write_bytes(before)
+
+
 def test_the_recording_can_sound_without_its_voice(client, song, monkeypatch):
     asked = []
     monkeypatch.setattr(melody, "voices", lambda stereo: asked.append(1) or stereo * 0.75)

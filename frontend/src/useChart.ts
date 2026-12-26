@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Conflict, getSong, saveSong } from "./api";
 import { moveChords, moveEdits, moveKeys, type Chart, type Song } from "./music";
 
+const AGAIN = 4000; // milliseconds between attempts to save what could not be saved
+
 /**
  * The editable chart, with undo and automatic saving. What is stored stays in the key of the recording. The rest of the page reads and corrects it
  * in the key the person chose, without having to know that they are different.
@@ -33,6 +35,13 @@ export function useChart(song: Song, reload: () => void) {
     queue.current = run.catch(() => undefined);
     return run;
   }, [song.id]);
+
+  // The program was closed, or the wifi failed: what is pending goes as soon as it answers again.
+  useEffect(() => {
+    if (status !== "failed") return;
+    const again = setInterval(() => void flush().catch(() => undefined), AGAIN);
+    return () => clearInterval(again);
+  }, [status, flush]);
 
   const store = useCallback((next: Chart) => {
     setStored(next);

@@ -1,4 +1,4 @@
-import { addLink, addSong, Conflict, getMelody, hearLyrics, Unreachable, type SongSummary } from "./api";
+import { addLink, addSong, askForMelody, Conflict, hearLyrics, Unreachable, type SongSummary } from "./api";
 import type { Song } from "./music";
 
 /** Something to add: a file, or a link to one. */
@@ -105,7 +105,7 @@ export function saveWants(wants: Wants, always: boolean) {
 
 /** Asks for the rest without waiting for it. The program has its own line, and what fails can be asked for again inside the song, where it says why. */
 const andMore = ({ voice, lyrics }: Wants) => (song: Song): Song => {
-  if (voice) getMelody(song.id).catch(() => undefined);
+  if (voice) askForMelody(song.id).catch(() => undefined);
   if (lyrics) hearLyrics(song.id, null).catch(() => undefined);
   return song;
 };

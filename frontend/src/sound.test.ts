@@ -10,18 +10,20 @@ class Output {
   currentTime = 0;
   destination = {};
   notes: Note[] = [];
+  /** The volumes that go straight to the speakers: the recording, the chords of the song and the ones someone asks to hear. */
+  ways: { gain: { value: number }; moves: number[]; fed: boolean }[] = [];
   resume = () => Promise.resolve();
   createGain() {
     const volume: Event[] = [];
     const node = {
-      on: true, volume,
+      on: true, volume, moves: [] as number[], fed: false,
       gain: {
         value: 1,
         setValueAtTime: (to: number, at: number) => { volume.push({ at, to }); },
         linearRampToValueAtTime: (to: number, at: number) => { volume.push({ at, to }); },
-        setTargetAtTime: (to: number, at: number, slow: number) => { volume.push({ at, to, slow }); node.on = false; },
+        setTargetAtTime: (to: number, at: number, slow: number) => { volume.push({ at, to, slow }); node.on = false; node.moves.push(to); },
       },
-      connect: (to: { on: boolean }) => { volume.length && this.notes.forEach((n) => { if (n.volume === volume) n.out = to; }); return to; },
+      connect: (to: { on: boolean; fed?: boolean }) => { if (to === this.destination) this.ways.push(node); else to.fed = true; volume.length && this.notes.forEach((n) => { if (n.volume === volume) n.out = to; }); return to; },
       disconnect() {},
     };
     return node;
@@ -117,4 +119,25 @@ test("the last sound chosen stays, and one that does not load leaves the one bef
   await sound.setSound("guitar");
   sound.playChord(C);
   expect(output.notes.at(-1)!.of).toBe("recorded");
+});
+
+test("with the chords turned down to nothing they are silent, and one that is asked for still sounds", () => {
+  sound.setChordLevel(0.1);
+  sound.follow({ timing: { from: 0, at: 0, speed: 1, reached: 8 } }, [{ chord: C, start: 0, end: 4 }], 0);
+  const [, chords, asked] = output.ways;
+  expect([chords.fed, asked.fed]).toEqual([true, false]);
+  sound.setChordLevel(0); // while one is still fading, so it must not get louder on its way out
+  expect(chords.moves).toEqual([0]);
+  sound.playChord(C);
+  expect(asked.fed).toBe(true);
+  expect(asked.moves.at(-1)).toBeGreaterThan(0.5);
+});
+
+test("the volume never jumps while something sounds", () => {
+  sound.getOutput();
+  const before = output.ways.map((way) => way.gain.value);
+  sound.setChordLevel(0.7);
+  sound.setRecordingLevel(0.2);
+  expect(output.ways.map((way) => way.gain.value)).toEqual(before);
+  expect(output.ways[0].moves).toEqual([0.2]);
 });
