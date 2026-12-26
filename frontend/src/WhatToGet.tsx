@@ -30,12 +30,12 @@ export function WhatToGet({ names, wants, always, onAnswer, close }: Props) {
         <label>
           <input type="checkbox" checked={chosen.voice} onChange={(e) => setChosen({ ...chosen, voice: e.target.checked })} />
           <b>Voz</b><span>unos segundos</span>
-          <small>Qué nota canta en cada momento. Para la vista Voz y para cantar en Karaoke.</small>
+          <small>Qué nota canta en cada momento. Para la vista Voz y para cantar con el micrófono.</small>
         </label>
         <label>
           <input type="checkbox" checked={chosen.lyrics} onChange={(e) => setChosen({ ...chosen, lyrics: e.target.checked })} />
           <b>Letra</b><span>de 1 a 3 minutos</span>
-          <small>Para verla debajo de los compases y en Karaoke. Usa unos 3 GB de memoria mientras trabaja{missing > 0 && ` y antes descarga ${sizeOf(missing)}, una sola vez`}.</small>
+          <small>Para verla con los acordes y al cantar. Usa unos 3 GB de memoria mientras trabaja{missing > 0 && ` y antes descarga ${sizeOf(missing)}, una sola vez`}.</small>
         </label>
       </div>
       <p>{count > 1 ? "Los tiempos son por canción. " : ""}Lo que no elijas se puede pedir después, dentro de la canción.</p>

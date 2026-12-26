@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog";
-import { LANGUAGES, progress, room, sizeOf, textOf, wave, type Lyrics } from "./lyrics";
+import { chordsOver, counted, LANGUAGES, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, type Change, type Line, type Lyrics } from "./lyrics";
 import type { LyricsDesk } from "./useLyrics";
 
 /** How the lyrics are coming, while there is something to tell. Once they are there, each view writes them in its own way. */
@@ -18,7 +18,7 @@ export function LyricsState({ desk }: { desk: LyricsDesk }) {
   );
 }
 
-/** The state of the lyrics in the header of the sheet. It takes no room when there is nothing to tell. */
+/** The state of the lyrics in the header. It takes no room when there is nothing to tell. */
 export function LyricsRow({ desk }: { desk: LyricsDesk }) {
   const { lyrics, error, setDialog } = desk;
   const empty = lyrics?.status === "ready" && !lyrics.lines.length && lyrics.source === "heard";
@@ -29,6 +29,39 @@ export function LyricsRow({ desk }: { desk: LyricsDesk }) {
     </div>
   );
 }
+
+interface LineProps { lines: Line[]; time: number; duration: number; beats: number[]; changes: Change[]; onSeek: (time: number) => void }
+
+/** In the header of the sheet, the line that is sung, with its chords over the words where they change, and the one that follows. */
+export function LyricsLine({ lines, time, duration, beats, changes, onSeek }: LineProps) {
+  const voice = voiceAfter(lines, time, duration);
+  const at = lineAt(lines, time);
+  const count = voice === null ? -1 : counted(beats, voice, time);
+  return (
+    <div className="lyrics lined">
+      {voice !== Infinity && (
+        <Sung line={lines[at]} until={lines[at + 1]?.[0][0] ?? duration} changes={changes} now={wordAt(lines[at], time)} waits={voice !== null && count < 0} onSeek={onSeek} />
+      )}
+      {voice === null ? <p className="coming" aria-hidden="true">{lines[at + 1] && textOf([lines[at + 1]])}</p> : <Wave beats={beats} time={time} count={count} />}
+    </div>
+  );
+}
+
+interface SungProps { line: Line; until: number; changes: Change[]; now: number; waits: boolean; onSeek: (time: number) => void }
+
+const Sung = memo(function Sung({ line, until, changes, now, waits, onSeek }: SungProps) {
+  const { over, after } = useMemo(() => chordsOver(line, until, changes), [line, until, changes]);
+  return (
+    <div className={`line${waits ? " waits" : ""}`} aria-label="Letra" style={{ "--letters": widthOf(line) } as React.CSSProperties}>
+      {line.map(([start, , text], i) => (
+        <button key={i} tabIndex={-1} className={i === now ? "now" : ""} title="Toca una palabra para ir a ella" onClick={() => onSeek(start)}>
+          <b className={i + 1 < line.length && !over[i + 1].length ? "loose" : ""}>{over[i].join(" ")}</b>{text}
+        </button>
+      ))}
+      {after.length > 0 && <span><b>{after.join(" ")}</b>{"\u00a0"}</span>}
+    </div>
+  );
+});
 
 export const LyricsDialogs = ({ desk }: { desk: LyricsDesk }) => (
   <>
@@ -44,8 +77,8 @@ export const Wave = ({ beats, time, count }: { beats: number[]; time: number; co
   </span>
 );
 
-/** The part of the menu of the song about its lyrics. */
-export function LyricsOptions({ desk, close }: { desk: LyricsDesk; close: () => void }) {
+/** The part of the menu of the song about its lyrics. `children` is how the view of now shows them. */
+export function LyricsOptions({ desk, close, children }: { desk: LyricsDesk; close: () => void; children: ReactNode }) {
   const { lyrics, shown, setShown, always, setAlways, setDialog } = desk;
   const some = Boolean(lyrics?.lines.length);
   const able = lyrics && !lyrics.models.placer.missing && !lyrics.models.writer.missing;
@@ -59,6 +92,7 @@ export function LyricsOptions({ desk, close }: { desk: LyricsDesk; close: () => 
           Ver la letra
         </label>
       )}
+      {some && shown && children}
       {(able || always) && (
         <label className="check">
           <input type="checkbox" checked={always} onChange={(e) => setAlways(e.target.checked)} />

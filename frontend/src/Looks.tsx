@@ -1,10 +1,15 @@
 import type { ReactNode } from "react";
 
 /** The ways of seeing a song. Kept on each device, as what goes in each bar of the sheet. */
-export const LOOKS = { chords: "Acordes", voice: "Voz", karaoke: "Karaoke" };
+export const LOOKS = { chords: "Acordes", voice: "Voz" };
 export type Look = keyof typeof LOOKS;
 export const BARS = { name: "Nombre", piano: "Piano", guitar: "Guitarra" };
 export type Bars = keyof typeof BARS;
+/** Where the sheet has the lyrics, and how large the voice has them. */
+export const PLACES = { bars: "En los compases", above: "Arriba" };
+export type Place = keyof typeof PLACES;
+export const LYRIC_SIZES = { small: "Normal", large: "Grande", huge: "Muy grande" };
+export type LyricSize = keyof typeof LYRIC_SIZES;
 
 interface Props<T extends string> { label: string; options: Record<T, string>; value: T; onChange: (value: T) => void }
 

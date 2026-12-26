@@ -79,7 +79,7 @@ export function Editor({ songId, transpose, beats, beat, chords, keys, song, onC
         {!half && !chords.some((c) => c.beat === beat + 0.5) && <button type="button" onClick={onSplit}>Partir el pulso en dos</button>}
         {song && !half && !song.opensBar && <button type="button" onClick={song.onOpenBar}>Empezar compás aquí</button>}
         {song && !half && (
-          <label title="Corrige cómo se escriben las notas. Para mover la canción, usa Tono">Tonalidad desde aquí
+          <label title="Corrige cómo se escriben las notas. Para mover la canción, usa el botón del tono, arriba">Tonalidad desde aquí
             <select value={change ? `${change.tonic} ${change.mode}` : ""} onChange={(e) => song.onKey(e.target.value ? readKey(e.target.value) : null)}>
               {beat > 0 && <option value="">Sigue en {keyName(keyAt(keys, beat - 1))}</option>}
               <KeyOptions />
