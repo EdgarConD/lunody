@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { addSong, getAddresses, listSongs, lookForCovers, redetect, type SongSummary } from "./api";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
+import { AddLinks, Added } from "./AddLinks";
+import { choose, dropped, fromFile, fromLink, queue } from "./adding";
+import { getAddresses, listSongs, lookForCovers, redetect, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
@@ -11,7 +13,7 @@ const ICONS: Record<View, string> = { cards: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H
 
 export function Home({ notice }: { notice: string }) {
   const [songs, setSongs] = useState<SongSummary[] | null>(null);
-  const [working, setWorking] = useState("");
+  const [linking, setLinking] = useState(false);
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   const [addresses, setAddresses] = useState<string[]>([]);
@@ -21,6 +23,8 @@ export function Home({ notice }: { notice: string }) {
   const [asked, setAsked] = useState<{ id: string; action: Action } | null>(null);
   const [fresh, setFresh] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const folder = useRef<HTMLInputElement>(null);
+  const adding = useSyncExternalStore(queue.subscribe, queue.read);
 
   const fail = useCallback((reason: Error) => setError(reason.message), []);
   const refresh = useCallback(() => listSongs().then(setSongs, fail), [fail]);
@@ -43,16 +47,25 @@ export function Home({ notice }: { notice: string }) {
 
   const shown = useMemo(() => ordered((songs ?? []).filter((s) => matches(s, search)), order), [songs, search, order]);
 
-  async function open(file: File | undefined) {
-    if (!file || working) return;
+  // Each song shows as soon as it is ready. A song added on its own opens, unless the person went to another meanwhile.
+  const { now, added, total } = adding;
+  const before = useRef(now);
+  useEffect(() => {
+    const finished = before.current && !now;
+    before.current = now;
+    if (!added.length) return;
+    if (finished && total === 1) {
+      queue.clear();
+      location.hash = added[0].id;
+    } else void refresh();
+  }, [now, added, total, refresh]);
+
+  function add(files: File[]) {
+    if (!files.length) return;
     setError("");
-    setWorking(file.name);
-    try {
-      location.hash = (await addSong(file)).id;
-    } catch (reason) {
-      fail(reason as Error);
-    }
-    setWorking("");
+    const { fresh, known } = choose(files, [...songs ?? [], ...queue.pending()]);
+    if (fresh.length || known) queue.add(fresh.map(fromFile), known);
+    else setError("Ahí no hay ningún audio ni video.");
   }
 
   function sortBy(next: Order) {
@@ -75,28 +88,49 @@ export function Home({ notice }: { notice: string }) {
   const dropping = {
     onDragOver: (e: DragEvent) => { e.preventDefault(); setOver(true); },
     onDragLeave: (e: DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(false); },
-    onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); void open(e.dataTransfer.files[0]); },
+    onDrop: (e: DragEvent) => { e.preventDefault(); setOver(false); void dropped(e.dataTransfer).then(add); },
   };
   const drop = (
-    <div className={`drop${over ? " over" : ""}${working ? " working" : ""}`}>
+    <div className={`drop${over ? " over" : ""}${now ? " working" : ""}`}>
       <div className="staff" aria-hidden="true"><i /><i /><i /><i /></div>
-      {working ? (
-        <p role="status">Buscando los acordes de <b>{working}</b>. Suele tardar menos de un minuto.</p>
+      {now ? (
+        <>
+          <p role="status">
+            {total > 1 && <strong>{adding.done + 1} de {total}. </strong>}
+            {now.link ? "Descargando y buscando los acordes de " : "Buscando los acordes de "}<b>{now.name}</b>.{total > 1 ? "" : " Suele tardar menos de un minuto."}
+          </p>
+          {total > adding.done + 1 && <button onClick={queue.stop}>Terminar con esta</button>}
+        </>
       ) : (
         <>
-          <button className="primary" onClick={() => input.current?.click()}>Elegir audio o video</button>
-          <p className="or">o suelta el archivo aquí</p>
+          <button className="primary" onClick={() => input.current?.click()}>Elegir archivos</button>
+          <p className="other">
+            {"webkitdirectory" in HTMLInputElement.prototype && <button onClick={() => folder.current?.click()}>Carpeta</button>}
+            <button onClick={() => setLinking(true)}>Enlace</button>
+          </p>
+          <p className="or">o suéltalos aquí</p>
         </>
       )}
-      <input ref={input} type="file" accept="audio/*,video/*,.mkv,.flac,.opus" hidden
-        onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} />
+      <input ref={input} type="file" accept="audio/*,video/*,.mkv,.flac,.opus" multiple hidden
+        onChange={(e) => { add([...e.target.files ?? []]); e.target.value = ""; }} />
+      <input ref={folder} type="file" webkitdirectory="" hidden
+        onChange={(e) => { add([...e.target.files ?? []]); e.target.value = ""; }} />
     </div>
   );
   // On the iPad itself there is nothing to connect.
   const network = addresses.length > 0 && !addresses.some((address) => address.includes(`//${location.hostname}:`)) && (
     <p className="network">En el iPad, con el mismo wifi, abre <b>{addresses.join(" o ")}</b></p>
   );
-  const problem = (error || notice) && <p className="error" role="alert">{error || notice}</p>;
+  const problem = (
+    <>
+      {(error || notice) && <p className="error" role="alert">{error || notice}</p>}
+      <Added result={adding} close={queue.clear} />
+    </>
+  );
+  const links = linking && (
+    <AddLinks start={adding.refused.flatMap((one) => one.link ?? [])} close={() => setLinking(false)}
+      add={(found) => { setLinking(false); setError(""); queue.add(found.map(fromLink)); }} />
+  );
 
   if (!songs?.length) {
     return (
@@ -108,6 +142,7 @@ export function Home({ notice }: { notice: string }) {
           {network}
           {problem}
         </section>
+        {links}
       </main>
     );
   }
@@ -158,6 +193,7 @@ export function Home({ notice }: { notice: string }) {
         {shown.length === 0 && <p className="none">Ninguna canción coincide con "{search.trim()}". <button onClick={() => setSearch("")}>Ver todas</button></p>}
         {network}
       </section>
+      {links}
       {answer && asked.action === "details" && <EditDetails {...answer} />}
       {answer && asked.action === "redetect" && <ConfirmRedetect {...answer} start={() => hearAgain(chosen.id)} />}
       {answer && asked.action === "earlier" && <EarlierVersions {...answer} />}

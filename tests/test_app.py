@@ -3,14 +3,16 @@ import json
 import re
 import subprocess
 import unicodedata
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 
 import imageio_ffmpeg
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import analysis, audio, chords, harmony, lettering, melody, midi, notes, pdf, refine, reharmony, store, text, transpose
+from chordmaker import analysis, audio, chords, harmony, lettering, links, melody, midi, notes, pdf, refine, reharmony, store, text, transpose
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1012,3 +1014,126 @@ def test_a_moved_recording_keeps_its_times(by, bundled, tmp_path, monkeypatch):
         assert np.abs(late).max() < (8 if bundled else 40)
         assert np.ptp(late) < (6 if bundled else 40)  # it does not drift
         assert np.abs(np.diff(samples)).max() < 1.6 * np.abs(np.diff(there)).max()
+
+
+@pytest.fixture(scope="module")
+def site(short):
+    """A website with songs, and with what else a link can lead to. It runs here, where a link cannot reach, so tests that use it lift that rule."""
+    song, video = (short / "tagged.mp3").read_bytes(), (short / "v.mp4").read_bytes()
+    playlist = b"#EXTM3U\n#EXT-X-TARGETDURATION:9\n#EXTINF:9,\nfile://" + str(short / "plain.mp3").encode() + b"\n#EXT-X-ENDLIST\n"
+    pages = {
+        "/m%C3%BAsica/Canci%C3%B3n%20%C3%B1.mp3": (200, {"Content-Type": "audio/mpeg"}, song),
+        "/get?id=7&n=%C3%B1": (200, {"Content-Type": "application/octet-stream", "Content-Disposition": "attachment; filename*=UTF-8''%EC%86%90%EC%8A%B9%EC%97%B0.mp3"}, song),
+        "/raw": (200, {"Content-Disposition": 'attachment; filename="../../Ópera.mp4"'.encode().decode("latin-1")}, video),
+        "/wrong-ending.wav": (200, {"Content-Type": "audio/wav"}, song),
+        "/moved": (302, {"Location": "/get?id=7&n=ñ".encode().decode("latin-1")}, b""),
+        "/loop": (302, {"Location": "/loop"}, b""),
+        "/to-youtube": (302, {"Location": "https://www.youtube.com/watch?v=1"}, b""),
+        "/to-file": (302, {"Location": f"file://{short / 'plain.mp3'}"}, b""),
+        "/page": (200, {"Content-Type": "text/html; charset=utf-8"}, b"<html>"),
+        "/private.mp3": (403, {}, b""),
+        "/radio": (200, {"Content-Type": "audio/mpeg", "icy-name": "Radio"}, song),
+        "/cut.mp3": (200, {"Content-Length": str(len(song) + 10)}, song),
+        "/list.m3u8": (200, {"Content-Type": "application/vnd.apple.mpegurl"}, playlist),
+        "/list.mp3": (200, {"Content-Type": "audio/mpeg"}, b"ffconcat version 1.0\nfile plain.mp3\n"),
+        "/words.mp3": (200, {"Content-Type": "audio/mpeg"}, b"not a song" * 500),
+    }
+
+    class Site(BaseHTTPRequestHandler):
+        def do_GET(self):
+            status, headers, body = pages.get(self.path, (404, {}, b""))
+            self.send_response(status)
+            for name, value in {"Content-Length": str(len(body)), **headers}.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Site)
+    Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://songs.example:{server.server_port}"
+    server.shutdown()
+
+
+@pytest.fixture
+def reachable(site, monkeypatch):
+    monkeypatch.setattr(links, "public_address", lambda host, port: "127.0.0.1")
+    return site
+
+
+@pytest.mark.parametrize("path, title, media, artist", [
+    ("/música/Canción ñ.mp3", "Canción ñ", "source.mp3", "손승연"),
+    ("/m%C3%BAsica/Canci%C3%B3n%20%C3%B1.mp3#t=10", "Canción ñ", "source.mp3", "손승연"),
+    ("/moved", "손승연", "source.mp3", "손승연"),
+    ("/raw", "Ópera", "source.mp4", ""),
+    ("/wrong-ending.wav", "wrong-ending", "source.mp3", "손승연"),
+])
+def test_a_link_to_a_file_becomes_a_song(client, reachable, path, title, media, artist):
+    response = client.post("/api/songs/link", json={"url": f"  {reachable}{path} "})
+    assert response.status_code == 200, response.text
+    song = response.json()
+    assert (song["title"], song["media"], song["video"]) == (title, media, media.endswith("mp4")) and song["artist"].startswith(artist)
+    assert client.get(f"/api/songs/{song['id']}/media").status_code == 200
+    client.delete(f"/api/songs/{song['id']}")
+
+
+@pytest.mark.parametrize("path, reason", [
+    ("/loop", "de una dirección a otra"), ("/to-youtube", "reglas de YouTube"), ("/to-file", "http://"), ("/page", "abre una página"), ("/private.mp3", "iniciar sesión"),
+    ("/radio", "radio en vivo"), ("/cut.mp3", "se cortó"), ("/gone.mp3", "ya no hay nada"),
+    ("/list.m3u8", "No se encontró audio"), ("/list.mp3", "No se encontró audio"), ("/words.mp3", "No se encontró audio"),
+])
+def test_a_link_that_is_no_song_says_why_and_leaves_nothing_behind(client, reachable, path, reason):
+    before = sorted(client.app.state.store.root.iterdir())
+    response = client.post("/api/songs/link", json={"url": f"{reachable}{path}"})
+    assert response.status_code == 422 and reason in response.json()["detail"]
+    assert sorted(client.app.state.store.root.iterdir()) == before
+
+
+def test_a_link_has_a_limit_of_size(client, reachable, monkeypatch):
+    monkeypatch.setattr(links, "LARGEST", 1000)
+    assert "pesa más" in client.post("/api/songs/link", json={"url": f"{reachable}/moved"}).json()["detail"]
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "localhost", "2130706433", "0x7f.1", "127.0.0.1.", "someone@127.0.0.1", "0.0.0.0", "10.0.0.1", "192.168.1.1", "172.16.0.9",
+                                  "169.254.169.254", "100.64.0.1", "224.0.0.1", "[::1]", "[::ffff:127.0.0.1]", "[fe80::1]"])
+def test_a_link_cannot_reach_this_computer_or_its_network(client, site, host):
+    response = client.post("/api/songs/link", json={"url": f"http://{host}:{site.rsplit(':', 1)[1]}/get?id=7&n=%C3%B1"})
+    assert response.status_code == 422 and ("propia red" in response.json()["detail"] or "No se pudo abrir" in response.json()["detail"])
+
+
+def test_a_name_that_leads_home_is_refused_and_so_is_a_mix(monkeypatch):
+    for found in (["192.168.1.1"], ["93.184.215.14", "127.0.0.1"]):
+        monkeypatch.setattr(links.socket, "getaddrinfo", lambda *_: [(2, 1, 6, "", (ip, 80)) for ip in found])
+        with pytest.raises(links.BadLink, match="propia red"):
+            links.public_address("innocent.example", 80)
+
+
+@pytest.mark.parametrize("link, reason", [
+    ("https://youtu.be/abc", "YouTube"), ("music.youtube.com/watch?v=1", "YouTube"), ("https://rr1.googlevideo.com/videoplayback", "YouTube"), ("https://www.bilibili.com./video/BV1", "Bilibili"),
+    ("https://open.spotify.com/playlist/1", "Spotify"), ("file:///C:/Users/a.mp3", "http://"), ("ftp://example.com/a.mp3", "http://"), ("http://", "bien escrito"), ("https://a.com:x/", "bien escrito"),
+    ("C:\\Music\\a.mp3", "bien escrito"), ("https://" + "a" * 80 + ".com/", "bien escrito"),
+])
+def test_some_links_are_refused_before_opening_them(link, reason):
+    with pytest.raises(links.BadLink, match=reason):
+        links.cleaned(link)
+
+
+def test_links_are_written_as_the_network_needs_them():
+    assert links.cleaned("notyoutube.com/a b/ñ.mp3?x=1&y=á%20#z") == "https://notyoutube.com/a%20b/%C3%B1.mp3?x=1&y=%C3%A1%20"
+    assert links.cleaned("HTTP://Música.Example:8080") == f"http://{'música'.encode('idna').decode()}.example:8080/"
+
+
+@pytest.mark.parametrize("sent, name", [("../../Ópera.mp4".encode().decode("latin-1"), "Ópera.mp4"), ("..\\\\..\\\\a.mp3", "a.mp3"), ("/etc/passwd", "passwd"), ("..", ".."), (None, "")])
+def test_the_name_a_site_gives_never_carries_a_folder(sent, name):
+    headers = type("Headers", (), {"get_filename": lambda self: sent})()  # as it arrives, whatever this Python does with it before
+    assert links.name_in(headers) == name
+
+
+def test_a_song_remembers_the_file_it_came_from(client, short):
+    song = upload(client, short / "plain.mp3", "Mi canción.mp3")
+    client.put(f"/api/songs/{song['id']}/details", json={"title": "Otra"})
+    found = listed(client, song["id"])
+    assert (found["title"], found["file"], found["size"]) == ("Otra", "Mi canción", (short / "plain.mp3").stat().st_size)
+    client.delete(f"/api/songs/{song['id']}")

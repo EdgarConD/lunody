@@ -1,7 +1,7 @@
 # Chord Maker
 
 Abre un audio o un video, mira sus acordes sincronizados, corrígelos, tócalos encima y expórtalos en PDF.
-Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a internet.
+Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a internet. Solo se conecta si le pides una canción desde un enlace.
 
 ## Cómo abrirlo
 
@@ -21,7 +21,9 @@ Mientras esté abierta así, cualquiera en tu red puede ver y cambiar tus cancio
 
 ## Cómo se usa
 
-- **Tus canciones:** la pantalla de inicio las muestra con su portada. Búscalas por título, artista o tonalidad, y elige el orden. Con los dos botones de la derecha las ves como tarjetas o como lista; en la lista, toca el nombre de una columna para ordenar por ella. Cada dispositivo recuerda la vista y el orden. Para añadir otra, usa "Elegir audio o video" o suelta el archivo en cualquier parte de la pantalla.
+- **Tus canciones:** la pantalla de inicio las muestra con su portada. Búscalas por título, artista o tonalidad, y elige el orden. Con los dos botones de la derecha las ves como tarjetas o como lista; en la lista, toca el nombre de una columna para ordenar por ella. Cada dispositivo recuerda la vista y el orden.
+- **Añadir canciones:** elige uno o muchos archivos, una carpeta entera con "Carpeta", o suéltalos en cualquier parte de la pantalla. Entran de una en una, y mientras tanto puedes abrir y tocar las que ya están; solo hay que dejar abierta la página donde las elegiste. Las que ya tenías no se repiten, así que puedes volver a elegir la misma carpeta cuando le agregues música.
+- **Añadir desde un enlace:** en "Enlace", pega uno o varios, uno por línea. Tienen que llevar directo a un archivo de audio o video de hasta 500 MB. Los de YouTube, Bilibili, Spotify y SoundCloud no sirven, porque sus reglas no permiten que otros programas descarguen su música, tampoco con una suscripción. La música que compras en tiendas como Bandcamp o iTunes sí viene en archivos que puedes añadir.
 - **Portadas:** salen de la carátula del archivo o, en los videos, de un cuadro. Sin ninguna de las dos, la app dibuja la armonía de la canción: en ámbar y al centro el acorde de la tonalidad, y los demás, más arriba o abajo cuanto más lejos quedan en el círculo de quintas. Puedes poner tu propia imagen en "Editar información".
 - **Menú de cada canción (los tres puntos):** exporta la versión original en PDF o texto, edita título, artista y portada, vuelve a detectar los acordes o borra la canción.
 - **Volver a detectar:** reemplaza los acordes, también los que corregiste. Antes guarda la hoja completa, y "Versiones anteriores", en el mismo menú, la recupera cuando quieras. Sirve para las canciones añadidas con una versión anterior de la app; en las demás salen los mismos acordes de la primera vez.
@@ -84,6 +86,7 @@ Los colores están solo al principio de `frontend/src/style.css`, una lista para
 La grabación suena por Web Audio, con el mismo reloj que los acordes (`frontend/src/player.ts`): el servidor la decodifica y la página pide las muestras por tramos.
 Si faltan muestras, la canción entera espera y sigue junta. No la pases por un `<video>` o `<audio>`: en Safari, su sonido se queda atrasado después de un tirón.
 Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
+Los enlaces se descargan en `chordmaker/links.py`. Como cualquiera en tu red puede pegar uno, solo se conecta a direcciones públicas y solo abre formatos que no llevan a otros archivos.
 La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo.
 `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.

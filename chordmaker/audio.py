@@ -1,6 +1,7 @@
 """Decode any audio or video file to samples with the bundled ffmpeg."""
 import re
 import subprocess
+from collections.abc import Iterable
 from functools import lru_cache
 from pathlib import Path
 from tempfile import TemporaryFile
@@ -30,6 +31,16 @@ def decode(path: Path, rate: int = SAMPLE_RATE, channels: int = 1) -> np.ndarray
     if len(samples) < rate * channels:
         raise UnreadableMedia(result.stderr.decode(errors="replace").strip()[-300:])
     return samples if channels == 1 else samples.reshape(-1, channels).T
+
+
+def container(path: Path, allowed: Iterable[str]) -> str:
+    """Which of the allowed formats the file really has. ffmpeg opens nothing else, so a file that only points to others is refused."""
+    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-protocol_whitelist", "file", "-format_whitelist", ",".join(allowed), "-i", str(path)]
+    info = subprocess.run(cmd, capture_output=True).stderr.decode(errors="replace")
+    found = re.search(r"^Input #0, (\S+), from ", info, re.MULTILINE)
+    if not found:
+        raise UnreadableMedia(info.strip()[-300:])
+    return found[1].split(",")[0]
 
 
 class Samples:

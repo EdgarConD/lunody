@@ -4,6 +4,8 @@ export interface SongSummary {
   id: string; title: string; artist: string; duration: number; key: Key; tempo: number;
   /** Changes with every new cover. 0 means there is none, and null that the song is older than the covers and nobody looked yet. */
   cover: number | null;
+  /** The name of the file it came from, without its ending, and its size in bytes if it is known. */
+  file: string; size: number | null;
   /** The harmony at a glance: semitones from the key to the root of the chord, at regular steps. */
   shape: (number | null)[];
   /** Chords a person corrected, or null if it is not known. */
@@ -17,13 +19,15 @@ export interface SongSummary {
 export interface Earlier { moment: number; corrected: number | null }
 
 export class Conflict extends Error {}
+/** The program does not answer: it is closed, or the network failed. */
+export class Unreachable extends Error {}
 
 async function call(path: string, options?: RequestInit): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api/songs${path}`, options);
   } catch {
-    throw new Error("Chord Maker no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo.");
+    throw new Unreachable("Chord Maker no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo.");
   }
   if (!response.ok) {
     const detail = await response.json().then((body) => body.detail, () => null);
@@ -58,6 +62,10 @@ export function addSong(file: File): Promise<Song> {
   body.append("file", file);
   return call("", { method: "POST", body }).then((r) => r.json());
 }
+
+/** Adds the song that is in a file on the internet. */
+export const addLink = (url: string): Promise<Song> =>
+  call("/link", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).then((r) => r.json());
 
 /** Returns the new revision. Fails when another device saved first, so nobody's corrections are lost. */
 export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords, jazzKept, jazzPicks, jazzLevel, transpose }: Chart, revision: number): Promise<number> {

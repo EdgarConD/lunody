@@ -64,7 +64,7 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button {
   padding: 0.45rem 0.8rem; border: 1px solid currentColor; border-radius: 4px; background: none; cursor: pointer; white-space: nowrap;
 }
@@ -92,6 +92,8 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 .drop b { overflow-wrap: anywhere; }
 .drop > :not(.staff) { position: relative; }
 .open .drop .primary { font-size: 1.15rem; padding: 0.7rem 1.3rem; }
+.drop .other { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.drop button:not(.primary) { background: var(--petrol); }
 .staff { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-right: 3px solid var(--petrol-light); }
 .staff i { border-left: 3px solid var(--petrol-light); }
 .over .staff { background: var(--petrol-dark); }
@@ -120,6 +122,14 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 .heading p { margin: 0; color: var(--soft); }
 .heading label { margin-left: auto; color: var(--soft); }
 .library > .error { margin: 0 0 1.2rem; }
+.added { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin: 0 0 1.4rem; padding: 0.8rem 1rem; border-radius: 6px; background: var(--paper); color: var(--ink); }
+.open .added { margin: 1.2rem 0 0; }
+.added p { margin: 0; font-weight: 650; }
+.added .error { padding: 0; }
+.added ul { max-height: 14rem; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.added p + ul { margin-top: 0.5rem; }
+.added li { padding: 0.3rem 0; overflow-wrap: anywhere; }
+.added li b { display: block; }
 .library .network, .none { color: var(--soft); }
 .library .network { margin-top: 3rem; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.8rem, 1fr)); gap: 1.8rem 1.4rem; margin: 0; padding: 0; list-style: none; }
@@ -164,12 +174,16 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
   aspect-ratio: 1; min-height: 0; padding: 0.8rem; justify-items: center; text-align: center; background: var(--petrol); border-radius: 6px; overflow: hidden; gap: 0.5rem;
 }
 .add .drop button { white-space: normal; text-wrap: balance; line-height: 1.2; }
-.add .drop p { color: var(--on-petrol); }
+.add .drop, .add .drop p { color: var(--on-petrol); }
+.add .other { display: grid; gap: 0.4rem; }
+.rows .add .other { grid-auto-flow: column; }
+.add .other button { padding-inline: 0.6rem; }
 .add .staff { border-right: 0; opacity: 0.45; }
 .add .staff i:first-child { border-left: 0; }
 .add .staff i { border-left-width: 2px; }
 .add .working .staff { opacity: 1; }
-.add .working p { font-size: 0.95rem; }
+.add .working p { padding-block: 0; font-size: 0.95rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.add .working:has(button) p { -webkit-line-clamp: 3; }
 .listening .staff { border-right: 0; }
 .views { display: flex; align-self: center; }
 .views button { display: grid; place-items: center; padding: 0.35rem 0.55rem; border-color: var(--soft); }
@@ -223,8 +237,9 @@ dialog .confirm { margin-top: 1.2rem; }
 .picture, .fields { display: grid; align-content: start; gap: 0.5rem; }
 .fields { gap: 0.9rem; }
 .fields label { display: grid; gap: 0.25rem; font-weight: 650; }
-.fields input { width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--soft); border-radius: 4px; background: var(--paper); font-weight: 450; }
-.fields .error { margin: 0; }
+.fields input, .fields textarea { width: 100%; padding: 0.55rem 0.7rem; border: 1px solid var(--soft); border-radius: 4px; background: var(--paper); font-weight: 450; }
+.fields textarea { resize: vertical; line-height: 1.4; }
+.fields .error, .fields p { margin: 0; }
 .fields .confirm { margin-top: 0.3rem; }
 .versions-kept { margin: 0; padding: 0; list-style: none; }
 .versions-kept li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.7rem 0; border-top: 1px solid var(--line); }

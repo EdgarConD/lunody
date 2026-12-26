@@ -1,0 +1,68 @@
+import { expect, test, vi } from "vitest";
+import { choose, dropped, linksIn, Queue, type Wanted } from "./adding";
+import { Unreachable } from "./api";
+import type { Song } from "./music";
+
+const file = (path: string, size = 10, type = "") => ({ name: path.split("/").at(-1)!, webkitRelativePath: path.includes("/") ? path : "", size, type }) as File;
+const wanted = (name: string, send: () => Promise<unknown> = async () => ({ id: name })): Wanted => ({ name, send: send as () => Promise<Song> });
+const idle = (queue: Queue) => vi.waitFor(() => expect(queue.state.now).toBeNull());
+
+test("of a folder, only the songs that are not here yet, in the order of their names", () => {
+  const files = [file("d/10 b.mp3"), file("d/2 a.MP3"), file("d/cover.jpg", 1, "image/jpeg"), file("d/._2 a.mp3"), file("d/notes.txt"), file("d/x", 5, "audio/mpeg"),
+    file("d/Ópera.flac".normalize("NFD")), file("d/old.m4a"), file("e/Intro.mp3", 7)];
+  const songs = [{ file: "Ópera", size: 10 }, { file: "old", size: null }, { file: "Intro", size: 8 }]; // the last one is of another record
+  const { fresh, known } = choose(files, songs);
+  expect(fresh.map((f) => f.name)).toEqual(["2 a.MP3", "10 b.mp3", "x", "Intro.mp3"]);
+  expect(known).toBe(2);
+});
+
+test("a file chosen on its own always goes in", () => {
+  expect(choose([file("a.xyz")], [{ file: "a", size: 10 }])).toEqual({ fresh: [file("a.xyz")], known: 0 });
+});
+
+test("links can come one per line, repeated or with spaces", () => {
+  expect(linksIn(" https://a/1.mp3\n\nhttps://a/2.mp3  https://a/1.mp3\r\n")).toEqual(["https://a/1.mp3", "https://a/2.mp3"]);
+  expect(linksIn("  \n")).toEqual([]);
+});
+
+test("songs go in one at a time, the ones that fail say why, and later ones join", async () => {
+  const queue = new Queue();
+  let together = 0, most = 0;
+  const slow = async () => { most = Math.max(most, ++together); await new Promise((r) => setTimeout(r, 5)); together--; return { id: "x" }; };
+  queue.add([wanted("a", slow), { ...wanted("b", async () => { throw new Error("no"); }), link: "b" }], 1);
+  queue.add([wanted("c", slow)], 2);
+  expect(queue.state).toMatchObject({ now: { name: "a" }, done: 0, total: 3, known: 3 });
+  await idle(queue);
+  expect(most).toBe(1);
+  expect(queue.state).toMatchObject({ done: 3, total: 3, refused: [{ name: "b", link: "b", reason: "no" }], halted: "" });
+  expect(queue.state.added).toHaveLength(2);
+  queue.add([], 4); // everything was here already
+  expect(queue.state).toMatchObject({ now: null, total: 0, known: 4, added: [], refused: [] });
+});
+
+test("it can end with the song it is on", async () => {
+  const queue = new Queue();
+  queue.add([wanted("a"), wanted("b"), wanted("c")]);
+  queue.stop();
+  expect(queue.state.total).toBe(1);
+  await idle(queue);
+  expect(queue.state.added).toHaveLength(1);
+});
+
+test("if the program stops answering, the rest are not tried one by one", async () => {
+  const queue = new Queue(), last = vi.fn();
+  queue.add([wanted("a"), wanted("b", async () => { throw new Unreachable("No responde."); }), wanted("c", last)]);
+  await idle(queue);
+  expect(last).not.toHaveBeenCalled();
+  expect(queue.state).toMatchObject({ halted: "No responde. Quedaron 2 sin añadir.", refused: [] });
+  expect(queue.state.added).toHaveLength(1);
+});
+
+test("a folder dropped on the page gives what is inside, however deep and however many", async () => {
+  const single = (name: string) => ({ isFile: true, file: (give: (f: File) => void) => give(file(name)) });
+  const folder = (...inside: unknown[]) => ({ isFile: false, createReader: () => ({ readEntries: (give: (some: unknown[]) => void) => give(inside.splice(0, 2)) }) });
+  const data = (entries: unknown[], files: File[]) => ({ items: entries.map((entry) => ({ webkitGetAsEntry: () => entry })), files }) as unknown as DataTransfer;
+  const found = await dropped(data([folder(single("1"), single("2"), folder(single("3")), single("4"), single("5")), single("6")], []));
+  expect(found.map((f) => f.name)).toEqual(["1", "2", "3", "4", "5", "6"]);
+  expect(await dropped(data([null], [file("a")]))).toHaveLength(1);
+});

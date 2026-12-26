@@ -6,6 +6,7 @@ import secrets
 import shutil
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
 from typing import Annotated, Literal
@@ -17,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import __version__, library, melody, midi, pdf, reharmony, text, transpose
+from . import __version__, library, links, melody, midi, pdf, reharmony, text, transpose
 from .analysis import analyse, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -76,6 +77,10 @@ class Edits(BaseModel):
     revision: int
 
 
+class Link(BaseModel):
+    url: str = Field(min_length=1, max_length=4000)
+
+
 def web_copy(source: Path) -> Path:
     """Browsers cannot play every format, so keep an audio copy they can."""
     target = source.with_name("media.m4a")
@@ -115,30 +120,46 @@ def create_app(data: Path, port: int = 8765, lan: bool = False) -> FastAPI:
     def network():
         return {"addresses": [f"http://{ip}:{port}" for ip in lan_addresses()] if lan else []}
 
-    @app.post("/api/songs")
-    def add(file: UploadFile):
-        name = Path((file.filename or "Canción").replace("\\", "/")).name
+    def add(bring: Callable[[Path], tuple[Path, str]]) -> dict:
+        """A new song. `bring` puts the file in the folder of the song, and says where it is and what to call it."""
         song_id = secrets.token_hex(6)
         folder = store.folder(song_id)
         folder.mkdir()
-        media = folder / f"source{Path(name).suffix.lower()}"
         try:
-            with media.open("wb") as out:
-                shutil.copyfileobj(file.file, out)
+            media, title = bring(folder)
+            origin = {"file": title, "size": media.stat().st_size}  # to know it again, also if the person changes the title
             result = analyse(media, folder / HEARD)
             looks = {"artist": artist_of(media), "cover": library.keep_cover(folder, media, result["duration"])}
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
-            song = {"id": song_id, "title": Path(name).stem[:200] or "Canción", "created": time.time(), "revision": 0, "jazzLevel": 2,
-                    "media": media.name, "video": has_video(media), **looks, **new_chart(result)}
+            song = {"id": song_id, "title": title, "created": time.time(), "revision": 0, "jazzLevel": 2,
+                    "media": media.name, "video": has_video(media), **origin, **looks, **new_chart(result)}
             store.save(song)
             return song
         except UnreadableMedia:
             shutil.rmtree(folder)
             raise HTTPException(422, "No se encontró audio en ese archivo. Prueba con un MP3, WAV, M4A o MP4.")
+        except links.BadLink as problem:
+            shutil.rmtree(folder)
+            raise HTTPException(422, str(problem))
         except BaseException:
             shutil.rmtree(folder, ignore_errors=True)
             raise
+
+    @app.post("/api/songs")
+    def add_file(file: UploadFile):
+        name = Path((file.filename or "Canción").replace("\\", "/")).name
+
+        def bring(folder: Path) -> tuple[Path, str]:
+            media = folder / f"source{Path(name).suffix.lower()}"
+            with media.open("wb") as out:
+                shutil.copyfileobj(file.file, out)
+            return media, Path(name).stem[:200] or "Canción"
+        return add(bring)
+
+    @app.post("/api/songs/link")
+    def add_link(link: Link):
+        return add(lambda folder: links.fetch(link.url, folder))
 
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
