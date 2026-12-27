@@ -5,9 +5,9 @@
 <p align="center"><a href="README.md">English</a> · <a href="README.es.md">Español</a> · <b>简体中文</b></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Mac%20%C2%B7%20Linux-252c66" alt="Windows、Mac 和 Linux">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/%E8%AE%B8%E5%8F%AF%E8%AF%81-MIT-5963b0?labelColor=252c66" alt="MIT 许可证"></a>
-  <a href="https://ko-fi.com/edgarcond"><img src="https://img.shields.io/badge/Ko--fi-%E6%94%AF%E6%8C%81-ff93a0?labelColor=252c66" alt="在 Ko-fi 上支持"></a>
+  <img src="docs/images/badge-systems.svg" alt="Windows、Mac 和 Linux">
+  <a href="LICENSE"><img src="docs/images/badge-license.zh.svg" alt="MIT 许可证"></a>
+  <a href="https://ko-fi.com/edgarcond"><img src="docs/images/badge-kofi.zh.svg" alt="在 Ko-fi 上支持"></a>
 </p>
 
 <picture>
