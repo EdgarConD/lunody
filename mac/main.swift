@@ -9,6 +9,7 @@ NSApplication.shared.run()
 final class Program: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let state = Session()
     lazy var window = NSWindow() // once there is an application
+    var placed = false
 
     func applicationDidFinishLaunching(_: Notification) {
         window.title = "Harmoscope"
@@ -20,7 +21,7 @@ final class Program: NSObject, NSApplicationDelegate, NSWindowDelegate {
         })
         inside.sizingOptions = []
         window.contentView = inside
-        window.setContentSize(inside.fittingSize)
+        window.setContentSize(NSSize(width: Content.width + 48, height: 300)) // until it is known
         state.languageChanged = { NSApp.mainMenu = menu() }
         NSApp.mainMenu = menu()
         window.center()
@@ -29,12 +30,14 @@ final class Program: NSObject, NSApplicationDelegate, NSWindowDelegate {
         state.open()
     }
 
-    /// The window is as tall as what it shows, and grows downwards.
+    /// The window is as tall as what it shows, and grows downwards while there is room.
     func fit(_ size: CGSize) {
-        guard size != window.contentLayoutRect.size else { return }
         let top = window.frame.maxY
         window.setContentSize(size)
-        window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
+        if !placed { window.center() } else if let screen = window.screen?.visibleFrame {
+            window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: min(max(top, screen.minY + window.frame.height), screen.maxY)))
+        }
+        placed = true
     }
 
     /// Closing the window is leaving, and it may ask first.

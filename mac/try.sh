@@ -34,7 +34,7 @@ open "$app"; shot 1-opening; opened; shot 2-open
 "$app/Contents/Resources/python-$(uname -m)/bin/python3" -I -B mac/check.py
 leave
 defaults write $id devices -bool true
-defaults write $id AppleInterfaceStyle Dark
+osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true' || true
 open "$app"; opened; shot 3-devices
 # If the window disappears without a goodbye, the app goes too.
 pkill -9 -x Harmoscope; sleep 3
