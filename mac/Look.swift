@@ -77,6 +77,29 @@ struct Push: ButtonStyle {
     }
 }
 
+/// The (?) beside what it explains, filled while that is on screen.
+struct AskStyle: ButtonStyle {
+    let open: Bool
+
+    func makeBody(configuration: Configuration) -> some View { Face(open: open, configuration: configuration) }
+
+    struct Face: View {
+        let open: Bool, configuration: Configuration
+        @State private var over = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(open ? Look.paper : Look.accent)
+                .frame(width: 18, height: 18)
+                .background(open ? Look.accent : over ? Look.line : Look.hover, in: Circle())
+                .padding(3).contentShape(Circle())
+                .opacity(configuration.isPressed ? 0.8 : 1)
+                .onHover { over = $0 }
+        }
+    }
+}
+
 struct LinkStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 12)).underline().foregroundStyle(Look.accent).contentShape(Rectangle())

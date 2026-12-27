@@ -119,12 +119,11 @@ struct Content: View {
             ProgressView().progressViewStyle(.linear).tint(Look.rose)
             Words(T("La primera vez puede tardar un minuto."), Look.soft).padding(.top, 8)
         case .running(let url):
-            Title(T("Harmoscope está abierto"))
+            Explained(T("Harmoscope está abierto"), [T("Al cerrar esta ventana, Harmoscope se apaga.")]) { Title(T("Harmoscope está abierto")).padding(.bottom, -10) }.padding(.bottom, 10)
             HStack(spacing: 12) {
                 Button(T("Abrir en el navegador")) { go(url) }.buttonStyle(Push(kind: .main)).keyboardShortcut(.defaultAction)
                 Address(url)
             }
-            Words(T("Al cerrar esta ventana, Harmoscope se apaga."), Look.soft).padding(.top, 8)
             Rule()
             if let shelf = state.shelf {
                 Songs(state: state, shelf: shelf)
@@ -187,6 +186,34 @@ struct Header: View {
     }
 }
 
+/// A heading with a (?) after its words, that shows below what it explains or hides it again. Without anything to explain, only the heading.
+struct Explained<Heading: View, End: View>: View {
+    let about: String, said: [String], heading: Heading, end: End
+    @State private var open = false
+
+    /// The end is what goes at the other side of the window.
+    init(_ about: String, _ said: [String], @ViewBuilder heading: () -> Heading, @ViewBuilder end: () -> End = { EmptyView() }) {
+        (self.about, self.said, self.heading, self.end) = (about, said, heading(), end())
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) {
+                heading
+                if !said.isEmpty {
+                    Button { open.toggle() } label: { Text(verbatim: "?") }.buttonStyle(AskStyle(open: open))
+                        .accessibilityLabel(Text(verbatim: T("Explicación") + ": " + about))
+                }
+                Spacer(minLength: 0)
+                end
+            }
+            if open, !said.isEmpty {
+                ForEach(said, id: \.self) { Words($0, Look.soft) }
+            }
+        }
+    }
+}
+
 struct Rule: View {
     var body: some View { Rectangle().fill(Look.line).frame(height: 1).padding(.vertical, 14) }
 }
@@ -198,7 +225,7 @@ struct Songs: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Words(T("Tus canciones")).fontWeight(.bold)
+            Explained(T("Tus canciones"), explanation) { Words(T("Tus canciones")).fontWeight(.bold) }
             if let share = state.copying {
                 Words(T("Se están copiando. Puedes seguir usando Harmoscope."))
                 ProgressView(value: share).tint(Look.rose)
@@ -213,9 +240,8 @@ struct Songs: View {
             } else if let plan = state.plan {
                 Words(T("Se guardarán en:"))
                 path(plan.look)
-                if plan.songs > 0 { Words(T("Se copian las que tienes ahora: {0}, con {1} MB. Las de antes no se borran.", plan.songs, size(plan.bytes))) }
+                if plan.songs > 0 { Words(T("Se copian las que tienes ahora: {0}, con {1} MB.", plan.songs, size(plan.bytes))) }
                 if plan.there > 0 { Words(T("Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.", plan.there)) }
-                Words(T("Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar."), Look.soft)
                 HStack(spacing: 8) {
                     Button(T("Usar esta carpeta")) {
                         (state.plan, state.copying) = (nil, 0)
@@ -227,19 +253,23 @@ struct Songs: View {
         }
     }
 
+    var explanation: [String] {
+        let cloud = T("Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar.")
+        if state.copying != nil || state.notCopied { return [] }
+        if let plan = state.plan { return !plan.problem.isEmpty ? [] : plan.songs > 0 ? [T("Tus canciones se quedan también donde están ahora."), cloud] : [cloud] }
+        if shelf.fixed { return [] }
+        return shelf.folder != shelf.usual ? [cloud] : [T("Si eliges una carpeta de iCloud, Google Drive u OneDrive, las tendrás también en tus otras computadoras.")]
+    }
+
     @ViewBuilder var usual: some View {
         path(shelf.folder)
-        if shelf.folder == shelf.usual, !shelf.fixed {
-            Words(T("Si eliges una carpeta de iCloud, Google Drive u OneDrive, las tendrás también en tus otras computadoras."), Look.soft)
-        }
         HStack(spacing: 8) {
             Button(T("Abrir carpeta")) { NSWorkspace.shared.open(URL(filePath: shelf.folder)) }.buttonStyle(Push(kind: .plain))
             if !shelf.fixed { Button(T("Cambiar carpeta"), action: choose).buttonStyle(Push(kind: .plain)) }
             if shelf.folder != shelf.usual { Button(T("Volver a la de siempre")) { state.server?.look(at: shelf.usual) }.buttonStyle(LinkStyle()) }
         }
         if shelf.before > 0 {
-            Words(T("La copia que quedó al cambiar de carpeta ocupa {0} MB.", size(shelf.before)), Look.soft)
-            Button(T("Borrar esa copia"), action: forgetCopy).buttonStyle(LinkStyle())
+            Button(T("Borrar la copia anterior ({0} MB)", size(shelf.before)), action: forgetCopy).buttonStyle(LinkStyle())
         }
     }
 
@@ -278,7 +308,7 @@ struct Songs: View {
         ask.messageText = "Harmoscope"
         ask.informativeText = T("Se borra la copia anterior para siempre. Tus canciones siguen en {0}. ¿Borrar la copia?", shelf.folder)
         ask.addButton(withTitle: T("Cancelar"))
-        ask.addButton(withTitle: T("Borrar esa copia"))
+        ask.addButton(withTitle: T("Borrar la copia anterior ({0} MB)", size(shelf.before)))
         if ask.runModal() == .alertSecondButtonReturn { state.server?.forgetCopy() }
     }
 }
@@ -289,9 +319,13 @@ struct OtherDevices: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Words(T("En el iPad u otro dispositivo")).fontWeight(.bold)
-            Toggle(isOn: $state.letDevicesIn) { Text(verbatim: T("Permitir otros dispositivos de mi wifi")).frame(maxWidth: .infinity, alignment: .leading) }
-                .toggleStyle(.switch).tint(Look.accent)
+            Explained(T("Permitir otros dispositivos de mi wifi"), [
+                T("Tu iPad o tu teléfono abren Harmoscope en su navegador, con las mismas canciones."),
+                T("Si el Mac pregunta si aceptas conexiones entrantes, permítelas."),
+            ]) { Words(T("Permitir otros dispositivos de mi wifi")).fontWeight(.bold) } end: {
+                Toggle(isOn: $state.letDevicesIn) { Text(verbatim: T("Permitir otros dispositivos de mi wifi")) }
+                    .labelsHidden().toggleStyle(.switch).tint(Look.accent)
+            }
             if state.letDevicesIn, let now = state.devices, now.devices || now.address == nil {
                 if let address = now.address { shown(now, address) } else if !now.devices {
                     Words(T("No se encontró ninguna red. Conecta la computadora al wifi y vuelve a activarlo."), Look.berry)
@@ -315,7 +349,6 @@ struct OtherDevices: View {
                 }
             }
         }.padding(.vertical, 8)
-        Words(T("Si el Mac pregunta si aceptas conexiones entrantes, permítelas."), Look.soft)
         Words(T("Mientras esté activado, cualquiera en tu wifi puede ver y cambiar tus canciones."), Look.soft)
         if !now.problem.isEmpty { Words(T("No hay conexión segura, así que el micrófono no funcionará en otros dispositivos. Lo demás sí."), Look.berry) }
     }

@@ -21,6 +21,7 @@ static class Look
     /// <summary>The fonts for the language of the window.</summary>
     public static Font Text => Written(9.75f);
     public static Font Small => Written(9f);
+    public static Font Tiny => Written(9f, FontStyle.Bold);
     public static Font Bold => Written(9.75f, FontStyle.Bold);
     public static Font Large => Written(10.5f, FontStyle.Bold);
     public static Font Title => Written(14.25f, FontStyle.Bold);
@@ -162,6 +163,44 @@ sealed class Push : Button
             place = new Rectangle(start + heart + gap, 0, Width, Height);
         }
         TextRenderer.DrawText(g, Text, Font, place, ink, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | (kind == Kind.Give ? TextFormatFlags.NoPadding : TextFormatFlags.HorizontalCenter));
+    }
+}
+
+/// <summary>The (?) beside what it explains.</summary>
+sealed class Ask : Button
+{
+    bool over, open;
+
+    public Ask(string about, Action press)
+    {
+        Text = "?";
+        AccessibleName = Texts.T("Explicación") + ": " + about;
+        Font = Look.Tiny;
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        Cursor = Cursors.Hand;
+        Size = new Size(Look.Px(26), Look.Px(26));
+        Margin = Padding.Empty;
+        Click += (_, _) => press();
+    }
+
+    /// <summary>Whether what it explains is on screen.</summary>
+    public bool Open { get => open; set { open = value; Invalidate(); } }
+
+    protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
+    protected override void OnMouseLeave(EventArgs e) { over = false; Invalidate(); base.OnMouseLeave(e); }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var g = e.Graphics;
+        g.Clear(Look.Paper);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        var marked = Focused && ShowFocusCues;
+        var circle = new RectangleF(Look.Px(3), Look.Px(3), Width - 2 * Look.Px(3) - 1, Height - 2 * Look.Px(3) - 1);
+        using var fill = new SolidBrush(open ? Look.Accent : over ? Look.Line : Look.Hover);
+        using var edge = new Pen(marked ? Look.Ink : fill.Color, marked ? 2 : 1);
+        g.FillEllipse(fill, circle);
+        g.DrawEllipse(edge, circle);
+        TextRenderer.DrawText(g, Text, Font, ClientRectangle, open ? Look.Paper : Look.Accent, TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.NoPadding);
     }
 }
 

@@ -25,8 +25,10 @@ enum Texts {
             ("Copy", "复制"),
         "Copiado":
             ("Copied", "已复制"),
-        "En el iPad u otro dispositivo":
-            ("On your iPad or another device", "在 iPad 或其他设备上"),
+        "Explicación":
+            ("Explanation", "说明"),
+        "Tu iPad o tu teléfono abren Harmoscope en su navegador, con las mismas canciones.":
+            ("Your iPad or phone opens Harmoscope in its browser, with the same songs.", "iPad 或手机可以在浏览器中打开 Harmoscope，使用同样的歌曲。"),
         "Permitir otros dispositivos de mi wifi":
             ("Allow other devices on my Wi-Fi", "允许同一 Wi-Fi 中的其他设备"),
         "Mientras esté activado, cualquiera en tu wifi puede ver y cambiar tus canciones.":
@@ -65,8 +67,10 @@ enum Texts {
             ("That folder cannot be written to:", "无法写入这个文件夹："),
         "Se guardarán en:":
             ("They will be kept in:", "将保存到："),
-        "Se copian las que tienes ahora: {0}, con {1} MB. Las de antes no se borran.":
-            ("The ones you have now are copied: {0}, with {1} MB. The old ones are not deleted.", "将复制现有的歌曲：{0} 首，共 {1} MB。原来的不会删除。"),
+        "Se copian las que tienes ahora: {0}, con {1} MB.":
+            ("The ones you have now are copied: {0}, with {1} MB.", "将复制现有的歌曲：{0} 首，共 {1} MB。"),
+        "Tus canciones se quedan también donde están ahora.":
+            ("Your songs also stay where they are now.", "现在的位置也会保留这些歌曲。"),
         "Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.":
             ("There are already Harmoscope songs there: {0}. They join yours.", "那里已有 Harmoscope 歌曲：{0} 首，会与你的歌曲合并。"),
         "Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar.":
@@ -81,10 +85,8 @@ enum Texts {
             ("Go back to the usual one", "恢复默认文件夹"),
         "Si eliges una carpeta de iCloud, Google Drive u OneDrive, las tendrás también en tus otras computadoras.":
             ("If you choose a folder of iCloud, Google Drive or OneDrive, you will also have them on your other computers.", "如果选择 iCloud、Google Drive 或 OneDrive 的文件夹，在其他电脑上也能使用这些歌曲。"),
-        "La copia que quedó al cambiar de carpeta ocupa {0} MB.":
-            ("The copy that stayed when you changed folder takes {0} MB.", "更改文件夹时留下的副本占用 {0} MB。"),
-        "Borrar esa copia":
-            ("Delete that copy", "删除该副本"),
+        "Borrar la copia anterior ({0} MB)":
+            ("Delete the earlier copy ({0} MB)", "删除旧副本（{0} MB）"),
         "Elige dónde guardar tus canciones":
             ("Choose where to keep your songs", "选择保存歌曲的位置"),
         "Se borra la copia anterior para siempre. Tus canciones siguen en {0}. ¿Borrar la copia?":

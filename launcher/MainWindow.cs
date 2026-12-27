@@ -30,6 +30,7 @@ sealed class MainWindow : Form
     Plan? plan;
     double? copying;
     bool notCopied;
+    readonly HashSet<string> explained = []; // the (?) that are open
     Action? again; // shows once more what is on screen, in another language
 
     // The parts of what is on screen that change while it is there.
@@ -240,11 +241,10 @@ sealed class MainWindow : Form
     {
         again = Offer;
         Show(
-            Title(T("Antes de empezar")),
+            Explained(Title(T("Antes de empezar")), T("Todo queda dentro de esta carpeta, sin permisos de administrador. Se quita desde esta ventana o desde las aplicaciones de Windows.")),
             Words(T("Harmoscope necesita descargar esto una sola vez, unos {0} MB:", Installer.TotalSize)),
             Words("•  " + T("Python {0}, de sus autores (nuget.org)", Installer.PythonVersion)),
             Words("•  " + T("Los paquetes que analizan el audio (pypi.org)")),
-            Words(T("Todo queda dentro de esta carpeta, sin permisos de administrador. Se quita desde esta ventana o desde las aplicaciones de Windows."), Look.Soft),
             Space(10),
             new Push(T("Descargar y abrir"), Kind.Main, Install),
             Foot());
@@ -280,9 +280,8 @@ sealed class MainWindow : Form
         devices = Stack();
         songs = Stack();
         Show(
-            Title(T("Harmoscope está abierto")),
+            Explained(Title(T("Harmoscope está abierto")), T("Al cerrar esta ventana, Harmoscope se apaga.")),
             Row(new Push(T("Abrir en el navegador"), Kind.Main, () => Go(url)), Address(url, false)),
-            Words(T("Al cerrar esta ventana, Harmoscope se apaga."), Look.Soft),
             Rule(), songs, Rule(), devices, Foot());
         ShowSongs();
         if (lastDevices != null) ShowDevices(lastDevices);
@@ -292,7 +291,15 @@ sealed class MainWindow : Form
     void ShowSongs()
     {
         if (songs is not { IsDisposed: false } || shelf == null) return;
-        var parts = new List<Control> { Words(T("Tus canciones"), font: Look.Bold) };
+        var cloud = T("Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar.");
+        var parts = new List<Control>
+        {
+            Explained(Words(T("Tus canciones"), font: Look.Bold),
+                copying != null || notCopied || plan is { Problem: not "" } || (plan == null && shelf.Fixed) ? []
+                : plan is { Songs: > 0 } ? [T("Tus canciones se quedan también donde están ahora."), cloud]
+                : plan != null || shelf.Folder != shelf.Usual ? [cloud]
+                : [T("Si eliges una carpeta de iCloud, Google Drive u OneDrive, las tendrás también en tus otras computadoras.")]),
+        };
         void tell(string text, Color? color = null) => parts.Add(Words(text, color));
         static long size(long bytes) => Math.Max(1, bytes / 1_000_000);
         void leave() { (plan, notCopied) = (null, false); ShowSongs(); }
@@ -324,9 +331,8 @@ sealed class MainWindow : Form
         {
             tell(T("Se guardarán en:"));
             tell(found.Folder, Look.Accent);
-            if (found.Songs > 0) tell(T("Se copian las que tienes ahora: {0}, con {1} MB. Las de antes no se borran.", found.Songs, size(found.Bytes)));
+            if (found.Songs > 0) tell(T("Se copian las que tienes ahora: {0}, con {1} MB.", found.Songs, size(found.Bytes)));
             if (found.There > 0) tell(T("Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.", found.There));
-            tell(T("Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar."), Look.Soft);
             parts.Add(Row(new Push(T("Usar esta carpeta"), Kind.Main, () => { (plan, copying) = (null, 0); ShowSongs(); server?.TakeSongs(found.Folder); }), new Push(T("Cancelar"), Kind.Plain, leave)));
         }
         else
@@ -335,12 +341,10 @@ sealed class MainWindow : Form
             var row = new List<Control> { new Push(T("Abrir carpeta"), Kind.Plain, () => Go(shelf.Folder)) };
             if (!shelf.Fixed) row.Add(new Push(T("Cambiar carpeta"), Kind.Plain, ChooseFolder));
             if (shelf.Folder != shelf.Usual) row.Add(Link(T("Volver a la de siempre"), () => server?.LookAt(shelf.Usual)));
-            else if (!shelf.Fixed) tell(T("Si eliges una carpeta de iCloud, Google Drive u OneDrive, las tendrás también en tus otras computadoras."), Look.Soft);
             parts.Add(Row([.. row]));
             if (shelf.Before > 0)
             {
-                tell(T("La copia que quedó al cambiar de carpeta ocupa {0} MB.", size(shelf.Before)), Look.Soft);
-                var clear = Link(T("Borrar esa copia"), ForgetCopy);
+                var clear = Link(T("Borrar la copia anterior ({0} MB)", size(shelf.Before)), ForgetCopy);
                 clear.Margin = Padding.Empty;
                 parts.Add(clear);
             }
@@ -382,8 +386,8 @@ sealed class MainWindow : Form
         if (devices is not { IsDisposed: false }) return;
         var parts = new List<Control>
         {
-            Words(T("En el iPad u otro dispositivo"), Look.Ink, Look.Bold),
-            new Switch(T("Permitir otros dispositivos de mi wifi"), Settings.Devices, Inside, yes => { Settings.Devices = yes; server?.LetDevicesIn(yes); }),
+            Explained(new Switch(T("Permitir otros dispositivos de mi wifi"), Settings.Devices, Inside, yes => { Settings.Devices = yes; server?.LetDevicesIn(yes); }) { Font = Look.Bold },
+                T("Tu iPad o tu teléfono abren Harmoscope en su navegador, con las mismas canciones."), T("Si Windows pregunta por el firewall, permite las redes privadas.")),
         };
         if (Settings.Devices && now.Address == null) parts.Add(Words(T("No se encontró ninguna red. Conecta la computadora al wifi y vuelve a activarlo."), Look.Berry));
         else if (now.Address != null)
@@ -395,7 +399,6 @@ sealed class MainWindow : Form
             if (now.Others.Length > 0) beside.Controls.Add(Reveal(T("¿No abre?"), T("Tu computadora está en más de una red. Prueba con:") + "\n" + string.Join("\n", now.Others), room));
             parts.AddRange([
                 Space(8), Row(code, beside), Space(6),
-                Words(T("Si Windows pregunta por el firewall, permite las redes privadas."), Look.Soft),
                 Words(T("Mientras esté activado, cualquiera en tu wifi puede ver y cambiar tus canciones."), Look.Soft),
             ]);
             if (now.Problem != "") parts.Add(Words(T("No hay conexión segura, así que el micrófono no funcionará en otros dispositivos. Lo demás sí."), Look.Berry));
@@ -403,7 +406,7 @@ sealed class MainWindow : Form
         }
         var typing = devices.ContainsFocus;
         Fill(devices, parts);
-        if (typing) devices.Controls.OfType<Switch>().First().Focus();
+        if (typing) devices.Controls[0].Controls[0].Controls.OfType<Switch>().First().Focus();
     }
 
     void AlreadyThere(string url)
@@ -518,6 +521,31 @@ sealed class MainWindow : Form
         var title = Words(text, font: Look.Title);
         title.Margin = new Padding(-Look.Px(2), 0, 0, Look.Px(8));
         return title;
+    }
+
+    /// <summary>A heading with a (?) after its words, that shows below what it explains or hides it again. Without anything to explain, only the heading.</summary>
+    Control Explained(Control heading, params string[] said)
+    {
+        if (said.Length == 0) return heading;
+        var (what, below) = (heading.Text, Stack());
+        Ask ask = null!;
+        void tell()
+        {
+            ask.Open = explained.Contains(what);
+            Fill(below, ask.Open ? [.. said.Select(one => Words(one, Look.Soft)), Space(5)] : []);
+        }
+        ask = new Ask(what, () => { if (!explained.Remove(what)) explained.Add(what); tell(); });
+        // A switch goes to the other side of the window, and the (?) is on top of it.
+        var size = heading is Switch ? heading.Size : heading.GetPreferredSize(new Size(Inside, 0));
+        var words = heading is Switch ? TextRenderer.MeasureText(what, heading.Font, Size.Empty, TextFormatFlags.NoPadding).Width + Look.Px(3) : size.Width + heading.Margin.Left;
+        var line = new Panel { Size = new Size(Inside, Math.Max(size.Height, ask.Height)), Margin = new Padding(0, 0, 0, heading.Margin.Bottom) };
+        heading.Location = new Point(heading.Margin.Left, (line.Height - size.Height) / 2);
+        ask.Location = new Point(words + Look.Px(6), (line.Height - ask.Height) / 2);
+        line.Controls.AddRange([heading, ask]);
+        ask.BringToFront();
+        (heading.TabIndex, ask.TabIndex) = (0, 1);
+        tell();
+        return Stack(line, below);
     }
 
     static Control Space(int height) => new Panel { Size = new Size(1, Look.Px(height)), Margin = Padding.Empty };
