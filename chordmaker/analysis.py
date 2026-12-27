@@ -11,7 +11,7 @@ from .chords import (ChordRecognizer, clearly_minor, decode as decode_chords, fa
                      label, likeliest, per_beat)
 from .harmony import detect_keys
 from .refine import Refiner, blend
-from .work import breathe
+from .work import breathe, side_by_side
 
 # On annotated recordings, chords under this confidence were right about 40% of the time.
 DOUBTFUL = 0.5
@@ -36,9 +36,11 @@ def analyse(path: Path, heard: Path | None = None) -> dict:
     tuning = tuning_of(samples)
     breathe()
     with _lock:  # one song at a time keeps memory and processor use low
-        tracker, _, _ = models()
-        beats, bars, per_bar = tracker.track(samples)
-    scores, low, loud = hear(samples, beats, bars, per_bar, tuning)
+        tracker, recognizer, _ = models()
+        (beats, bars, per_bar), opinion, levels = side_by_side(lambda listen: listen(), (
+            lambda: tracker.track(samples), lambda: recognizer.log_probs(samples, tuning), lambda: notes.levels(samples, tuning)))
+    breathe()
+    scores, low, loud = hear(opinion, levels, beats, bars, per_bar, len(samples) / SAMPLE_RATE)
     if heard:
         keep(heard, scores, low)
     chords = notes.alter_dominants(notes.name_slash_chords(chart(scores, low), loud), loud)
@@ -53,19 +55,22 @@ def analyse(path: Path, heard: Path | None = None) -> dict:
     }
 
 
-def hear(samples: np.ndarray, beats: list[float], bars: list[int], per_bar: int, tuning: float) -> tuple[np.ndarray, np.ndarray | None, np.ndarray]:
-    """How well each chord and each bass note fits every beat, and how loud each note is."""
+def get_ready() -> None:
+    """Opens the models and what they need, so that the first song does not wait for it: a few seconds, and many more just after installing."""
+    tone = np.sin(np.arange(10 * SAMPLE_RATE) * 2 * np.pi * 440 / SAMPLE_RATE).astype(np.float32)
     with _lock:
         _, recognizer, _ = models()
-        opinion = recognizer.log_probs(samples, tuning)
-    breathe()
-    levels = notes.levels(samples, tuning)
-    breathe()
+        recognizer.log_probs(tone, tuning_of(tone))
+        notes.levels(tone)
+
+
+def hear(opinion: np.ndarray, levels: np.ndarray, beats: list[float], bars: list[int], per_bar: int, duration: float) -> tuple[np.ndarray, np.ndarray | None, np.ndarray]:
+    """How well each chord and each bass note fits every beat, and how loud each note is."""
     loud = notes.on_beats(levels, beats)
     scores, low = weigh(per_beat(opinion, beats), loud)
     keys = detect_keys(chart(scores, low), len(beats))
     scores = favour_key(scores, keys)
-    halves = rhythm.in_halves(beats, len(samples) / SAMPLE_RATE)
+    halves = rhythm.in_halves(beats, duration)
     first, second = (favour_key(weigh(per_beat(opinion, halves)[half::2], notes.on_beats(levels, halves)[half::2])[0], keys) for half in (0, 1))
     return rhythm.without_what_comes_early(scores, first, second, bars, per_bar), low, loud
 
@@ -81,7 +86,11 @@ def weigh(opinion: np.ndarray, loud: np.ndarray) -> tuple[np.ndarray, np.ndarray
 def hear_again(path: Path, song: dict, heard: Path) -> None:
     """For songs analysed before version 0.9, which kept only the chart."""
     samples = decode(path)
-    scores, low, _ = hear(samples, song["beats"], song["bars"], song["beatsPerBar"], tuning_of(samples))
+    tuning = tuning_of(samples)
+    with _lock:
+        opinion = models()[1].log_probs(samples, tuning)
+    breathe()
+    scores, low, _ = hear(opinion, notes.levels(samples, tuning), song["beats"], song["bars"], song["beatsPerBar"], len(samples) / SAMPLE_RATE)
     keep(heard, scores, low)
 
 

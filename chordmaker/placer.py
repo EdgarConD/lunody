@@ -5,11 +5,13 @@ from pathlib import Path
 import numpy as np
 
 from . import nets
+from .work import side_by_side
 from .writer import RATE
 
 FRAME = 0.02  # seconds
 HOP = round(RATE * FRAME)
 PIECE, MARGIN = 20, 2  # seconds heard at once, and the ones added on each side
+FIRST, EACH, SHORT = 400, 320, 100  # samples in a frame, and from one to the next, and the frames that the ears hear at once
 BLANK = 0
 FAINT = -12.0  # how little a letter that is not heard may count, as a logarithm
 
@@ -21,18 +23,26 @@ def alphabet(folder: Path) -> dict[str, int]:
 
 def listen(folder: Path, voice: np.ndarray, tell=lambda part: None) -> dict[str, np.ndarray]:
     """For every 20 ms, how likely each letter is, as a logarithm. The letters that are never heard are left out, which makes it small enough to keep."""
-    net = nets.at(folder / "model.int8.onnx", quiet=True)
+    ears, net = (nets.Net(nets.MODELS / f"{name}.onnx", weights=folder) for name in ("placer_ears", "placer"))
     voice = ((voice - voice.mean()) / (voice.std() + 1e-7)).astype(np.float32)
-    parts, best = [], []
-    for start in range(0, len(voice), PIECE * RATE):
+
+    def hear(start: int) -> tuple[np.ndarray, np.ndarray]:
         first, end = max(0, start - MARGIN * RATE), min(len(voice), start + PIECE * RATE)
-        scores = net.run(None, {"x": voice[None, first:end + MARGIN * RATE]})[0][0]
+        piece = voice[None, first:end + MARGIN * RATE]
+        frames = (piece.shape[1] - FIRST) // EACH + 1
+        heard = [ears.hear(x=piece[:, at * EACH: (min(at + SHORT, frames) - 1) * EACH + FIRST])[0] for at in range(0, frames, SHORT)]
+        scores = net.hear(heard=np.concatenate(heard, 1))[0][0]
         scores -= np.logaddexp.reduce(scores, 1, keepdims=True)
         wanted = (start - first) // HOP + np.arange((end - start) // HOP)
         scores = scores[np.minimum(wanted, len(scores) - 1)]
-        parts.append(scores.astype(np.float16))
-        best.append(scores.max(0))
-        tell(end / len(voice))
+        return scores.astype(np.float16), scores.max(0)
+
+    parts, best = [], []
+    starts = range(0, len(voice), PIECE * RATE)
+    for start, (part, top) in zip(starts, side_by_side(hear, starts)):
+        parts.append(part)
+        best.append(top)
+        tell(min(1, (start + PIECE * RATE) / len(voice)))
     kept = np.flatnonzero(np.max(best, 0) > FAINT / 2)
     kept = np.union1d(kept, [BLANK])
     return {"letters": kept, "scores": np.concatenate([part[:, kept] for part in parts])}

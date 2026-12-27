@@ -33,8 +33,8 @@ class Writer:
         self.words = json.loads((folder / "tokenizer.json").read_text("utf-8"))["model"]["vocab"]
         self.pieces = {number: piece for piece, number in self.words.items()}
         self.bytes = letters_of_bytes()
-        self.ears = nets.at(folder / "encoder.int4.onnx", quiet=True)
-        self.mind = nets.at(folder / "decoder_gqa.int4.onnx", quiet=True)
+        self.ears = nets.at(folder / "encoder.int4.onnx")
+        self.mind = nets.at(folder / "decoder_gqa.int4.onnx")
         self.width = self.mind.get_inputs()[0].shape[2]
         self.meanings = np.memmap(folder / "embed_tokens.bin", np.float16, "r").reshape(-1, self.width)
         self.memory = {f"{i}.{part}": ort.OrtValue.ortvalue_from_numpy(np.zeros((1, HEADS, ROOM, WIDTH), np.float32))

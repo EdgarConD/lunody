@@ -7,7 +7,7 @@ from pathlib import Path
 
 import uvicorn
 
-from . import NAME, place, window
+from . import NAME, analysis, place, window
 from .door import Door
 from .moving import Mover
 from .server import create_app
@@ -53,6 +53,7 @@ def main():
         greet(url, door if args.lan else None)
     if not args.no_browser:
         webbrowser.open(url)
+    threading.Thread(target=analysis.get_ready, daemon=True).start()
     uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[here])
 
 

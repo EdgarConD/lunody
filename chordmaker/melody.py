@@ -7,7 +7,7 @@ import numpy as np
 from . import nets
 from .audio import decode
 from .harmony import QUALITIES, in_key, key_at
-from .work import breathe
+from .work import breathe, side_by_side
 
 # Spleeter's own numbers.
 STEREO_RATE, FFT, HOP, BINS, BLOCK = 44100, 4096, 1024, 1024, 512
@@ -105,17 +105,20 @@ def voices(stereo: np.ndarray) -> np.ndarray:
     padded = np.pad(stereo, ((0, 0), (FFT // 2, FFT // 2 + HOP)))
     window = np.hanning(FFT + 1)[:-1].astype(np.float32)
     out, weight = np.zeros(padded.shape, np.float32), np.zeros(padded.shape[1], np.float32)
-    for first in range(0, frames, BLOCK):
-        breathe()
+
+    def sing(first: int) -> tuple[np.ndarray, np.ndarray]:
         count = min(BLOCK, frames - first)
         starts = (first + np.arange(count)) * HOP
         spectrum = np.fft.rfft(padded[:, starts[:, None] + np.arange(FFT)] * window).astype(np.complex64)
         heard = np.zeros((2, 1, BLOCK, BINS), np.float32)
         heard[:, 0, :count] = np.abs(spectrum[:, :, :BINS])
-        sung, played = (net.run(None, {"x": heard})[0][:, 0, :count] ** 2 for net in (vocals, music))
+        sung, played = (net.hear(x=heard)[0][:, 0, :count] ** 2 for net in (vocals, music))
         spectrum[:, :, :BINS] *= (sung + 5e-11) / (sung + played + 1e-10)
         spectrum[:, :, BINS:] = 0
-        for start, piece in zip(starts, (np.fft.irfft(spectrum, FFT) * window).swapaxes(0, 1)):
+        return starts, (np.fft.irfft(spectrum, FFT) * window).swapaxes(0, 1)
+
+    for starts, pieces in side_by_side(sing, range(0, frames, BLOCK)):
+        for start, piece in zip(starts, pieces):
             out[:, start: start + FFT] += piece
             weight[start: start + FFT] += window ** 2
     return (out / np.maximum(weight, 1e-3))[:, FFT // 2: FFT // 2 + size]
@@ -143,24 +146,23 @@ def follow(voice: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     padded = np.pad(voice, (left, WINDOW))
     whole = np.pad(voice, ((SPECTRUM - STEP) // 2, SPECTRUM))
     wide, comb = np.hanning(SPECTRUM + 1)[:-1], teeth()
-    heard, fits, shapes = [], [], []
-    for first in range(0, frames, PIECE):
-        breathe()
+
+    def hear(first: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         before, after = max(0, first - MARGIN), min(frames, first + PIECE + MARGIN)
         starts = np.arange(before, after) * STEP
         spectrum = np.fft.rfft(padded[starts[:, None] + np.arange(WINDOW)] * window)
         features = np.log(np.maximum(np.sqrt(np.abs(spectrum) ** 2 + 1e-9) @ mel.T, 1e-5)).astype(np.float32)
-        likely = net.run(None, {"mel": features[None]})[0][0][first - before:][:PIECE]
+        likely = net.hear(mel=features[None])[0][0][first - before:][:PIECE]
         starts = np.arange(first, first + len(likely)) * STEP
         partials = np.abs(np.fft.rfft(whole[starts[:, None] + np.arange(SPECTRUM)] * wide)[:, :HEARD]).astype(np.float32)
         shape = np.sqrt(partials)
         shape /= np.linalg.norm(shape, axis=1, keepdims=True) + 1e-6
         near = np.max([likely[:, LOW + d: HIGH + d] for d in (-1, 0, 1)], axis=0)
-        heard.append(likely)
-        shapes.append(partials)
-        fits.append(np.log(near + DOUBT) + HARMONICS * shape @ comb - GHOST * ghosts(partials))
-    if not heard:
+        return likely, partials, np.log(near + DOUBT) + HARMONICS * shape @ comb - GHOST * ghosts(partials)
+
+    if not frames:
         return np.zeros(0), np.zeros(0)
+    heard, shapes, fits = zip(*side_by_side(hear, range(0, frames, PIECE)))
     likely, step = np.concatenate(heard), LOW + steadiest(np.concatenate(fits))
     around = step[:, None] + np.arange(-3, 4)
     weight = np.take_along_axis(likely, around, 1)

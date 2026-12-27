@@ -4,7 +4,7 @@ import numpy as np
 from . import nets
 from .audio import C1, SAMPLE_RATE
 from .harmony import QUALITIES as SPELLING
-from .work import breathe
+from .work import side_by_side
 
 QUALITIES = ["min", "maj", "dim", "aug", "min6", "maj6", "min7", "minmaj7", "maj7", "7", "dim7", "hdim7", "sus2", "sus4"]
 NO_CHORD = 169
@@ -33,13 +33,16 @@ class ChordRecognizer:
         size = len(features)
         total, weight = np.zeros((size, 170)), np.zeros((size, 1))
         fade = np.hanning(WINDOW + 2)[1:-1, None] + 1e-3 if hop < WINDOW else np.ones((WINDOW, 1))
-        for start in range(0, max(1, size - WINDOW + hop), hop):
-            breathe()
+
+        def listen(start: int) -> np.ndarray:
             piece = features[start: start + WINDOW]
-            n = len(piece)
-            piece = np.pad(piece, ((0, WINDOW - n), (0, 0)), constant_values=float(np.log(1e-6)))
-            out = self.net.run(None, {"log_cqt": piece[None].astype(np.float32)})[0][0]
-            total[start: start + n] += out[:n] * fade[:n]
+            whole = np.pad(piece, ((0, WINDOW - len(piece)), (0, 0)), constant_values=float(np.log(1e-6)))
+            return self.net.hear(log_cqt=whole[None].astype(np.float32))[0][0][:len(piece)]
+
+        starts = range(0, max(1, size - WINDOW + hop), hop)
+        for start, out in zip(starts, side_by_side(listen, starts)):
+            n = len(out)
+            total[start: start + n] += out * fade[:n]
             weight[start: start + n] += fade[:n]
         return total / weight
 

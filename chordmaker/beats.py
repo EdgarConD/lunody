@@ -2,7 +2,7 @@
 import numpy as np
 
 from . import nets
-from .work import breathe
+from .work import side_by_side
 
 FPS = 50
 CHUNK = 1500
@@ -13,23 +13,26 @@ STIFFNESS = 20.0
 class BeatTracker:
     def __init__(self):
         self.mel = nets.load("mel_spectrogram")
-        self.net = nets.load("beat_this_small")
+        self.net = nets.Net(nets.MODELS / "beat_this_pieces.onnx", nets.MODELS)  # made by tools/faster.py, only for whole pieces
 
     def logits(self, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        mel = self.mel.run(None, {"audio_pcm": samples[None]})[0][0]
+        mel = self.mel.hear(audio_pcm=samples[None])[0][0]
         size = len(mel)
         starts = list(range(-BORDER, size - BORDER, CHUNK - 2 * BORDER))
         if size > CHUNK - 2 * BORDER:
             starts[-1] = size - (CHUNK - BORDER)
-        beat, down = np.full(size, -1000.0), np.full(size, -1000.0)
-        for start in reversed(starts):  # earlier chunks win where two overlap
-            breathe()
+        net = self.net if size + 2 * BORDER >= CHUNK else nets.load("beat_this_small")
+
+        def listen(start: int) -> tuple[np.ndarray, np.ndarray]:
             piece = mel[max(start, 0): min(start + CHUNK, size)]
             pad = (max(0, -start), max(0, min(BORDER, start + CHUNK - size)))
             piece = np.pad(piece, (pad, (0, 0)))
-            b, d = self.net.run(None, {"spectrogram": piece[None]})
+            return tuple(found[0][BORDER:-BORDER] for found in net.hear(spectrogram=piece[None]))
+
+        beat, down = np.full(size, -1000.0), np.full(size, -1000.0)
+        starts.reverse()  # earlier chunks win where two overlap
+        for start, (b, d) in zip(starts, side_by_side(listen, starts)):
             at = start + BORDER
-            b, d = b[0][BORDER:-BORDER], d[0][BORDER:-BORDER]
             n = min(len(b), size - at)
             beat[at: at + n], down[at: at + n] = b[:n], d[:n]
         return beat, down

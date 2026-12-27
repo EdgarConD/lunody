@@ -13,7 +13,7 @@ import time
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Event, Thread
+from threading import Barrier, Event, Thread
 
 import httpx
 import imageio_ffmpeg
@@ -22,7 +22,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, weights, window, work, writer
-from chordmaker.beats import group_bars, steady_beats
+from chordmaker.beats import BeatTracker, group_bars, steady_beats
 from chordmaker.server import create_app
 
 FFMPEG = imageio_ffmpeg.get_ffmpeg_exe()
@@ -1944,7 +1944,7 @@ def test_every_model_is_listed_with_its_size_and_licence(tmp_path):
     assert sorted(name for m in models.MODELS for name in m.get("files", [])) == sorted(shipped)  # a new one has to be told too
     assert sorted(m["folder"] for m in models.MODELS if "folder" in m) == sorted(weights.FOLDERS)
     assert all(m[k] for m in found["models"] for k in ("use", "name", "what", "by", "licence", "size"))
-    assert sum(m["size"] for m in found["models"] if not m["optional"]) == sum(shipped.values())
+    assert sum(m["size"] for m in found["models"] if not m["optional"]) == sum(size for name, size in shipped.items() if not name.startswith("placer"))
     assert {m["here"] == m["size"] for m in found["models"] if not m["optional"]} == {True}
     assert {m["here"] for m in found["models"] if m["optional"]} == {0}
     letters = tmp_path / "models" / "placer" / "tokens.txt"
@@ -1955,10 +1955,50 @@ def test_every_model_is_listed_with_its_size_and_licence(tmp_path):
 
 
 def test_the_models_give_back_the_memory_they_used():
-    names = [p.stem for p in models.HERE.glob("*.onnx")]
-    assert names and not any(nets.load(name).get_session_options().enable_cpu_mem_arena for name in names)
+    names = [p.stem for p in models.HERE.glob("*.onnx") if not p.stem.startswith("placer")]  # its numbers are not here
+    assert names and all(nets.load(name).tidy.get_run_config_entry("memory.enable_memory_arena_shrinkage") == "cpu:0" for name in names)
     opened = {p.name for p in Path(nets.__file__).parent.glob("*.py") if "InferenceSession(" in p.read_text("utf-8")}
     assert opened == {"nets.py"}  # so that no model is opened another way
+
+
+def test_the_pieces_of_a_song_are_heard_at_once_and_come_in_order(monkeypatch):
+    together, most = Barrier(2), []
+    monkeypatch.setattr(work, "MOST", 2)
+
+    def listen(piece):
+        most.append(piece)
+        if piece < 2:
+            together.wait(10)  # the first two only go on if both are being heard
+        time.sleep(0.01 * (5 - piece))
+        return piece
+
+    assert list(work.side_by_side(listen, range(5))) == [0, 1, 2, 3, 4]
+    assert sorted(most) == [0, 1, 2, 3, 4]
+
+
+def test_a_song_heard_in_pieces_can_be_cancelled():
+    line, heard = work.Work(), []
+    with line.listed("chords") as task, pytest.raises(work.Dropped):
+        for piece in work.side_by_side(lambda piece: heard.append(piece) or work.breathe(), range(100)):
+            line.drop(task["id"])
+    assert len(heard) < 20
+
+
+def test_the_beats_of_a_short_song_and_of_a_long_one():
+    """The network listens to thirty seconds at once, in blocks, and a short song leaves some of them empty."""
+    tracker = BeatTracker()
+    for seconds in (3, 12, 65):
+        clicks = np.zeros(seconds * audio.SAMPLE_RATE, np.float32)
+        for at in range(0, len(clicks) - 200, audio.SAMPLE_RATE // 2):
+            clicks[at: at + 200] = np.hanning(200) * np.sin(np.arange(200) / 3)
+        beat, down = tracker.logits(clicks)
+        assert len(beat) == len(down) and np.isfinite(beat).all() and beat.min() > -1000
+
+
+def test_the_quick_beat_model_finds_the_same_as_the_original():
+    heard = np.random.default_rng(1).normal(size=(1, 1500, 128)).astype(np.float32)
+    for quick, original in zip(BeatTracker().net.hear(spectrogram=heard), nets.load("beat_this_small").hear(spectrogram=heard)):
+        assert quick.shape == original.shape and np.abs(quick - original).max() < 1e-4
 
 
 def test_the_https_address_keeps_its_certificate_until_the_address_changes(tmp_path):

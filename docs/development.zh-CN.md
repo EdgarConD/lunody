@@ -45,7 +45,10 @@ README 和这些指南有西班牙语、英语和中文三个版本。修改其�
 ## 模型、歌词和爵士版
 
 - 模型列表在 `chordmaker/models.py`。添加模型却没有写进去时，会有一项测试失败。
-- 请用 `chordmaker/nets.py` 打开模型。如果不另行设置，onnxruntime 会一直占着用过的内存，而应用占用的内存大部分都来自这里。
+- 请用 `chordmaker/nets.py` 打开模型，它会在每个片段之后归还内存。如果不另行设置，onnxruntime 会一直占着这些内存，而应用占用的内存大部分都来自这里。
+- 歌曲分成片段来听，用 `chordmaker/work.py` 中的 `side_by_side` 同时处理几个片段，每个片段占用一个核心。这比把模型的每一步分给所有核心更快。
+- `chordmaker/models` 中的 `placer.onnx` 和 `placer_ears.onnx` 只说明要做哪些计算，数值在下载的模型里。如果更换了那个下载，请用 `tools/faster.py` 重新生成它。
+- `beat_this_pieces.onnx` 同样不含数值：它使用 `beat_this_small.onnx` 里的数值，并且只适用于 30 秒的片段。更短的歌曲使用原来的模型。
 - 歌词在 `chordmaker/lyrics.py`：`writer.py` 根据分离出的人声写歌词，`placer.py` 寻找每个词的时间，`languages.py` 识别语言。这两个模型不随应用提供：`weights.py` 会把固定版本下载一次到这台电脑的 `models` 文件夹，并校验每个文件。
 - 每首歌的歌词保存在 `lyrics.json`，从人声中听到的内容保存在 `letters.npz`，这样修改后的歌词可以立即定位。
 - 爵士版来自 `chordmaker/reharmony.py` 中编写的和声规则，不使用模型。`ideas.py` 提供不会主动推荐的想法，`opportunities.py` 回答“分析”中的问题，`roles.py` 说明每个和弦在调性中的作用。
@@ -54,6 +57,7 @@ README 和这些指南有西班牙语、英语和中文三个版本。修改其�
 
 - `tools/export_btc.py` 从原始仓库重新生成和弦模型。
 - `tools/export_melody.py` 重新生成聆听人声的模型。
+- `tools/faster.py` 重新安排节拍模型和歌词对齐模型的计算顺序，用同样的数值，花更少的时间。
 - `tools/export_pitch.py` 重新准备聆听麦克风的网络。
 - `tools/export_sounds.py` 重新准备和弦的声音。
 - `tools/export_fonts.py` 重新裁剪用于中文、日文和韩文歌名与歌词的字体。

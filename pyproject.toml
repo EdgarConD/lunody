@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "chord-maker"
-version = "0.44.2"
+version = "0.45.0"
 description = "Detecta los acordes de una canción, corrígelos, tócalos encima y expórtalos en PDF."
 readme = "README.md"
 license = "MIT"
@@ -16,7 +16,7 @@ dependencies = [
     "imageio-ffmpeg>=0.5",
     "librosa>=0.10.2",
     "numpy>=1.26",
-    "onnxruntime>=1.18",
+    "onnxruntime>=1.21",
     "python-multipart>=0.0.9",
     "reportlab>=4.1",
     "uvicorn>=0.29",

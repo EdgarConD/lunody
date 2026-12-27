@@ -45,7 +45,10 @@ The README and these guides are in Spanish, English and Chinese. When you change
 ## Models, lyrics and jazz version
 
 - The list of models is in `chordmaker/models.py`. A test fails if a model is added without putting it there.
-- Open the models with `chordmaker/nets.py`. onnxruntime keeps the memory it has used unless told otherwise, and that was most of what the app took.
+- Open the models with `chordmaker/nets.py`, which gives the memory back after each piece. onnxruntime keeps it unless told otherwise, and that was most of what the app took.
+- The song is heard in pieces, several at once and each in one core, with `side_by_side` in `chordmaker/work.py`. That is faster than sharing out each step of a model among all the cores.
+- `placer.onnx` and `placer_ears.onnx`, in `chordmaker/models`, only say which sums to do: the numbers are in the model that is downloaded. If you change that download, generate them again with `tools/faster.py`.
+- `beat_this_pieces.onnx` does not have the numbers either: it uses the ones in `beat_this_small.onnx`, and only works for pieces of 30 seconds. Shorter songs use the original.
 - The lyrics are in `chordmaker/lyrics.py`: `writer.py` writes them from the separated voice, `placer.py` finds when each word sounds and `languages.py` recognizes the language. The two models do not come with the app: `weights.py` downloads them once into the `models` folder of this computer, in a fixed version and checking each file.
 - Each song keeps its lyrics in `lyrics.json`, and in `letters.npz` what was heard in the voice, so that a correction is placed at once.
 - The jazz version comes from rules of harmony written in `chordmaker/reharmony.py`, without a model. `ideas.py` adds the ideas that are not recommended by themselves, `opportunities.py` answers the questions of "Analysis" and `roles.py` tells what each chord does in its key.
@@ -54,6 +57,7 @@ The README and these guides are in Spanish, English and Chinese. When you change
 
 - `tools/export_btc.py` generates the chord model again from the original repository.
 - `tools/export_melody.py` generates again the models that listen to the voice.
+- `tools/faster.py` puts the sums of the beat model and of the one that places the lyrics in another order, so that they take less time with the same numbers.
 - `tools/export_pitch.py` prepares again the network that hears the microphone.
 - `tools/export_sounds.py` prepares again the sounds of the chords.
 - `tools/export_fonts.py` trims again the fonts for titles and lyrics in Chinese, Japanese and Korean.

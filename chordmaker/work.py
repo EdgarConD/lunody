@@ -1,8 +1,11 @@
 """What the app is listening to now and what waits for its turn, so that the home screen can show it on any device and cancel it."""
+import os
 import secrets
-from collections.abc import Iterator
+from collections import deque
+from collections.abc import Callable, Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
 from threading import Condition
 
 
@@ -19,6 +22,30 @@ def breathe() -> None:
     task = doing.get()
     if task and task["status"] == "dropped":
         raise Dropped
+
+
+MOST = 6  # pieces of a song at once: more need more memory and are no faster, not even with twelve threads
+
+
+def side_by_side(listen: Callable, pieces: Iterable) -> Iterator:
+    """Listens to several pieces of a song at once, and gives what was found in order.
+
+    A network that shares out each step among the cores spends much of its time waiting for the slowest of them, so it is faster to
+    give a whole piece to each core."""
+    count, going = min(MOST, os.cpu_count() or 1), deque()
+    with ThreadPoolExecutor(count) as cores:
+        try:
+            for piece in pieces:
+                if len(going) > count:
+                    yield going.popleft().result()
+                breathe()
+                going.append(cores.submit(copy_context().run, listen, piece))
+            while going:
+                breathe()
+                yield going.popleft().result()
+        finally:
+            for piece in going:
+                piece.cancel()
 
 
 class Work:

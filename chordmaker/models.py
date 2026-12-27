@@ -8,7 +8,7 @@ from .translate import tr
 
 HERE = Path(__file__).parent / "models"
 
-# `files` come with the app, and `folder` is one of those that weights.py fetches.
+# `files` come with the app, and `folder` is one of those that weights.py fetches. The files of the placer say what to do with the numbers in its folder.
 MODELS = [
     {"use": "Acordes", "name": "BTC", "files": ["btc_large.onnx"],
      "what": "Reconoce qué acorde suena en cada momento.",
@@ -18,7 +18,7 @@ MODELS = [
      "what": "Afina lo que oye la anterior: distingue mejor maj7, m7b5, dim y aug.",
      "by": "Harmoscope", "licence": "MIT",
      "note": "Aprendió de canciones generadas y de las grabaciones de guitarra de GuitarSet (CC BY 4.0)."},
-    {"use": "Pulso y compases", "name": "Beat This!", "files": ["beat_this_small.onnx", "mel_spectrogram.onnx"],
+    {"use": "Pulso y compases", "name": "Beat This!", "files": ["beat_this_small.onnx", "beat_this_pieces.onnx", "mel_spectrogram.onnx"],
      "what": "Encuentra cada pulso y dónde empieza cada compás.",
      "by": "Francesco Foscarin y otros, 2024. Convertido por danigb", "licence": "MIT", "link": "https://github.com/CPJKU/beat_this",
      "note": "La licencia cubre el modelo. Sus autores avisan que parte de la música con que aprendió tiene derechos reservados."},
@@ -37,9 +37,10 @@ MODELS = [
     {"use": "Escribir la letra", "name": "Qwen3-ASR 1.7B", "folder": "writer",
      "what": "Escucha la voz y escribe lo que canta. No hace falta si pegas tú la letra.",
      "by": "Qwen (Alibaba). Convertido por craigandrews", "licence": "Apache 2.0", "link": "https://huggingface.co/Qwen/Qwen3-ASR-1.7B"},
-    {"use": "Sincronizar la letra", "name": "Omnilingual ASR CTC 300M", "folder": "placer",
+    {"use": "Sincronizar la letra", "name": "Omnilingual ASR CTC 300M", "files": ["placer_ears.onnx", "placer.onnx"], "folder": "placer",
      "what": "Encuentra el momento en que se canta cada palabra.",
-     "by": "Meta. Convertido por OpenVoiceOS", "licence": "Apache 2.0", "link": "https://github.com/facebookresearch/omnilingual-asr"},
+     "by": "Meta. Convertido por OpenVoiceOS", "licence": "Apache 2.0", "link": "https://github.com/facebookresearch/omnilingual-asr",
+     "note": "Harmoscope hace sus cuentas en otro orden para tardar menos. Lo que aprendió no cambia."},
 ]
 
 
@@ -48,10 +49,10 @@ def installed(fetched: Path) -> list[dict]:
     out = []
     for model in MODELS:
         about = {k: v for k, v in model.items() if k not in ("files", "folder")}
-        if "files" in model:
-            size = here = sum((HERE / name).stat().st_size for name in model["files"])
-        else:
+        if "folder" in model:
             size = sum(bytes_ for bytes_, _ in weights.FOLDERS[model["folder"]][2].values())
             here = size - weights.missing(fetched, model["folder"])
+        else:
+            size = here = sum((HERE / name).stat().st_size for name in model["files"])
         out.append({**about, **{k: tr(about[k]) for k in ("use", "name", "what", "by", "note") if k in about}, "size": size, "here": here, "optional": "folder" in model})
     return out

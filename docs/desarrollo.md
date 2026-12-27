@@ -45,7 +45,10 @@ El README y estas guías están en español, inglés y chino. Al cambiar uno, ca
 ## Modelos, letra y versión jazz
 
 - La lista de modelos está en `chordmaker/models.py`. Una prueba falla si se añade un modelo sin ponerlo ahí.
-- Abre los modelos con `chordmaker/nets.py`. onnxruntime se queda con la memoria que ha usado si no se le dice otra cosa, y eso era casi todo lo que ocupaba la app.
+- Abre los modelos con `chordmaker/nets.py`, que devuelve la memoria después de cada trozo. onnxruntime se la queda si no se le dice otra cosa, y eso era casi todo lo que ocupaba la app.
+- La canción se escucha por trozos, varios a la vez y cada uno en un núcleo, con `side_by_side` de `chordmaker/work.py`. Es más rápido que repartir cada paso de un modelo entre todos los núcleos.
+- `placer.onnx` y `placer_ears.onnx`, en `chordmaker/models`, solo dicen qué cuentas hacer: los números están en el modelo que se descarga. Si cambias esa descarga, vuelve a generarlos con `tools/faster.py`.
+- `beat_this_pieces.onnx` tampoco lleva los números: usa los de `beat_this_small.onnx`, y solo sirve para trozos de 30 segundos. Las canciones más cortas usan el original.
 - La letra está en `chordmaker/lyrics.py`: `writer.py` la escribe a partir de la voz separada, `placer.py` busca cuándo suena cada palabra y `languages.py` reconoce el idioma. Los dos modelos no vienen con la app: `weights.py` los descarga una vez en la carpeta `models` de esta computadora, en una versión fija y comprobando cada archivo.
 - Cada canción guarda su letra en `lyrics.json`, y en `letters.npz` lo que se oyó en la voz, para que una corrección se coloque enseguida.
 - La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.
@@ -54,6 +57,7 @@ El README y estas guías están en español, inglés y chino. Al cambiar uno, ca
 
 - `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.
 - `tools/export_melody.py` vuelve a generar los modelos que escuchan la voz.
+- `tools/faster.py` vuelve a ordenar las cuentas del modelo del pulso y del que coloca la letra, para que tarden menos con los mismos números.
 - `tools/export_pitch.py` vuelve a preparar la red que oye el micrófono.
 - `tools/export_sounds.py` vuelve a preparar los sonidos de los acordes.
 - `tools/export_fonts.py` vuelve a recortar las tipografías de los títulos y las letras en chino, japonés y coreano.
