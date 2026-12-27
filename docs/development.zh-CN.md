@@ -9,9 +9,10 @@ python -m chordmaker --no-browser     # 服务器
 cd frontend && npm install && npm run dev   # 自动重新加载的界面
 npm test && npm run build                   # 编译到 chordmaker/web
 dotnet build launcher -c Release      # Harmoscope.exe，也可在 Mac 或 Linux 上编译
+bash mac/build.sh                     # build/Harmoscope.dmg，只能在 Mac 上编译
 ```
 
-Python 分析音频并提供 API（`chordmaker/`）。界面使用 TypeScript 和 React（`frontend/`）。在 Windows 上打开它的程序使用 C#（`launcher/`），基于 Windows 自带的 .NET Framework，通过标准输入和输出与 Python 通信（`chordmaker/window.py`）。
+Python 分析音频并提供 API（`chordmaker/`）。界面使用 TypeScript 和 React（`frontend/`）。在 Windows 上打开它的程序使用 C#（`launcher/`），基于 Windows 自带的 .NET Framework，通过标准输入和输出与 Python 通信（`chordmaker/window.py`）。在 Mac 上由 Swift 程序（`mac/`）打开，里面带有两种处理器所需的 Python、软件包和 ffmpeg。在 GitHub 的 Actions 中选择 Mac 并点击 "Run workflow"，就会构建并在两种 Mac 上测试（`mac/try.sh`）。
 README 和这些指南有西班牙语、英语和中文三个版本。修改其中一个时，请同时修改另外两个。
 
 ## 界面与文字

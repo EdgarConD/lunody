@@ -18,7 +18,7 @@ def main():
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--lan", action="store_true", help="also open the app to phones and tablets on the same network, and by https on the next port, for their microphone")
-    parser.add_argument("--window", action="store_true", help="the program that opens the app on Windows uses this to talk to it")
+    parser.add_argument("--window", action="store_true", help="the program that opens the app on Windows or on a Mac uses this to talk to it")
     args = parser.parse_args()
     language.set(of_system())
     url = f"http://127.0.0.1:{args.port}"

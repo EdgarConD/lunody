@@ -9,9 +9,10 @@ python -m chordmaker --no-browser     # servidor
 cd frontend && npm install && npm run dev   # interfaz con recarga automática
 npm test && npm run build                   # la compila en chordmaker/web
 dotnet build launcher -c Release      # Harmoscope.exe, también desde Mac o Linux
+bash mac/build.sh                     # build/Harmoscope.dmg, solo desde un Mac
 ```
 
-Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`). El programa que la abre en Windows es C# (`launcher/`), sobre el .NET Framework que Windows ya trae; habla con Python por su entrada y su salida (`chordmaker/window.py`).
+Python analiza el audio y sirve la API (`chordmaker/`). La interfaz es TypeScript con React (`frontend/`). El programa que la abre en Windows es C# (`launcher/`), sobre el .NET Framework que Windows ya trae; habla con Python por su entrada y su salida (`chordmaker/window.py`). En Mac lo hace uno en Swift (`mac/`), que lleva dentro Python, los paquetes y ffmpeg, para los dos procesadores. GitHub lo construye y lo prueba en un Mac de cada tipo al pulsar "Run workflow" en Actions, Mac (`mac/try.sh`).
 El README y estas guías están en español, inglés y chino. Al cambiar uno, cambia también los otros dos.
 
 ## Interfaz y textos

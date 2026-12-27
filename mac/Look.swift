@@ -83,18 +83,35 @@ struct LinkStyle: ButtonStyle {
     }
 }
 
+/// What is drawn by hand goes in a picture and not in a Canvas, which needs the graphics card: the virtual Macs with Intel of GitHub have none that serves, and there the window broke.
+func picture(_ side: CGFloat, _ draw: @escaping () -> Void) -> Image {
+    Image(nsImage: NSImage(size: NSSize(width: side, height: side), flipped: true) { _ in
+        draw()
+        return true
+    })
+}
+
 /// The mark of Brand.tsx: a lens over a chord progression, in a box of 64 by 64.
 struct Mark: View {
     var body: some View {
-        Canvas { context, size in
-            context.scaleBy(x: size.width / 64, y: size.height / 64)
+        picture(36) {
+            let scale = NSAffineTransform()
+            scale.scale(by: 36 / 64)
+            scale.concat()
             let tops: [CGFloat] = [37, 29, 21, 33, 25]
-            context.drawLayer { lens in
-                lens.clip(to: Path(ellipseIn: CGRect(x: 10, y: 10, width: 44, height: 44)))
-                for (i, top) in tops.enumerated() { lens.fill(Path(CGRect(x: 12 + CGFloat(i) * 8, y: top, width: 8.2, height: 40)), with: .color(Look.under)) }
+            NSGraphicsContext.saveGraphicsState()
+            NSBezierPath(ovalIn: NSRect(x: 10, y: 10, width: 44, height: 44)).addClip()
+            NSColor(Look.under).setFill()
+            for (i, top) in tops.enumerated() { NSRect(x: 12 + CGFloat(i) * 8, y: top, width: 8.2, height: 40).fill() }
+            NSGraphicsContext.restoreGraphicsState()
+            for (i, top) in tops.enumerated() {
+                (i == 2 ? NSColor(Look.rose) : .white).setFill()
+                NSRect(x: 12 + CGFloat(i) * 8, y: top, width: 8, height: 7).fill()
             }
-            for (i, top) in tops.enumerated() { context.fill(Path(CGRect(x: 12 + CGFloat(i) * 8, y: top, width: 8, height: 7)), with: .color(i == 2 ? Look.rose : .white)) }
-            context.stroke(Path(ellipseIn: CGRect(x: 9, y: 9, width: 46, height: 46)), with: .color(.white), lineWidth: 5)
+            let ring = NSBezierPath(ovalIn: NSRect(x: 9, y: 9, width: 46, height: 46))
+            ring.lineWidth = 5
+            NSColor.white.setStroke()
+            ring.stroke()
         }.accessibilityHidden(true)
     }
 }
@@ -102,14 +119,18 @@ struct Mark: View {
 /// A QR code, always dark on white: many cameras do not read it the other way.
 struct Code: View {
     let rows: [String]
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        Canvas { context, size in
-            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.white))
-            let square = (size.width / CGFloat(rows.count + 8)).rounded(.down), edge = (size.width - square * CGFloat(rows.count)) / 2
+        let edge = scheme == .dark ? 4 : 1 // the white around it, in squares. On the white of the window there is already more
+        let square: CGFloat = 5, side = square * CGFloat(rows.count + 2 * edge)
+        picture(side) {
+            NSColor.white.setFill()
+            NSRect(x: 0, y: 0, width: side, height: side).fill()
+            NSColor.black.setFill()
             for (y, row) in rows.enumerated() {
                 for (x, one) in row.enumerated() where one == "1" {
-                    context.fill(Path(CGRect(x: edge + CGFloat(x) * square, y: edge + CGFloat(y) * square, width: square, height: square)), with: .color(.black))
+                    NSRect(x: CGFloat(x + edge) * square, y: CGFloat(y + edge) * square, width: square, height: square).fill()
                 }
             }
         }

@@ -65,11 +65,25 @@ La app está en español, inglés y chino simplificado, en claro y en oscuro.
 ## Cómo abrirlo
 
 - **Windows 10 u 11:** descarga el proyecto en el botón verde **Code**, "Download ZIP", descomprímelo y haz doble clic en `Harmoscope.exe`. La primera vez dice qué va a descargar (unos 190 MB: Python y los paquetes que analizan el audio) y lo guarda dentro de esa misma carpeta, sin permisos de administrador. Cuando está listo, "Abrir en el navegador" abre la app. Harmoscope sigue encendido mientras esa ventana esté abierta.
-- **Mac o Linux:** instala [Python 3.13](https://www.python.org/downloads/), no uno más nuevo, porque algunos paquetes tardan en llegar a cada versión. Descarga el proyecto como en Windows, abre la Terminal en su carpeta y escribe `sh iniciar.sh`. La primera vez descarga los paquetes; después abre la app en el navegador.
+- **Mac:** descarga `Harmoscope.dmg` desde [Releases](https://github.com/EdgarConD/harmoscope/releases/latest), ábrelo y arrastra Harmoscope a Aplicaciones. Lleva dentro todo lo que necesita y sirve para Macs con chip Apple (macOS 14 o posterior) y con Intel (macOS 13 o posterior). La primera vez hay que darle permiso, como se explica abajo.
+- **Linux:** instala Python entre 3.10 y 3.14, descarga el proyecto como en Windows, abre una terminal en su carpeta y escribe `sh iniciar.sh`. La primera vez descarga los paquetes; después abre la app en el navegador.
 
 En la computadora la dirección es <http://127.0.0.1:8765>.
 
 `Harmoscope.exe` tiene que quedarse en su carpeta, porque abre los archivos que tiene al lado; para tenerlo en el escritorio, crea un acceso directo. No lleva firma digital, así que Windows puede avisar que no conoce al editor. Su código está en `launcher/`.
+
+<details>
+<summary><b>La primera vez en un Mac</b></summary>
+<br>
+
+La app no está registrada con Apple, porque eso cuesta 99 dólares al año, así que el Mac no la abre a la primera:
+
+1. Haz doble clic en Harmoscope. Sale un aviso de que Apple no pudo comprobarla: ciérralo, sin moverla a la papelera.
+2. Abre Configuración (o Ajustes) del Sistema, Privacidad y seguridad, baja hasta el final y pulsa "Abrir igualmente".
+3. Confírmalo con tu contraseña. Ya no lo vuelve a preguntar.
+
+Su código está en `mac/`.
+</details>
 
 <details>
 <summary><b>Dónde se guardan tus canciones</b></summary>
@@ -88,7 +102,7 @@ Hasta la 0.41 estaban en la carpeta `Chord Maker` de tu usuario; la app las muev
 
 ### En el iPad o el teléfono
 
-En la ventana de Harmoscope, activa "Permitir otros dispositivos de mi wifi" y apunta la cámara del iPad al código, o escribe la dirección que sale al lado. En Mac o Linux, `./iniciar.sh --lan` la muestra. Si Windows pregunta por el firewall, permite las redes privadas.
+En la ventana de Harmoscope, activa "Permitir otros dispositivos de mi wifi" y apunta la cámara del iPad al código, o escribe la dirección que sale al lado. En Linux, `./iniciar.sh --lan` la muestra. Si Windows pregunta por el firewall, permite las redes privadas; si el Mac pregunta si aceptas conexiones entrantes, permítelas.
 
 > [!NOTE]
 > Mientras esté activado, cualquiera en tu red puede ver y cambiar tus canciones.
@@ -103,7 +117,7 @@ Hace falta una conexión segura, porque los navegadores solo prestan el micrófo
 ### Desinstalar
 
 En Windows, pulsa "Desinstalar" en la ventana de Harmoscope, o búscalo en Configuración, Aplicaciones. Quita el programa, Python y todo lo que descargó. Tus canciones se conservan, a menos que elijas borrarlas también.
-En Mac o Linux, borra la carpeta del programa y, si quieres, la de las canciones.
+En Mac, arrastra Harmoscope de Aplicaciones a la papelera; en Linux, borra la carpeta del programa. Tus canciones se quedan en su carpeta, por si quieres borrarla también.
 
 <details>
 <summary><b>Qué borra exactamente</b></summary>
@@ -133,7 +147,7 @@ La nota raíz es correcta el 84 % del tiempo. Los bajos, los acordes de paso, la
 
 ## Desarrollo
 
-Harmoscope es el programa; chord-maker es el sistema de dentro, el que escucha la música y escribe los acordes (`chordmaker/`). El análisis y el servidor son Python, la interfaz es TypeScript con React (`frontend/`) y el programa que la abre en Windows es C# (`launcher/`).
+Harmoscope es el programa; chord-maker es el sistema de dentro, el que escucha la música y escribe los acordes (`chordmaker/`). El análisis y el servidor son Python, la interfaz es TypeScript con React (`frontend/`) y los programas que la abren son C# en Windows (`launcher/`) y Swift en Mac (`mac/`).
 
 ```
 pip install -e ".[dev]"
@@ -152,7 +166,7 @@ Lo demás, desde la interfaz hasta los modelos, está en las [notas de desarroll
 - Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
 - Nota de quien canta en el micrófono: [SwiftF0](https://github.com/lars76/swift-f0), Lars Nieradzik (MIT).
 - Letra: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), convertido por [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Momento de cada palabra: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), convertido por [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). Se descargan aparte.
-- Lectura de audio y video: [FFmpeg](https://ffmpeg.org/) (GPL). No viene con el proyecto: lo descarga [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) al instalar.
+- Lectura de audio y video: [FFmpeg](https://ffmpeg.org/) (GPL). No viene con el proyecto: lo descarga [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) al instalar. La app de Mac lleva el suyo, hecho de su código sin las partes GPL (LGPL).
 - Sonidos de los acordes: el piano de cola es [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), de Alexander Holm (CC BY 3.0); los demás salen del banco FluidR3, de Frank Wen (MIT).
 - Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada al peso normal y a los caracteres necesarios.
 

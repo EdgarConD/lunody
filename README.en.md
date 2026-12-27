@@ -65,11 +65,25 @@ The app is in Spanish, English and Simplified Chinese, in light and in dark.
 ## How to open it
 
 - **Windows 10 or 11:** download the project with the green **Code** button, "Download ZIP", unzip it and double-click `Harmoscope.exe`. The first time it tells you what it is going to download (about 190 MB: Python and the packages that analyse the audio) and keeps it inside that same folder, without administrator rights. When it is ready, "Open in the browser" opens the app. Harmoscope stays on as long as that window is open.
-- **Mac or Linux:** install [Python 3.13](https://www.python.org/downloads/), not a newer one, because some packages take a while to reach each version. Download the project as on Windows, open the Terminal in its folder and type `sh iniciar.sh`. The first time it downloads the packages; then it opens the app in the browser.
+- **Mac:** download `Harmoscope.dmg` from [Releases](https://github.com/EdgarConD/harmoscope/releases/latest), open it and drag Harmoscope to Applications. It has everything it needs inside, and works on Macs with Apple chips (macOS 14 or later) and with Intel (macOS 13 or later). The first time you have to allow it, as explained below.
+- **Linux:** install Python between 3.10 and 3.14, download the project as on Windows, open a terminal in its folder and type `sh iniciar.sh`. The first time it downloads the packages; then it opens the app in the browser.
 
 On the computer the address is <http://127.0.0.1:8765>.
 
 `Harmoscope.exe` has to stay in its folder, because it opens the files next to it; to have it on the desktop, create a shortcut. It is not digitally signed, so Windows may warn that it does not know the publisher. Its code is in `launcher/`.
+
+<details>
+<summary><b>The first time on a Mac</b></summary>
+<br>
+
+The app is not registered with Apple, because that costs 99 dollars a year, so the Mac does not open it straight away:
+
+1. Double-click Harmoscope. A warning says that Apple could not verify it: close it, without moving the app to the Trash.
+2. Open System Settings, Privacy & Security, scroll to the end and press "Open Anyway".
+3. Confirm it with your password. It does not ask again.
+
+Its code is in `mac/`.
+</details>
 
 <details>
 <summary><b>Where your songs are kept</b></summary>
@@ -88,7 +102,7 @@ Up to 0.41 they were in the `Chord Maker` folder of your user; the app moves the
 
 ### On the iPad or the phone
 
-In the Harmoscope window, turn on "Allow other devices on my Wi-Fi" and point the camera of the iPad at the code, or type the address next to it. On Mac or Linux, `./iniciar.sh --lan` shows it. If Windows asks about the firewall, allow private networks.
+In the Harmoscope window, turn on "Allow other devices on my Wi-Fi" and point the camera of the iPad at the code, or type the address next to it. On Linux, `./iniciar.sh --lan` shows it. If Windows asks about the firewall, allow private networks; if the Mac asks whether to accept incoming connections, allow them.
 
 > [!NOTE]
 > While it is on, anyone on your network can see and change your songs.
@@ -103,7 +117,7 @@ It needs a secure connection, because browsers only lend the microphone there. W
 ### Uninstalling
 
 On Windows, press "Uninstall" in the Harmoscope window, or look for it in Settings, Apps. It removes the program, Python and everything it downloaded. Your songs are kept, unless you choose to delete them too.
-On Mac or Linux, delete the folder of the program and, if you want, the one with the songs.
+On a Mac, drag Harmoscope from Applications to the Trash; on Linux, delete the folder of the program. Your songs stay in their folder, in case you want to delete it too.
 
 <details>
 <summary><b>What exactly it deletes</b></summary>
@@ -133,7 +147,7 @@ The root is right 84% of the time. Basses, passing chords, voice notes and lyric
 
 ## Development
 
-Harmoscope is the program; chord-maker is the system inside, the one that listens to the music and writes the chords (`chordmaker/`). The analysis and the server are Python, the interface is TypeScript with React (`frontend/`) and the program that opens it on Windows is C# (`launcher/`).
+Harmoscope is the program; chord-maker is the system inside, the one that listens to the music and writes the chords (`chordmaker/`). The analysis and the server are Python, the interface is TypeScript with React (`frontend/`) and the programs that open it are C# on Windows (`launcher/`) and Swift on the Mac (`mac/`).
 
 ```
 pip install -e ".[dev]"
@@ -152,7 +166,7 @@ The rest, from the interface to the models, is in the [development notes](docs/d
 - Pitch of the voice: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
 - Note of whoever sings into the microphone: [SwiftF0](https://github.com/lars76/swift-f0), Lars Nieradzik (MIT).
 - Lyrics: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), converted by [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Moment of each word: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), converted by [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). They are downloaded separately.
-- Reading audio and video: [FFmpeg](https://ffmpeg.org/) (GPL). It does not come with the project: [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) downloads it during installation.
+- Reading audio and video: [FFmpeg](https://ffmpeg.org/) (GPL). It does not come with the project: [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) downloads it during installation. The Mac app brings its own, made from its code without the GPL parts (LGPL).
 - Sounds of the chords: the grand piano is [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), by Alexander Holm (CC BY 3.0); the others come from the FluidR3 bank, by Frank Wen (MIT).
 - Fonts: Archivo (OFL), DejaVu and [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), trimmed to the regular weight and the characters needed.
 

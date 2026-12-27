@@ -2011,17 +2011,20 @@ def test_the_songs_move_to_the_folder_of_the_app_only_once_and_whole(tmp_path, m
     assert place.library() == tmp_path / "chosen"
 
 
-def test_the_program_for_windows_says_everything_in_three_languages():
-    """It has its own texts, because it runs before there is any Python."""
-    folder = Path(__file__).parents[1] / "launcher"
+@pytest.mark.parametrize("folder, book, known, used", [
+    ("launcher", "Texts.cs", r"\[%s\] =\s*\(", ".cs"),
+    ("mac", "Texts.swift", r"%s:\s*\(", ".swift"),
+])
+def test_the_programs_that_open_the_app_say_everything_in_three_languages(folder, book, known, used):
+    """They have their own texts, because they run before there is any Python."""
+    folder = Path(__file__).parents[1] / folder
     text = r'"((?:[^"\\]|\\.)+)"'
-    book = (folder / "Texts.cs").read_text("utf-8")
-    known = set(re.findall(r"\[" + text + r"\] =\s*\(", book))
-    code = "".join(path.read_text("utf-8") for path in folder.glob("*.cs") if path.name != "Texts.cs")
+    known = set(re.findall(known % text, (folder / book).read_text("utf-8")))
+    code = "".join(path.read_text("utf-8") for path in folder.glob("*" + used) if path.name != book)
     assert set(re.findall(r"\bT\(" + text, code)) <= known
     assert not {said for said in known if f'"{said}"' not in code}
     for name in ("REPOSITORY", "DONATIONS", "__version__"):
-        assert f'Said("{name}")' in code
+        assert re.search(rf'\bsaid\("{name}"\)', code, re.I)
         assert re.search(f'^{name} = ".+"$', Path(network.__file__).with_name("__init__.py").read_text("utf-8"), re.M)
 
 

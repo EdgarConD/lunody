@@ -65,11 +65,25 @@
 ## 如何打开
 
 - **Windows 10 或 11：** 点击绿色的 **Code** 按钮，选择 "Download ZIP" 下载项目，解压后双击 `Harmoscope.exe`。第一次运行时，它会说明要下载什么（约 190 MB：Python 和分析音频所需的软件包），并保存在同一个文件夹里，不需要管理员权限。准备好后，点击“在浏览器中打开”即可使用。只要那个窗口开着，Harmoscope 就一直在运行。
-- **Mac 或 Linux：** 安装 [Python 3.13](https://www.python.org/downloads/)，不要用更新的版本，因为有些软件包要过一段时间才支持新版本。像在 Windows 上那样下载项目，在它的文件夹中打开终端，输入 `sh iniciar.sh`。第一次运行时会下载软件包，然后在浏览器中打开应用。
+- **Mac：** 从 [Releases](https://github.com/EdgarConD/harmoscope/releases/latest) 下载 `Harmoscope.dmg`，打开后把 Harmoscope 拖到“应用程序”。所需的一切都在里面，支持 Apple 芯片（macOS 14 或更高版本）和 Intel（macOS 13 或更高版本）的 Mac。第一次打开时需要允许它运行，方法见下文。
+- **Linux：** 安装 3.10 到 3.14 之间的 Python，像在 Windows 上那样下载项目，在它的文件夹中打开终端，输入 `sh iniciar.sh`。第一次运行时会下载软件包，然后在浏览器中打开应用。
 
 在电脑上，地址是 <http://127.0.0.1:8765>。
 
 `Harmoscope.exe` 必须留在原来的文件夹里，因为它要打开旁边的文件；想放到桌面，请创建快捷方式。它没有数字签名，所以 Windows 可能会提示发布者未知。它的源代码在 `launcher/` 中。
+
+<details>
+<summary><b>第一次在 Mac 上打开</b></summary>
+<br>
+
+这个应用没有在 Apple 注册，因为每年需要 99 美元，所以 Mac 不会直接打开它：
+
+1. 双击 Harmoscope。系统会提示 Apple 无法验证它：关闭提示，不要移到废纸篓。
+2. 打开“系统设置”的“隐私与安全性”，滚动到底部，点按“仍要打开”。
+3. 输入密码确认。以后不会再询问。
+
+它的源代码在 `mac/` 中。
+</details>
 
 <details>
 <summary><b>歌曲保存在哪里</b></summary>
@@ -88,7 +102,7 @@
 
 ### 在 iPad 或手机上
 
-在 Harmoscope 窗口中打开“允许同一 Wi-Fi 中的其他设备”，用 iPad 的相机对准二维码，或输入旁边显示的地址。在 Mac 或 Linux 上，运行 `./iniciar.sh --lan` 会显示地址。如果 Windows 询问防火墙，请允许专用网络。
+在 Harmoscope 窗口中打开“允许同一 Wi-Fi 中的其他设备”，用 iPad 的相机对准二维码，或输入旁边显示的地址。在 Linux 上，运行 `./iniciar.sh --lan` 会显示地址。如果 Windows 询问防火墙，请允许专用网络；如果 Mac 询问是否接受传入连接，请允许。
 
 > [!NOTE]
 > 打开期间，同一网络中的任何人都能查看和修改你的歌曲。
@@ -103,7 +117,7 @@
 ### 卸载
 
 在 Windows 上，点击 Harmoscope 窗口中的“卸载”，或在“设置”的“应用”中找到它。它会删除程序、Python 和下载过的所有内容。除非你选择一并删除，否则歌曲会保留。
-在 Mac 或 Linux 上，删除程序所在的文件夹即可；如果愿意，也可以删除歌曲文件夹。
+在 Mac 上，把 Harmoscope 从“应用程序”拖到废纸篓；在 Linux 上，删除程序所在的文件夹。歌曲会留在自己的文件夹里，如果愿意，也可以一并删除。
 
 <details>
 <summary><b>具体会删除什么</b></summary>
@@ -133,7 +147,7 @@
 
 ## 开发
 
-Harmoscope 是程序的名字；chord-maker 是内部的系统，负责听音乐并写出和弦（`chordmaker/`）。分析和服务器使用 Python，界面使用 TypeScript 和 React（`frontend/`），在 Windows 上打开它的程序使用 C#（`launcher/`）。
+Harmoscope 是程序的名字；chord-maker 是内部的系统，负责听音乐并写出和弦（`chordmaker/`）。分析和服务器使用 Python，界面使用 TypeScript 和 React（`frontend/`），打开它的程序在 Windows 上使用 C#（`launcher/`），在 Mac 上使用 Swift（`mac/`）。
 
 ```
 pip install -e ".[dev]"
@@ -152,7 +166,7 @@ python -m chordmaker --no-browser
 - 人声音高：[FCPE](https://github.com/CNChTu/FCPE)（MIT）。
 - 麦克风演唱的音高：[SwiftF0](https://github.com/lars76/swift-f0)，Lars Nieradzik（MIT）。
 - 歌词：[Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR)（Apache 2.0），转换者：[craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged)。每个词的时间：[Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M（Apache 2.0），转换者：[OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx)。两者需另行下载。
-- 读取音频和视频：[FFmpeg](https://ffmpeg.org/)（GPL）。它不包含在本项目中，安装时由 [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) 下载。
+- 读取音频和视频：[FFmpeg](https://ffmpeg.org/)（GPL）。它不包含在本项目中，安装时由 [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) 下载。Mac 应用自带一份，由其源代码编译，不含 GPL 部分（LGPL）。
 - 和弦音色：三角钢琴是 Alexander Holm 的 [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html)（CC BY 3.0）；其余来自 Frank Wen 的 FluidR3 音色库（MIT）。
 - 字体：Archivo（OFL）、DejaVu 和 [Noto Sans](https://github.com/notofonts/noto-cjk)（OFL），后者裁剪为常规字重和所需字符。
 

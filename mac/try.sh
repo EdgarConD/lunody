@@ -16,7 +16,12 @@ spctl -a -vv "$app" 2>&1 || true
 xattr -w com.apple.quarantine "00c3;$(printf %x "$(date +%s)");Safari;" "$app"
 
 on() { curl -s -o /dev/null -m 3 http://127.0.0.1:8765/api/version; }
-opened() { for _ in $(seq 120); do if on; then return; fi; sleep 1; done; screencapture -x "$shots/not-open.png"; log show --last 5m --predicate 'process == "syspolicyd" OR process == "amfid"' | tail -40; return 1; }
+opened() { for _ in $(seq 120); do if on; then return; fi; sleep 1; done; fell; }
+fell() { # with what the Mac wrote about it, if it broke
+  screencapture -x "$shots/not-open.png"
+  for report in ~/Library/Logs/DiagnosticReports/Harmoscope*; do head -c 20000 "$report"; done
+  return 1
+}
 shot() { sleep 3; screencapture -x "$shots/$1.png" || true; }
 leave() {
   osascript -e "tell application id \"$id\" to quit" || pkill -x Harmoscope
@@ -29,7 +34,7 @@ open "$app"; shot 1-opening; opened; shot 2-open
 "$app/Contents/Resources/python-$(uname -m)/bin/python3" -I -B mac/check.py
 leave
 defaults write $id devices -bool true
-defaults write -g AppleInterfaceStyle Dark || true
+defaults write $id AppleInterfaceStyle Dark
 open "$app"; opened; shot 3-devices
 # If the window disappears without a goodbye, the app goes too.
 pkill -9 -x Harmoscope; sleep 3

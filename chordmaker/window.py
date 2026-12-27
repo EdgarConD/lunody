@@ -1,4 +1,4 @@
-"""What the app tells the window that opens it on Windows (launcher/), and what the window asks for.
+"""What the app tells the window that opens it on Windows (launcher/) or on a Mac (mac/), and what the window asks for.
 Each message is a line of JSON, and each request a line of text. When the window goes, so does the app."""
 import json
 import os

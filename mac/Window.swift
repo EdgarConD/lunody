@@ -76,6 +76,7 @@ func copy(_ text: String) {
 struct Content: View {
     static let width: CGFloat = 430
     @ObservedObject var state: Session
+    let measured: (CGSize) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -89,6 +90,7 @@ struct Content: View {
         .background(Look.paper)
         .fixedSize()
         .id(state.language) // every text again
+        .background(GeometryReader { box in Color.clear.onAppear { measured(box.size) }.onChange(of: box.size) { measured($0) } })
     }
 
     @ViewBuilder var page: some View {
@@ -133,7 +135,7 @@ struct Header: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Mark().frame(width: 36, height: 36)
+            Mark()
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(verbatim: "harmoscope").font(.system(size: 19, weight: .bold))
                 Text(verbatim: Inside.version).font(.system(size: 12)).foregroundStyle(Look.headerSoft)
@@ -171,7 +173,7 @@ struct OtherDevices: View {
 
     @ViewBuilder func shown(_ now: Devices, _ address: String) -> some View {
         HStack(alignment: .top, spacing: 16) {
-            Code(rows: now.qr).frame(width: 148, height: 148).accessibilityLabel(Text(verbatim: "QR " + address))
+            Code(rows: now.qr).accessibilityLabel(Text(verbatim: "QR " + address))
             VStack(alignment: .leading, spacing: 6) {
                 Words(T("Con el mismo wifi, apunta la cámara al código o escribe en el navegador:"))
                 Address(address, below: true)

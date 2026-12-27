@@ -8,18 +8,33 @@ NSApplication.shared.run()
 
 final class Program: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let state = Session()
-    lazy var window = NSWindow(contentViewController: Sized(rootView: Content(state: state)))
+    lazy var window = NSWindow() // once there is an application
 
     func applicationDidFinishLaunching(_: Notification) {
         window.title = "Harmoscope"
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.delegate = self
+        window.isReleasedWhenClosed = false
+        let inside = NSHostingView(rootView: Content(state: state) { [weak self] size in
+            DispatchQueue.main.async { self?.fit(size) } // not while it is still being laid out
+        })
+        inside.sizingOptions = []
+        window.contentView = inside
+        window.setContentSize(inside.fittingSize)
         state.languageChanged = { NSApp.mainMenu = menu() }
         NSApp.mainMenu = menu()
         window.center()
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         state.open()
+    }
+
+    /// The window is as tall as what it shows, and grows downwards.
+    func fit(_ size: CGSize) {
+        guard size != window.contentLayoutRect.size else { return }
+        let top = window.frame.maxY
+        window.setContentSize(size)
+        window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
     }
 
     /// Closing the window is leaving, and it may ask first.
@@ -52,19 +67,6 @@ final class Program: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 
-/// The window is as tall as what it shows, and grows downwards.
-final class Sized: NSHostingController<Content> {
-    override func viewDidLayout() {
-        super.viewDidLayout()
-        guard let window = view.window else { return }
-        let size = view.fittingSize
-        guard size.height > 0, size != window.contentLayoutRect.size else { return }
-        let top = window.frame.maxY
-        window.setContentSize(size)
-        window.setFrameTopLeftPoint(NSPoint(x: window.frame.minX, y: top))
-    }
-}
-
 func menu() -> NSMenu {
     let bar = NSMenu()
     func add(_ title: String, _ items: [NSMenuItem]) {
@@ -80,6 +82,7 @@ func menu() -> NSMenu {
         .separator(),
         NSMenuItem(title: T("Salir de Harmoscope"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
     ])
+    add(T("Edición"), [NSMenuItem(title: T("Copiar"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")])
     add(T("Ventana"), [
         NSMenuItem(title: T("Minimizar"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"),
         NSMenuItem(title: T("Cerrar"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"),

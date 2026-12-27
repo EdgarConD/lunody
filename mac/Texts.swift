@@ -89,6 +89,8 @@ enum Texts {
             ("Hide Harmoscope", "隐藏 Harmoscope"),
         "Salir de Harmoscope":
             ("Quit Harmoscope", "退出 Harmoscope"),
+        "Edición":
+            ("Edit", "编辑"),
         "Ventana":
             ("Window", "窗口"),
         "Minimizar":
