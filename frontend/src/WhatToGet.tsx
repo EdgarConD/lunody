@@ -35,7 +35,7 @@ export function WhatToGet({ names, wants, always, onAnswer, close }: Props) {
         </label>
         <label>
           <input type="checkbox" checked={chosen.lyrics} onChange={(e) => setChosen({ ...chosen, lyrics: e.target.checked })} />
-          <b>{tr("Letra")}</b><span>{tr("de 1 a 3 minutos")}</span>
+          <b>{tr("Letra")}</b><span>{tr("de 2 a 6 minutos")}</span>
           <small>{joined(tr("Para verla con los acordes y al cantar."), missing > 0 ? tr("Usa unos 3 GB de memoria mientras trabaja y antes descarga {size}, una sola vez.", { size: sizeOf(missing) }) : tr("Usa unos 3 GB de memoria mientras trabaja."))}</small>
         </label>
       </div>

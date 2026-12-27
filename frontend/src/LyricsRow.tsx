@@ -126,14 +126,14 @@ function ChooseLyrics({ lyrics, desk }: DialogProps) {
         <section>
           <h3>{tr("Que la app la escriba")}</h3>
           <p>{tr("Escucha la voz y escribe lo que se canta. Puede fallar algunas palabras, que luego corriges.")}</p>
-          <Takes disk={room(placer, writer)} memory={tr("unos 3 GB")} time={tr("de 1 a 3 minutos")} />
+          <Takes disk={room(placer, writer)} memory={tr("unos 3 GB")} time={tr("de 2 a 6 minutos")} />
           <SongLanguage chosen={chosen} choose={setChosen} />
           <button className="primary" onClick={() => desk.hear(chosen || null)}>{tr("Escribir la letra")}</button>
         </section>
         <section>
           <h3>{tr("Pegar la tuya")}</h3>
           <p>{tr("Tú pones el texto y la app busca cuándo se canta cada palabra. Queda más exacta.")}</p>
-          <Takes disk={room(placer)} memory={tr("unos 2 GB")} time={tr("alrededor de 1 minuto")} />
+          <Takes disk={room(placer)} memory={tr("unos 2 GB")} time={tr("de 1 a 3 minutos")} />
           <button onClick={() => desk.setDialog("write")}>{tr("Pegar la letra")}</button>
         </section>
       </div>
