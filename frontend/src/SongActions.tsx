@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { bringBack, changeCover, deleteSong, describeSong, getEarlier, removeCover, type Earlier, type SongSummary } from "./api";
+import { bringBack, changeCover, deleteSong, describeSong, getEarlier, lookedAt, removeCover, type Earlier, type SongSummary } from "./api";
 import { Cover } from "./Cover";
 import { Dialog } from "./Dialog";
 import { shortTitle } from "./library";
@@ -104,25 +104,29 @@ export function EarlierVersions({ song, close, done }: Changing) {
   const { busy, run, warning } = useChange();
   const { run: load, warning: missing } = useChange();
   useEffect(() => { void load(() => getEarlier(song.id).then(setVersions), () => undefined); }, [song.id]);
+  const [crossed] = useState(song.crossed > 0);
+  useEffect(() => { if (crossed && versions) lookedAt(song.id).catch(() => undefined); }, [crossed, versions, song.id]);
+  const leave = crossed ? done : close;
   return (
-    <Dialog title={tr("Versiones anteriores")} close={close}>
+    <Dialog title={tr("Versiones anteriores")} close={leave}>
       <p className="about">{shortTitle(song)}</p>
+      {crossed && <p>{tr("Esta canción se corrigió en dos computadoras antes de que la nube las pusiera al día. Quedó la que llegó al final, y la otra está aquí completa.")}</p>}
       <p>{tr("Son las hojas que tenías cada vez que se reemplazaron los acordes. Al recuperar una, la actual pasa a esta lista.")}</p>
       <ul className="versions-kept">
-        {versions?.map(({ moment, corrected }) => (
+        {versions?.map(({ moment, corrected, crossed }) => (
           <li key={moment}>
-            <span><b>{tr("Hasta el {date}", { date: moments().format(moment) })}</b>{corrected === null ? "" : corrected ? withCorrected(corrected) : tr("Sin acordes corregidos")}</span>
+            <span><b>{tr(crossed ? "Corregida a la vez, el {date}" : "Hasta el {date}", { date: moments().format(moment) })}</b>{corrected === null ? "" : corrected ? withCorrected(corrected) : tr("Sin acordes corregidos")}</span>
             <button disabled={busy} onClick={() => void run(() => bringBack(song.id, moment), done)}>{tr("Recuperar")}</button>
           </li>
         ))}
       </ul>
       {warning || missing}
-      <div className="confirm"><button onClick={close}>{tr("Cerrar")}</button></div>
+      <div className="confirm"><button onClick={leave}>{tr("Cerrar")}</button></div>
     </Dialog>
   );
 }
 
-export function ConfirmDelete({ song, close, done }: Changing) {
+export function ConfirmDelete({ song, close, done, shared }: Changing & { shared: boolean }) {
   const { busy, run, warning } = useChange();
   return (
     <Dialog title={tr("Borrar la canción")} close={close}>
@@ -130,6 +134,7 @@ export function ConfirmDelete({ song, close, done }: Changing) {
       <p>{joined(
         tr(song.earlier ? "Se borran sus acordes, sus versiones anteriores y la copia de la grabación que guarda Harmoscope." : "Se borran sus acordes y la copia de la grabación que guarda Harmoscope."),
         song.corrected ? handMade(song.corrected) : null,
+        shared && tr("Desaparece también en las otras computadoras que usan la misma carpeta."),
         tr("No se puede deshacer."),
       )}</p>
       <p>{tr("El archivo que abriste para añadirla sigue donde estaba.")}</p>

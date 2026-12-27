@@ -13,11 +13,10 @@ from pydantic import BaseModel, StringConstraints
 
 from .analysis import analyse
 from .audio import artist_of, cover_of
-from .store import Store, corrected, swap
+from .store import HEARD, Away, Store, corrected, swap
 from .translate import tr
 from .work import Dropped, Work
 
-HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
 COVER = "cover.jpg"
 
 
@@ -63,14 +62,14 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
             for song_id in [s["id"] for s in store.list() if s["cover"] is None]:
                 try:
                     song = store.load(song_id)
-                    media = store.folder(song_id) / song["media"]
+                    media = store.recording(song)
                     found = {"artist": artist_of(media), "cover": keep_cover(store.folder(song_id), media, song["duration"])}
                     with writing:
                         song = store.load(song_id)
                         if "cover" not in song:  # nobody chose one meanwhile
                             store.save({**found, **song})
-                except (KeyError, FileNotFoundError):
-                    continue  # deleted meanwhile
+                except (KeyError, FileNotFoundError, Away):
+                    continue  # deleted meanwhile, or still in the cloud
         return songs()
 
     @router.get("/{song_id}/cover")
@@ -140,7 +139,7 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
         song, folder = store.load(song_id), store.folder(song_id)
         heard = folder / f"heard-{secrets.token_hex(4)}.npz"
         try:
-            result = analyse(folder / song["media"], heard)
+            result = analyse(store.recording(song), heard)
             work.settle(task)
             with writing:
                 song = store.load(song_id)  # with what was corrected on another device meanwhile
@@ -155,7 +154,14 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
     @router.get("/{song_id}/earlier")
     def earlier(song_id: str):
         store.load(song_id)
-        return [{"moment": moment, "corrected": corrected(store.load_earlier(song_id, moment))} for moment in store.earlier(song_id)]
+        crossed = store.crossed(song_id)
+        return [{"moment": moment, "corrected": corrected(store.load_earlier(song_id, moment)), "crossed": moment in crossed} for moment in store.earlier(song_id)]
+
+    @router.delete("/{song_id}/crossed")
+    def looked(song_id: str):
+        """The person has seen that another computer corrected the song too. The versions stay."""
+        store.looked(song_id)
+        return {"crossed": 0}
 
     @router.post("/{song_id}/earlier/{moment}")
     def bring_back(song_id: str, moment: int):

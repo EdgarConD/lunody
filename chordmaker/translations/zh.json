@@ -365,5 +365,12 @@
   "atrevido": "大胆",
   "la novena": "九音",
   "la oncena aumentada": "增十一音",
-  "la sexta o trecena": "六音或十三音"
+  "la sexta o trecena": "六音或十三音",
+  "No se encuentra la carpeta de tus canciones: {folder}. Comprueba que el disco esté conectado o que el programa de tu nube esté abierto.": "找不到你的歌曲文件夹：{folder}。请检查磁盘是否已连接，或云盘程序是否已打开。",
+  "La grabación de esta canción todavía no llega a esta computadora. Espera a que tu nube termine de sincronizar.": "这首歌的录音还没有同步到这台电脑，请等待云盘同步完成。",
+  "Esta canción está en la nube y no se pudo descargar. Comprueba tu conexión a internet.": "这首歌在云端，无法下载。请检查网络连接。",
+  "Esa carpeta es de Harmoscope o está dentro de la de tus canciones. Elige otra: {folder}": "这个文件夹属于 Harmoscope，或在歌曲文件夹里面。请选择其他文件夹：{folder}",
+  "No hay espacio para copiar tus canciones en {folder}": "{folder} 的空间不足，无法复制歌曲",
+  "No se puede escribir en esa carpeta: {folder}": "无法写入这个文件夹：{folder}",
+  "Tus canciones están en {folder}": "你的歌曲保存在 {folder}"
 }

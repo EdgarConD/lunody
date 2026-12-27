@@ -24,13 +24,20 @@ sealed class MainWindow : Form
     CancellationTokenSource? installing;
     bool mended;
     Devices? lastDevices;
+
+    // What the part of the songs shows.
+    Shelf? shelf;
+    Plan? plan;
+    double? copying;
+    bool notCopied;
     Action? again; // shows once more what is on screen, in another language
 
     // The parts of what is on screen that change while it is there.
     Label? step;
     Progress? bar;
     TextBox? log;
-    FlowLayoutPanel? devices;
+    FlowLayoutPanel? devices, songs;
+    Progress? copied;
 
     public MainWindow(App app, Icon? icon, Action<MainWindow> begin)
     {
@@ -122,6 +129,16 @@ sealed class MainWindow : Form
         void when(Action act) => Later(() => { if (server == mine) act(); });
         mine.Opened += () => when(() => Running(mine));
         mine.DevicesChanged += now => when(() => ShowDevices(now));
+        mine.ShelfChanged += now => when(() => { (shelf, plan, copying, notCopied) = (now, null, null, false); ShowSongs(); });
+        mine.Planned += found => when(() => { plan = found; ShowSongs(); });
+        mine.Copying += share => when(() =>
+        {
+            copying = share;
+            if (copied is { IsDisposed: false }) copied.Share = share;
+            else ShowSongs();
+        });
+        mine.NotCopied += why => when(() => { Log(why); (copying, notCopied) = (null, true); ShowSongs(); });
+        mine.Lost += (folder, usual) => when(() => NoFolder(folder, usual));
         mine.Taken += url => when(() => AlreadyThere(url));
         mine.Failed += () => when(() =>
         {
@@ -130,6 +147,7 @@ sealed class MainWindow : Form
             else Trouble("No se pudo abrir Harmoscope", () => T("Harmoscope se detuvo sin avisar."));
         });
         lastDevices = null;
+        (shelf, plan, copying, notCopied) = (null, null, null, false);
         try { mine.Start(Settings.Devices); }
         catch (System.ComponentModel.Win32Exception problem) { Trouble("No se pudo abrir Harmoscope", () => problem.Message); }
     }
@@ -260,12 +278,102 @@ sealed class MainWindow : Form
         again = () => Running(mine);
         var url = mine.Url!;
         devices = Stack();
+        songs = Stack();
         Show(
             Title(T("Harmoscope está abierto")),
             Row(new Push(T("Abrir en el navegador"), Kind.Main, () => Go(url)), Address(url, false)),
             Words(T("Al cerrar esta ventana, Harmoscope se apaga."), Look.Soft),
-            Rule(), devices, Foot());
+            Rule(), songs, Rule(), devices, Foot());
+        ShowSongs();
         if (lastDevices != null) ShowDevices(lastDevices);
+    }
+
+    /// <summary>Where the songs are, and the way to take them to another folder.</summary>
+    void ShowSongs()
+    {
+        if (songs is not { IsDisposed: false } || shelf == null) return;
+        var parts = new List<Control> { Words(T("Tus canciones"), font: Look.Bold) };
+        void tell(string text, Color? color = null) => parts.Add(Words(text, color));
+        static long size(long bytes) => Math.Max(1, bytes / 1_000_000);
+        void leave() { (plan, notCopied) = (null, false); ShowSongs(); }
+        copied = null;
+        if (copying is { } share)
+        {
+            tell(T("Se están copiando. Puedes seguir usando Harmoscope."));
+            parts.AddRange([Space(4), copied = new Progress(Inside) { Share = share }]);
+        }
+        else if (notCopied)
+        {
+            tell(T("No se pudieron copiar. Siguen donde estaban, en:"), Look.Berry);
+            tell(shelf.Folder, Look.Accent);
+            parts.Add(Row(new Push(T("Elegir otra carpeta"), Kind.Plain, ChooseFolder), new Push(T("Cancelar"), Kind.Plain, leave)));
+        }
+        else if (plan is { Problem: not "" })
+        {
+            tell(plan.Problem switch
+            {
+                "same" => T("Tus canciones ya están en esa carpeta:"),
+                "inside" => T("Esa carpeta es de Harmoscope o está dentro de la de tus canciones:"),
+                "space" => T("No hay espacio ahí para copiar tus canciones, que ocupan {0} MB:", size(plan.Bytes)),
+                _ => T("No se puede escribir en esa carpeta:"),
+            }, Look.Berry);
+            tell(plan.Folder, Look.Accent);
+            parts.Add(Row(new Push(T("Elegir otra carpeta"), Kind.Plain, ChooseFolder), new Push(T("Cancelar"), Kind.Plain, leave)));
+        }
+        else if (plan is { } found)
+        {
+            tell(T("Se guardarán en:"));
+            tell(found.Folder, Look.Accent);
+            if (found.Songs > 0) tell(T("Se copian las que tienes ahora: {0}, con {1} MB. Las de antes no se borran.", found.Songs, size(found.Bytes)));
+            if (found.There > 0) tell(T("Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.", found.There));
+            tell(T("Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar."), Look.Soft);
+            parts.Add(Row(new Push(T("Usar esta carpeta"), Kind.Main, () => { (plan, copying) = (null, 0); ShowSongs(); server?.TakeSongs(found.Folder); }), new Push(T("Cancelar"), Kind.Plain, leave)));
+        }
+        else
+        {
+            tell(shelf.Folder, Look.Accent);
+            var row = new List<Control> { new Push(T("Abrir carpeta"), Kind.Plain, () => Go(shelf.Folder)) };
+            if (!shelf.Fixed) row.Add(new Push(T("Cambiar carpeta"), Kind.Plain, ChooseFolder));
+            if (shelf.Folder != shelf.Usual) row.Add(Link(T("Volver a la de siempre"), () => server?.LookAt(shelf.Usual)));
+            else if (!shelf.Fixed) tell(T("Si eliges una carpeta de iCloud, Google Drive u OneDrive, las tendrás también en tus otras computadoras."), Look.Soft);
+            parts.Add(Row([.. row]));
+            if (shelf.Before > 0)
+            {
+                tell(T("La copia que quedó al cambiar de carpeta ocupa {0} MB.", size(shelf.Before)), Look.Soft);
+                var clear = Link(T("Borrar esa copia"), ForgetCopy);
+                clear.Margin = Padding.Empty;
+                parts.Add(clear);
+            }
+        }
+        Fill(songs, parts);
+    }
+
+    void ChooseFolder()
+    {
+        if (Folders.Ask(Handle, T("Elige dónde guardar tus canciones")) is not { } folder) return;
+        notCopied = false;
+        server?.LookAt(folder);
+    }
+
+    void ForgetCopy()
+    {
+        if (MessageBox.Show(this, T("Se borra la copia anterior para siempre. Tus canciones siguen en {0}. ¿Borrar la copia?", shelf?.Folder ?? ""),
+            "Harmoscope", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes) server?.ForgetCopy();
+    }
+
+    /// <summary>The disk is not connected, or the program of the cloud is closed. The app waits for an answer, and until then it has no address.</summary>
+    void NoFolder(string folder, string usual)
+    {
+        again = () => NoFolder(folder, usual);
+        Show(
+            Title(T("No se encuentra la carpeta de tus canciones")),
+            Words(folder, Look.Accent),
+            Words(T("Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Harmoscope no ha borrado nada.")),
+            Space(10),
+            Row(new Push(T("Volver a intentarlo"), Kind.Main, Open),
+                new Push(T("Elegir otra carpeta"), Kind.Plain, () => { if (Folders.Ask(Handle, T("Elige dónde guardar tus canciones")) is { } other) server?.UseFolder(other); }),
+                Link(T("Volver a la de siempre"), () => server?.UseFolder(usual))),
+            Foot());
     }
 
     void ShowDevices(Devices now)
@@ -341,6 +449,7 @@ sealed class MainWindow : Form
             parts.Add(songs ? Words(T("Se borran para siempre, con los acordes que corregiste. No se pueden recuperar."), Look.Berry)
                 : Words(T("Se conservan, con los acordes que corregiste, y vuelven a aparecer si instalas Harmoscope otra vez."), Look.Soft));
         }
+        if (App.Chosen is { } chosen) parts.AddRange([Rule(), Words(T("Lo que hay en la carpeta que elegiste para tus canciones no se toca:")), Words(chosen, Look.Accent)]);
         parts.Add(Space(12));
         parts.Add(Row(new Push(T("Cancelar"), Kind.Main, () => { leaving = false; if (back != null) back(); else Begin(); }), new Push(T("Desinstalar"), Kind.Plain, () => Uninstall(songs))));
         Show([.. parts]);
@@ -363,7 +472,7 @@ sealed class MainWindow : Form
 
     void Show(params Control[] parts)
     {
-        (step, bar, log, devices) = (parts.Contains(step) ? step : null, parts.Contains(bar) ? bar : null, null, parts.Contains(devices) ? devices : null);
+        (step, bar, log, devices, songs) = (parts.Contains(step) ? step : null, parts.Contains(bar) ? bar : null, null, parts.Contains(devices) ? devices : null, parts.Contains(songs) ? songs : null);
         Fill(page, parts);
         page.Controls.OfType<Push>().Concat(page.Controls.OfType<FlowLayoutPanel>().SelectMany(row => row.Controls.OfType<Push>())).FirstOrDefault()?.Focus();
     }
@@ -486,7 +595,7 @@ sealed class MainWindow : Form
     {
         var small = new List<Control>();
         void add(string text, Action press) => small.Add(new Push(T(text), Kind.Mini, press) { Margin = new Padding(0, 0, Look.Px(4), Look.Px(6)) });
-        if (App.Libraries.FirstOrDefault(Directory.Exists) is { } songs) add("Canciones", () => Go(server is { Library: not "" } now ? now.Library : songs));
+        if (songs == null && (App.Chosen is { } chosen ? [chosen] : App.Libraries).FirstOrDefault(Directory.Exists) is { } folder) add("Canciones", () => Go(folder));
         if (server?.Url is { } url) add("Modelos y créditos", () => Go(url + "/#models"));
         add("Licencias", () => Go(app.At("licenses")));
         add("Código", () => Go(app.Repository));

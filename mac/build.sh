@@ -84,7 +84,16 @@ git archive HEAD chordmaker | tar x -C "$inside/app"
 # Compiled now, because the app does not write inside itself.
 "$python" -m compileall -q -j 0 --invalidation-mode unchecked-hash "$inside"/python-*/lib/python$PYTHON "$inside/app"
 cp mac/icon.icns "$inside/icon.icns"
-for tongue in es en zh-Hans; do mkdir "$inside/$tongue.lproj"; done # the menus of the system, in the language of the person
+# The menus of the system, and what it says when it asks for permission to use the folder of the songs, in the language of the person.
+ask_for=(DocumentsFolder DesktopFolder DownloadsFolder RemovableVolumes NetworkVolumes FileProviderDomain)
+reason() { # language, why
+  mkdir "$inside/$1.lproj"
+  for what in "${ask_for[@]}"; do echo "NS${what}UsageDescription = \"$2\";"; done > "$inside/$1.lproj/InfoPlist.strings"
+}
+why="Harmoscope guarda tus canciones en la carpeta que elegiste."
+reason es "$why"
+reason en "Harmoscope keeps your songs in the folder you chose."
+reason zh-Hans "Harmoscope 会把歌曲保存在你选择的文件夹中。"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -101,6 +110,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>$INTEL</string>
   <key>LSMinimumSystemVersionByArchitecture</key><dict><key>arm64</key><string>$APPLE</string><key>x86_64</key><string>$INTEL</string></dict>
   <key>NSHighResolutionCapable</key><true/>
+$(for what in "${ask_for[@]}"; do echo "  <key>NS${what}UsageDescription</key><string>$why</string>"; done)
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict></plist>
 PLIST

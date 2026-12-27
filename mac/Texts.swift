@@ -47,8 +47,52 @@ enum Texts {
             ("Language", "语言"),
         "Apoyar Harmoscope en Ko-fi":
             ("Support Harmoscope on Ko-fi", "在 Ko-fi 上支持 Harmoscope"),
-        "Canciones":
-            ("Songs", "歌曲"),
+        "Tus canciones":
+            ("Your songs", "你的歌曲"),
+        "Se están copiando. Puedes seguir usando Harmoscope.":
+            ("They are being copied. You can go on using Harmoscope.", "正在复制，你可以继续使用 Harmoscope。"),
+        "No se pudieron copiar. Siguen donde estaban, en:":
+            ("They could not be copied. They are still where they were, in:", "无法复制。歌曲仍在原来的位置："),
+        "Elegir otra carpeta":
+            ("Choose another folder", "选择其他文件夹"),
+        "Tus canciones ya están en esa carpeta:":
+            ("Your songs are already in that folder:", "你的歌曲已经在这个文件夹里："),
+        "Esa carpeta es de Harmoscope o está dentro de la de tus canciones:":
+            ("That folder belongs to Harmoscope or is inside the one of your songs:", "这个文件夹属于 Harmoscope，或在歌曲文件夹里面："),
+        "No hay espacio ahí para copiar tus canciones, que ocupan {0} MB:":
+            ("There is no room there to copy your songs, which take {0} MB:", "那里的空间不足，歌曲共 {0} MB："),
+        "No se puede escribir en esa carpeta:":
+            ("That folder cannot be written to:", "无法写入这个文件夹："),
+        "Se guardarán en:":
+            ("They will be kept in:", "将保存到："),
+        "Se copian las que tienes ahora: {0}, con {1} MB. Las de antes no se borran.":
+            ("The ones you have now are copied: {0}, with {1} MB. The old ones are not deleted.", "将复制现有的歌曲：{0} 首，共 {1} MB。原来的不会删除。"),
+        "Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.":
+            ("There are already Harmoscope songs there: {0}. They join yours.", "那里已有 Harmoscope 歌曲：{0} 首，会与你的歌曲合并。"),
+        "Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar.":
+            ("If it is a folder of your cloud, choose the same one on your other computer when it finishes syncing.", "如果这是云盘文件夹，请等同步完成后，在另一台电脑上选择同一个文件夹。"),
+        "Usar esta carpeta":
+            ("Use this folder", "使用这个文件夹"),
+        "Abrir carpeta":
+            ("Open folder", "打开文件夹"),
+        "Cambiar carpeta":
+            ("Change folder", "更改文件夹"),
+        "Volver a la de siempre":
+            ("Go back to the usual one", "恢复默认文件夹"),
+        "Si eliges una carpeta de iCloud, Google Drive u OneDrive, las tendrás también en tus otras computadoras.":
+            ("If you choose a folder of iCloud, Google Drive or OneDrive, you will also have them on your other computers.", "如果选择 iCloud、Google Drive 或 OneDrive 的文件夹，在其他电脑上也能使用这些歌曲。"),
+        "La copia que quedó al cambiar de carpeta ocupa {0} MB.":
+            ("The copy that stayed when you changed folder takes {0} MB.", "更改文件夹时留下的副本占用 {0} MB。"),
+        "Borrar esa copia":
+            ("Delete that copy", "删除该副本"),
+        "Elige dónde guardar tus canciones":
+            ("Choose where to keep your songs", "选择保存歌曲的位置"),
+        "Se borra la copia anterior para siempre. Tus canciones siguen en {0}. ¿Borrar la copia?":
+            ("The earlier copy is deleted for good. Your songs are still in {0}. Delete the copy?", "旧副本会被永久删除。你的歌曲仍在 {0}。要删除副本吗？"),
+        "No se encuentra la carpeta de tus canciones":
+            ("The folder of your songs cannot be found", "找不到你的歌曲文件夹"),
+        "Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Harmoscope no ha borrado nada.":
+            ("Check that the disk is connected or that the program of your cloud is open. Harmoscope has not deleted anything.", "请检查磁盘是否已连接，或云盘程序是否已打开。Harmoscope 没有删除任何内容。"),
         "Modelos y créditos":
             ("Models and credits", "模型与致谢"),
         "Licencias":

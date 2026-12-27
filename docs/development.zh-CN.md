@@ -30,20 +30,22 @@ README 和这些指南有西班牙语、英语和中文三个版本。修改其�
 ## 歌曲、队列和链接
 
 - 每首歌是一个文件夹，包含 `song.json`、录音、封面（`cover.jpg`）；如果重新识别过，以前的和弦谱在 `earlier/` 中。歌曲库的路由在 `chordmaker/library.py`。
+- 歌曲文件夹在窗口中选择；`chordmaker/place.py` 记住它的位置，`moving.py` 负责复制。只属于这台电脑的内容留在默认文件夹：模型、证书，以及 `written/`（这台电脑最后写入的每首歌）。
+- 云盘会保留最后到达的版本，并可能悄悄丢弃另一个。因此 `song.json` 和 `lyrics.json` 在 `hands` 中记录每台电脑写过多少次。如果文件夹中的版本没有包含这台电脑最后的修改，`store.py` 会把这台电脑的版本存入 `earlier/`，并加上 `crossed` 标记（`chordmaker/memory.py`）。请始终通过 `Store` 读写这两个文件。
 - 队列在 `chordmaker/work.py`，`GET /api/work` 会把它和正在处理的歌词一起返回。页面尚未发送的文件只有页面自己知道（`frontend/src/adding.ts`）；`frontend/src/work.ts` 把两个列表合在一起。
 - 链接由 `chordmaker/links.py` 下载。由于同一网络中的任何人都能粘贴链接，它只连接公共地址，也只打开不会引向其他文件的格式。
 
 ## 人声与麦克风
 
-- 去掉原唱时，播放的是录音减去 `chordmaker/melody.py` 分离出的人声。第一次使用时生成，保存在歌曲文件夹的 `band.flac` 中，可以删除。
+- 去掉原唱时，播放的是录音减去 `chordmaker/melody.py` 分离出的人声。第一次使用时生成，保存在歌曲文件夹的 `band.flac` 中；如果选择了其他文件夹，则保存在这台电脑的 `bands/` 中。可以删除。
 - 麦克风由 `frontend/src/singer.ts` 打开，线条也由它绘制。`tap.ts` 用歌曲的同一个时钟采集声音，`listener.ts` 在页面之外聆听，`hearing.ts` 平衡音量，并把人声与从扬声器传入的歌曲分开。音符由 SwiftF0 识别，这是在 `pitch.ts` 中手写的小型网络；`tools/pitch.c` 是其中较慢的部分，编译为 `swiftf0.wasm`。
 - 不要启用 `echoCancellation` 或 `noiseSuppression`：它们为通话而设计，会抹掉跟着歌曲演唱的声音，长音尤其明显。
-- 安全地址在 `chordmaker/secure.py`，使用应用端口的下一个端口。证书和密钥保存在歌曲目录的 `secure` 文件夹中。
+- 安全地址在 `chordmaker/secure.py`，使用应用端口的下一个端口。证书和密钥保存在这台电脑的 `secure` 文件夹中。
 
 ## 模型、歌词和爵士版
 
 - 模型列表在 `chordmaker/models.py`。添加模型却没有写进去时，会有一项测试失败。
-- 歌词在 `chordmaker/lyrics.py`：`writer.py` 根据分离出的人声写歌词，`placer.py` 寻找每个词的时间，`languages.py` 识别语言。这两个模型不随应用提供：`weights.py` 会把固定版本下载一次到歌曲目录的 `models` 文件夹，并校验每个文件。
+- 歌词在 `chordmaker/lyrics.py`：`writer.py` 根据分离出的人声写歌词，`placer.py` 寻找每个词的时间，`languages.py` 识别语言。这两个模型不随应用提供：`weights.py` 会把固定版本下载一次到这台电脑的 `models` 文件夹，并校验每个文件。
 - 每首歌的歌词保存在 `lyrics.json`，从人声中听到的内容保存在 `letters.npz`，这样修改后的歌词可以立即定位。
 - 爵士版来自 `chordmaker/reharmony.py` 中编写的和声规则，不使用模型。`ideas.py` 提供不会主动推荐的想法，`opportunities.py` 回答“分析”中的问题，`roles.py` 说明每个和弦在调性中的作用。
 

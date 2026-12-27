@@ -97,6 +97,11 @@
 | Mac | `~/Library/Application Support/Harmoscope/library` |
 | Linux | `~/.local/share/harmoscope/library` |
 
+想保存到别处，请在 Harmoscope 窗口中点击“更改文件夹”（Linux 上使用 `./iniciar.sh --songs 文件夹`）。如果选择 iCloud、Google Drive 或 OneDrive 的文件夹，并在另一台电脑上选择同一个，两台电脑就会有相同的歌曲和修改。已有的歌曲会复制过去，原来的不会删除。模型不会上传到云端。
+
+> [!TIP]
+> 换电脑之前，请等云盘同步完成。如果在此之前两台电脑都修改了同一首歌，会保留最后到达的版本，另一个版本放在“以前的版本”中。
+
 0.41 及更早的版本把它们放在用户目录的 `Chord Maker` 文件夹中；应用第一次打开时会自动移过来。
 </details>
 
@@ -116,7 +121,7 @@
 
 ### 卸载
 
-在 Windows 上，点击 Harmoscope 窗口中的“卸载”，或在“设置”的“应用”中找到它。它会删除程序、Python 和下载过的所有内容。除非你选择一并删除，否则歌曲会保留。
+在 Windows 上，点击 Harmoscope 窗口中的“卸载”，或在“设置”的“应用”中找到它。它会删除程序、Python 和下载过的所有内容。除非你选择一并删除，否则歌曲会保留；你自己选择的文件夹不受影响。
 在 Mac 上，把 Harmoscope 从“应用程序”拖到废纸篓；在 Linux 上，删除程序所在的文件夹。歌曲会留在自己的文件夹里，如果愿意，也可以一并删除。
 
 <details>

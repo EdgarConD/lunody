@@ -97,6 +97,11 @@ Tus canciones y correcciones se guardan aparte del programa:
 | Mac | `~/Library/Application Support/Harmoscope/library` |
 | Linux | `~/.local/share/harmoscope/library` |
 
+Para guardarlas en otra, pulsa "Cambiar carpeta" en la ventana de Harmoscope (en Linux, `./iniciar.sh --songs CARPETA`). Si eliges una de iCloud, Google Drive u OneDrive y luego la misma en tu otra computadora, las dos tienen las mismas canciones y correcciones. Las que ya tenías se copian y las de antes no se borran. Los modelos no van a la nube.
+
+> [!TIP]
+> Antes de cambiar de computadora, espera a que tu nube termine de sincronizar. Si corriges la misma canción en las dos antes de eso, se queda la que llega al final y la otra pasa a "Versiones anteriores".
+
 Hasta la 0.41 estaban en la carpeta `Chord Maker` de tu usuario; la app las mueve sola la primera vez que abre.
 </details>
 
@@ -116,7 +121,7 @@ Hace falta una conexión segura, porque los navegadores solo prestan el micrófo
 
 ### Desinstalar
 
-En Windows, pulsa "Desinstalar" en la ventana de Harmoscope, o búscalo en Configuración, Aplicaciones. Quita el programa, Python y todo lo que descargó. Tus canciones se conservan, a menos que elijas borrarlas también.
+En Windows, pulsa "Desinstalar" en la ventana de Harmoscope, o búscalo en Configuración, Aplicaciones. Quita el programa, Python y todo lo que descargó. Tus canciones se conservan, a menos que elijas borrarlas también; las de una carpeta que elegiste tú no se tocan.
 En Mac, arrastra Harmoscope de Aplicaciones a la papelera; en Linux, borra la carpeta del programa. Tus canciones se quedan en su carpeta, por si quieres borrarla también.
 
 <details>

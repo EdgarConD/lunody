@@ -97,6 +97,11 @@ Your songs and corrections are kept apart from the program:
 | Mac | `~/Library/Application Support/Harmoscope/library` |
 | Linux | `~/.local/share/harmoscope/library` |
 
+To keep them in another one, press "Change folder" in the Harmoscope window (on Linux, `./iniciar.sh --songs FOLDER`). If you choose one of iCloud, Google Drive or OneDrive, and then the same one on your other computer, both have the same songs and corrections. The ones you already had are copied and the old ones are not deleted. The models do not go to the cloud.
+
+> [!TIP]
+> Before changing computers, wait for your cloud to finish syncing. If you correct the same song on both before that, the one that arrives last stays and the other goes to "Earlier versions".
+
 Up to 0.41 they were in the `Chord Maker` folder of your user; the app moves them by itself the first time it opens.
 </details>
 
@@ -116,7 +121,7 @@ It needs a secure connection, because browsers only lend the microphone there. W
 
 ### Uninstalling
 
-On Windows, press "Uninstall" in the Harmoscope window, or look for it in Settings, Apps. It removes the program, Python and everything it downloaded. Your songs are kept, unless you choose to delete them too.
+On Windows, press "Uninstall" in the Harmoscope window, or look for it in Settings, Apps. It removes the program, Python and everything it downloaded. Your songs are kept, unless you choose to delete them too; the ones in a folder you chose are not touched.
 On a Mac, drag Harmoscope from Applications to the Trash; on Linux, delete the folder of the program. Your songs stay in their folder, in case you want to delete it too.
 
 <details>

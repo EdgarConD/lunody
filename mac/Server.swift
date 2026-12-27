@@ -5,6 +5,16 @@ struct Devices: Decodable {
     let devices: Bool, address: String?, others: [String], qr: [String], problem: String
 }
 
+/// Where the songs are and where they usually would be, and the bytes of the copy that stayed there. It is fixed when who started the app chose the folder.
+struct Shelf: Decodable {
+    let folder: String, usual: String, fixed: Bool, before: Int
+}
+
+/// What would happen with a folder the person chose: the songs that go there and the ones it already has. The problem is one word, or nothing.
+struct Plan: Decodable {
+    let look: String, songs: Int, bytes: Int, there: Int, problem: String
+}
+
 /// What is inside Harmoscope.app, and what the app says about itself.
 enum Inside {
     static let resources = Bundle.main.resourceURL!
@@ -30,8 +40,16 @@ enum Inside {
 /// The app while it runs. window.py has the other end of the conversation.
 final class Server {
     enum Said {
-        case open(url: String, library: String)
+        case open(url: String)
         case devices(Devices)
+        case shelf(Shelf)
+        case plan(Plan)
+        /// How much of the songs is copied, from 0 to 1.
+        case copying(Double)
+        /// They could not be copied, and why.
+        case notCopied(String)
+        /// The folder of the songs is not there. The app waits for `useFolder`.
+        case lost(folder: String, usual: String)
         /// Something else already answers at that address.
         case taken(String)
         case line(String)
@@ -58,7 +76,7 @@ final class Server {
         Self.read(errors) { hear(.line($0)) }
         Self.read(answers, then: { hear(.ended) }) { [weak self] line in
             let said = Self.understand(line)
-            if case .open(let url, _) = said { self?.url = url }
+            if case .open(let url) = said { self?.url = url }
             hear(said)
         }
     }
@@ -81,13 +99,24 @@ final class Server {
     private static func understand(_ line: String) -> Said {
         guard line.hasPrefix("{"), let said = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return .line(line) }
         if let url = said["taken"] as? String { return .taken(url) }
-        if let url = said["url"] as? String { return .open(url: url, library: said["library"] as? String ?? "") }
+        if let url = said["url"] as? String { return .open(url: url) }
+        if let share = said["moving"] as? Int { return .copying(Double(share) / 100) }
+        if let why = said["unmoved"] as? String { return .notCopied(why) }
+        if let folder = said["lost"] as? String { return .lost(folder: folder, usual: said["usual"] as? String ?? "") }
+        if let shelf = try? JSONDecoder().decode(Shelf.self, from: Data(line.utf8)) { return .shelf(shelf) }
+        if let plan = try? JSONDecoder().decode(Plan.self, from: Data(line.utf8)) { return .plan(plan) }
         if let now = try? JSONDecoder().decode(Devices.self, from: Data(line.utf8)) { return .devices(now) }
         return .line(line)
     }
 
-    func letDevicesIn(_ yes: Bool) {
-        try? requests.fileHandleForWriting.write(contentsOf: Data((yes ? "devices on\n" : "devices off\n").utf8)) // if it has just ended, that is known apart
+    func letDevicesIn(_ yes: Bool) { tell(yes ? "devices on" : "devices off") }
+    func look(at folder: String) { tell("songs look " + folder) }
+    func takeSongs(to folder: String) { tell("songs take " + folder) }
+    func useFolder(_ folder: String) { tell("songs use " + folder) }
+    func forgetCopy() { tell("songs clear") }
+
+    private func tell(_ request: String) {
+        try? requests.fileHandleForWriting.write(contentsOf: Data((request + "\n").utf8)) // if it has just ended, that is known apart
     }
 
     /// How many things it is listening to for the person, which would be lost.

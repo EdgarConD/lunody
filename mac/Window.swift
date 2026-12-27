@@ -3,7 +3,7 @@ import SwiftUI
 /// What the window shows and what can be done from it.
 final class Session: ObservableObject {
     enum Screen {
-        case opening, running(String), already(String), trouble(() -> String)
+        case opening, running(String), already(String), lost(folder: String, usual: String), trouble(() -> String)
     }
 
     @Published var screen = Screen.opening
@@ -23,11 +23,14 @@ final class Session: ObservableObject {
     }
     var languageChanged: () -> Void = {}
     var server: Server?
-    var library: String?
+    @Published var shelf: Shelf?
+    @Published var plan: Plan?
+    @Published var copying: Double?
+    @Published var notCopied = false
 
     func open() {
         server?.stop()
-        (screen, devices, library) = (.opening, nil, nil)
+        (screen, devices, shelf, plan, copying, notCopied) = (.opening, nil, nil, nil, nil, false)
         let mine = Server()
         server = mine
         do {
@@ -41,10 +44,17 @@ final class Session: ObservableObject {
 
     private func hear(_ said: Server.Said) {
         switch said {
-        case .open(let url, let library): (self.library, screen) = (library, .running(url))
+        case .open(let url): screen = .running(url)
         case .devices(let now):
             devices = now
             if !now.problem.isEmpty { log(now.problem) }
+        case .shelf(let now): (shelf, plan, copying, notCopied) = (now, nil, nil, false)
+        case .plan(let found): plan = found
+        case .copying(let share): copying = share
+        case .notCopied(let why):
+            log(why)
+            (copying, notCopied) = (nil, true)
+        case .lost(let folder, let usual): screen = .lost(folder: folder, usual: usual)
         case .taken(let url):
             server = nil // it ends on its own
             DispatchQueue.global().async {
@@ -61,6 +71,15 @@ final class Session: ObservableObject {
     }
 
     private func log(_ line: String) { details = String((details + line + "\n").suffix(100_000)) }
+}
+
+/// Asks for a folder. The clouds of the person are at the side, and choosing one there gives the app permission to use it.
+func askForFolder(_ then: (String) -> Void) {
+    let panel = NSOpenPanel()
+    (panel.canChooseDirectories, panel.canChooseFiles, panel.canCreateDirectories) = (true, false, true)
+    panel.message = T("Elige dónde guardar tus canciones")
+    panel.prompt = T("Usar esta carpeta")
+    if panel.runModal() == .OK, let folder = panel.url { then(folder.path) }
 }
 
 func go(_ address: String) {
@@ -106,7 +125,11 @@ struct Content: View {
                 Address(url)
             }
             Words(T("Al cerrar esta ventana, Harmoscope se apaga."), Look.soft).padding(.top, 8)
-            Rectangle().fill(Look.line).frame(height: 1).padding(.vertical, 14)
+            Rule()
+            if let shelf = state.shelf {
+                Songs(state: state, shelf: shelf)
+                Rule()
+            }
             OtherDevices(state: state)
             Foot(state: state, url: url)
         case .already(let url):
@@ -116,6 +139,16 @@ struct Content: View {
                 Button(T("Abrir en el navegador")) { go(url) }.buttonStyle(Push(kind: .main))
                 Button(T("Volver a intentarlo")) { state.open() }.buttonStyle(Push(kind: .plain))
             }.padding(.top, 12)
+            Foot(state: state)
+        case .lost(let folder, let usual):
+            Title(T("No se encuentra la carpeta de tus canciones"))
+            Words(folder, Look.accent)
+            Words(T("Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Harmoscope no ha borrado nada.")).padding(.top, 6)
+            HStack(spacing: 8) {
+                Button(T("Volver a intentarlo")) { state.open() }.buttonStyle(Push(kind: .main))
+                Button(T("Elegir otra carpeta")) { askForFolder { state.server?.useFolder($0) } }.buttonStyle(Push(kind: .plain))
+            }.padding(.top, 12)
+            Button(T("Volver a la de siempre")) { state.server?.useFolder(usual) }.buttonStyle(LinkStyle()).padding(.top, 10)
             Foot(state: state)
         case .trouble(let why):
             Title(T("No se pudo abrir Harmoscope"))
@@ -151,6 +184,102 @@ struct Header: View {
         .frame(width: Content.width + 48, height: 64)
         .background(Look.header)
         .environment(\.colorScheme, .dark)
+    }
+}
+
+struct Rule: View {
+    var body: some View { Rectangle().fill(Look.line).frame(height: 1).padding(.vertical, 14) }
+}
+
+/// Where the songs are, and the way to take them to another folder.
+struct Songs: View {
+    @ObservedObject var state: Session
+    let shelf: Shelf
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Words(T("Tus canciones")).fontWeight(.bold)
+            if let share = state.copying {
+                Words(T("Se están copiando. Puedes seguir usando Harmoscope."))
+                ProgressView(value: share).tint(Look.rose)
+            } else if state.notCopied {
+                Words(T("No se pudieron copiar. Siguen donde estaban, en:"), Look.berry)
+                path(shelf.folder)
+                another
+            } else if let plan = state.plan, !plan.problem.isEmpty {
+                Words(problem(plan), Look.berry)
+                path(plan.look)
+                another
+            } else if let plan = state.plan {
+                Words(T("Se guardarán en:"))
+                path(plan.look)
+                if plan.songs > 0 { Words(T("Se copian las que tienes ahora: {0}, con {1} MB. Las de antes no se borran.", plan.songs, size(plan.bytes))) }
+                if plan.there > 0 { Words(T("Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.", plan.there)) }
+                Words(T("Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar."), Look.soft)
+                HStack(spacing: 8) {
+                    Button(T("Usar esta carpeta")) {
+                        (state.plan, state.copying) = (nil, 0)
+                        state.server?.takeSongs(to: plan.look)
+                    }.buttonStyle(Push(kind: .main))
+                    cancel
+                }
+            } else { usual }
+        }
+    }
+
+    @ViewBuilder var usual: some View {
+        path(shelf.folder)
+        if shelf.folder == shelf.usual, !shelf.fixed {
+            Words(T("Si eliges una carpeta de iCloud, Google Drive u OneDrive, las tendrás también en tus otras computadoras."), Look.soft)
+        }
+        HStack(spacing: 8) {
+            Button(T("Abrir carpeta")) { NSWorkspace.shared.open(URL(filePath: shelf.folder)) }.buttonStyle(Push(kind: .plain))
+            if !shelf.fixed { Button(T("Cambiar carpeta"), action: choose).buttonStyle(Push(kind: .plain)) }
+            if shelf.folder != shelf.usual { Button(T("Volver a la de siempre")) { state.server?.look(at: shelf.usual) }.buttonStyle(LinkStyle()) }
+        }
+        if shelf.before > 0 {
+            Words(T("La copia que quedó al cambiar de carpeta ocupa {0} MB.", size(shelf.before)), Look.soft)
+            Button(T("Borrar esa copia"), action: forgetCopy).buttonStyle(LinkStyle())
+        }
+    }
+
+    var another: some View {
+        HStack(spacing: 8) {
+            Button(T("Elegir otra carpeta"), action: choose).buttonStyle(Push(kind: .plain))
+            cancel
+        }
+    }
+
+    var cancel: some View { Button(T("Cancelar")) { (state.plan, state.notCopied) = (nil, false) }.buttonStyle(Push(kind: .plain)) }
+
+    func path(_ folder: String) -> some View { Words(folder, Look.accent).textSelection(.enabled) }
+
+    func size(_ bytes: Int) -> Int { max(1, bytes / 1_000_000) }
+
+    func problem(_ plan: Plan) -> String {
+        switch plan.problem {
+        case "same": return T("Tus canciones ya están en esa carpeta:")
+        case "inside": return T("Esa carpeta es de Harmoscope o está dentro de la de tus canciones:")
+        case "space": return T("No hay espacio ahí para copiar tus canciones, que ocupan {0} MB:", size(plan.bytes))
+        default: return T("No se puede escribir en esa carpeta:")
+        }
+    }
+
+    func choose() {
+        askForFolder {
+            state.notCopied = false
+            state.server?.look(at: $0)
+        }
+    }
+
+    func forgetCopy() {
+        let ask = NSAlert()
+        ask.alertStyle = .warning
+        ask.messageText = "Harmoscope"
+        ask.informativeText = T("Se borra la copia anterior para siempre. Tus canciones siguen en {0}. ¿Borrar la copia?", shelf.folder)
+        ask.addButton(withTitle: T("Cancelar"))
+        ask.addButton(withTitle: T("Borrar esa copia"))
+        if ask.runModal() == .alertSecondButtonReturn { state.server?.forgetCopy() }
     }
 }
 
@@ -206,9 +335,6 @@ struct Foot: View {
                 }.frame(maxWidth: .infinity)
             }.buttonStyle(Push(kind: .give))
             HStack(spacing: 4) {
-                if let library = state.library, FileManager.default.fileExists(atPath: library) {
-                    small("Canciones") { NSWorkspace.shared.open(URL(filePath: library)) }
-                }
                 if let url { small("Modelos y créditos") { go(url + "/#models") } }
                 small("Licencias") { NSWorkspace.shared.open(Inside.licenses) }
                 small("Código") { go(Inside.repository) }

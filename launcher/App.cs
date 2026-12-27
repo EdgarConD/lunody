@@ -52,7 +52,7 @@ sealed class App
         }
     }
 
-    /// <summary>Where the songs of the person can be, as place.py says: now, and until version 0.41.</summary>
+    /// <summary>Where the songs usually are, as place.py says: now, and until version 0.41.</summary>
     public static string[] Libraries
     {
         get
@@ -60,6 +60,17 @@ sealed class App
             var chosen = Environment.GetEnvironmentVariable("CHORD_MAKER_DATA");
             return !string.IsNullOrEmpty(chosen) ? [chosen]
                 : [Path.Combine(Settings.Folder, "library"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Chord Maker")];
+        }
+    }
+
+    /// <summary>The folder the person chose for the songs, if it is not the usual one. place.py writes it.</summary>
+    public static string? Chosen
+    {
+        get
+        {
+            var kept = Path.Combine(Settings.Folder, "library.txt");
+            try { return File.Exists(kept) && File.ReadAllText(kept).Trim() is { Length: > 0 } folder ? folder : null; }
+            catch (Exception problem) when (problem is IOException or UnauthorizedAccessException) { return null; }
         }
     }
 

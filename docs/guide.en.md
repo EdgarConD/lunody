@@ -13,6 +13,7 @@
 - **In progress:** above the songs is the queue: the ones being added, the ones whose chords are being found again, the ones whose voice is being listened to and the ones whose lyrics are being written. The app looks for the chords of one song at a time and the others wait their turn. "Cancel" removes any of them, also the one under way: a new song is not added, a song being detected again keeps the chords it had, and the voice notes can be asked for later inside the song. The queue looks the same from another device, except for files that have not been copied yet.
 - **What is ready in each song:** three marks tell whether its chords, its voice notes and its lyrics are there. Filled means it is there, dotted means it is missing, and it blinks while it is being made. Tap them to read it in words.
 - **Detect again:** replaces the chords, including the ones you corrected. First it keeps the whole sheet, and "Earlier versions", in the same menu, brings it back whenever you want. It is useful for songs added with an earlier version of the app; in the others you get the same chords as the first time.
+- **The same songs on two computers:** in the Harmoscope window, "Change folder" keeps them wherever you want. Choose a folder of your cloud, and the same one on the other computer. What you add or correct on one appears on the other when the cloud finishes syncing. If the same song was corrected on both before that, its card says so and "See the other version" lets you bring it back. Deleting a song deletes it on both.
 
 ## The screen of a song
 

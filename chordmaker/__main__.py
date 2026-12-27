@@ -3,12 +3,13 @@ import socket
 import sys
 import threading
 import webbrowser
+from pathlib import Path
 
 import uvicorn
 
-from . import NAME, window
+from . import NAME, place, window
 from .door import Door
-from .place import library
+from .moving import Mover
 from .server import create_app
 from .translate import language, of_system, tr
 
@@ -19,6 +20,7 @@ def main():
     parser.add_argument("--no-browser", action="store_true")
     parser.add_argument("--lan", action="store_true", help="also open the app to phones and tablets on the same network, and by https on the next port, for their microphone")
     parser.add_argument("--window", action="store_true", help="the program that opens the app on Windows or on a Mac uses this to talk to it")
+    parser.add_argument("--songs", type=Path, metavar="FOLDER", help="from now on keep the songs in this folder, which can be one of iCloud, Google Drive or OneDrive. The ones there are now are copied to it")
     args = parser.parse_args()
     language.set(of_system())
     url = f"http://127.0.0.1:{args.port}"
@@ -27,21 +29,44 @@ def main():
         if args.window:
             return window.say(taken=url)
         sys.exit("\n  " + tr("El puerto {port} está ocupado. Quizá {name} ya está abierto: {url}", port=args.port, name=NAME, url=url) + "\n")
-    data = library()
-    app = create_app(data, args.port)
-    door = Door(app, data, args.port)
+    home = place.home()
+    data = window.find_songs(requests, home) if args.window else place.library(home)
+    if not data:
+        return
+    if data != home and not place.reachable(data):
+        sys.exit("\n  " + tr("No se encuentra la carpeta de tus canciones: {folder}. Comprueba que el disco esté conectado o que el programa de tu nube esté abierto.", folder=data) + "\n")
+    app = create_app(data, args.port, home=home)
+    mover = app.state.mover
+    if args.songs:
+        move(mover, args.songs.expanduser().absolute())
+    mover.set_apart()
+    door = Door(app, home, args.port)
     here = socket.create_server(("127.0.0.1", args.port))
     if args.lan:
         door.open()
     if args.window:
-        window.say(url=url, library=str(data))
+        window.say(url=url)
         window.say_devices(door)
-        threading.Thread(target=window.obey, args=(requests, door), daemon=True).start()
+        window.say_songs(mover)
+        threading.Thread(target=window.obey, args=(requests, door, mover), daemon=True).start()
     else:
         greet(url, door if args.lan else None)
     if not args.no_browser:
         webbrowser.open(url)
     uvicorn.Server(uvicorn.Config(app, log_level="warning")).run(sockets=[here])
+
+
+def move(mover: Mover, folder: Path) -> None:
+    """Without a window, whoever writes the folder has already decided."""
+    found = mover.look(folder)
+    if found["problem"] and found["problem"] != "same":
+        sys.exit("\n  " + tr({
+            "inside": "Esa carpeta es de Harmoscope o está dentro de la de tus canciones. Elige otra: {folder}",
+            "space": "No hay espacio para copiar tus canciones en {folder}",
+        }.get(found["problem"], "No se puede escribir en esa carpeta: {folder}"), folder=found["look"]) + "\n")
+    if not found["problem"]:
+        mover.take(Path(found["look"]), lambda share: None)
+    print("\n  " + tr("Tus canciones están en {folder}", folder=found["look"]))
 
 
 def taken(port: int) -> bool:

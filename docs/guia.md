@@ -13,6 +13,7 @@
 - **En proceso:** encima de las canciones sale la cola: las que se están añadiendo, las que buscan otra vez sus acordes, las que escuchan la voz y las que escriben su letra. Los acordes se buscan en una canción a la vez y las demás esperan su turno. "Cancelar" quita cualquiera, también la que está en marcha: una canción nueva no se añade, al volver a detectar se quedan los acordes que había, y las notas de la voz se piden después dentro de la canción. La cola se ve igual desde otro dispositivo, menos los archivos que aún no se han copiado.
 - **Qué está listo de cada canción:** tres marcas dicen si están sus acordes, las notas de la voz y la letra. Llena es que está, punteada es que falta, y parpadea mientras se hace. Tócalas para leerlo con palabras.
 - **Volver a detectar:** reemplaza los acordes, también los que corregiste. Antes guarda la hoja completa, y "Versiones anteriores", en el mismo menú, la recupera cuando quieras. Sirve para las canciones añadidas con una versión anterior de la app; en las demás salen los mismos acordes de la primera vez.
+- **Las mismas canciones en dos computadoras:** en la ventana de Harmoscope, "Cambiar carpeta" las guarda donde quieras. Elige una carpeta de tu nube y la misma en la otra computadora. Lo que añadas o corrijas en una aparece en la otra cuando la nube termina de sincronizar. Si la misma canción se corrigió en las dos antes de eso, su tarjeta lo avisa y "Ver la otra versión" te deja recuperarla. Borrar una canción la borra en las dos.
 
 ## La pantalla de una canción
 

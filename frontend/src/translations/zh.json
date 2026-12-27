@@ -462,5 +462,12 @@
   "No se oye letra": "听不到歌词",
   "No se pudo escribir. Abre la canción para ver por qué": "未能写出。打开歌曲查看原因",
   "Sin letra. Se obtiene dentro de la canción, en Opciones": "没有歌词。可在歌曲的“选项”里获取",
-  "Buscándolas ahora": "正在识别"
+  "Buscándolas ahora": "正在识别",
+  "En la nube. Se descarga al abrirla.": "在云端，打开时会下载。",
+  "Se corrigió en dos computadoras.": "在两台电脑上都修改过。",
+  "Ver la otra versión": "查看另一个版本",
+  "Esta canción se corrigió en dos computadoras antes de que la nube las pusiera al día. Quedó la que llegó al final, y la otra está aquí completa.": "这首歌在云端同步之前在两台电脑上都修改过。现在用的是最后到达的版本，另一个版本完整地保存在这里。",
+  "Corregida a la vez, el {date}": "同时修改的版本，{date}",
+  "Tus canciones están en {folder}. Puedes cambiarlo en la ventana de Harmoscope.": "你的歌曲保存在 {folder}，可以在 Harmoscope 窗口中更改。",
+  "Desaparece también en las otras computadoras que usan la misma carpeta.": "在使用同一文件夹的其他电脑上也会消失。"
 }

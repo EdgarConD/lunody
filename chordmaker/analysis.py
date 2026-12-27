@@ -94,6 +94,12 @@ def keep(heard: Path, scores: np.ndarray, low: np.ndarray | None) -> None:
     draft.replace(heard)
 
 
+def fits(heard: Path, beats: list[float]) -> bool:
+    """Whether it was heard with these beats. In a folder that a cloud service shares, the chart of one computer can end beside what another heard."""
+    with np.load(heard) as file:
+        return len(file["scores"]) == len(beats)
+
+
 def options(heard: Path, first: int, last: int, count: int = 12) -> list[dict]:
     """The likeliest chords from one beat up to another."""
     with np.load(heard) as file:

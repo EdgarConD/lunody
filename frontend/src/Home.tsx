@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { AddLinks, Added } from "./AddLinks";
 import { choose, dropped, fromFile, fromLink, queue, savedWants, saveWants, type Wants } from "./adding";
-import { dropTask, getAddresses, getWork, listSongs, lookForCovers, redetect, stopLyrics, type SongSummary } from "./api";
+import { dropTask, getAddresses, getPlace, getWork, listSongs, lookForCovers, redetect, stopLyrics, type Place, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { Brand } from "./Brand";
 import { Language } from "./Language";
@@ -36,6 +36,7 @@ export function Home({ notice }: { notice: string }) {
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   const [addresses, setAddresses] = useState<string[]>([]);
+  const [place, setPlace] = useState<Place | null>(null);
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState(() => savedChoice<Order>("order", ORDERS, "recent"));
   const [view, setView] = useState(() => savedChoice<View>("view", VIEWS, "cards"));
@@ -53,7 +54,10 @@ export function Home({ notice }: { notice: string }) {
 
   useEffect(() => { seen = songs; }, [songs]);
   useShelf(list, songs && songs.filter((s) => !s.listening).map((s) => s.id), view);
-  useEffect(() => { getAddresses().then(setAddresses, () => undefined); }, []);
+  useEffect(() => {
+    getAddresses().then(setAddresses, () => undefined);
+    getPlace().then(setPlace, () => undefined);
+  }, []);
   useEffect(() => {
     listSongs().then((found) => {
       setSongs(found);
@@ -62,6 +66,13 @@ export function Home({ notice }: { notice: string }) {
   }, [fail]);
 
   const { tasks, look } = useWork(useCallback(() => void listSongs().then(setSongs, () => undefined), []));
+
+  // Coming back to this page shows what was added or corrected meanwhile on another device, or on another computer that shares the folder.
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === "visible") void listSongs().then(setSongs, () => undefined); };
+    document.addEventListener("visibilitychange", again);
+    return () => document.removeEventListener("visibilitychange", again);
+  }, []);
 
   // How it went with the songs whose chords were being detected again. Each one keeps how many versions it had, because a new one means that it went well.
   const again = useRef(new Map<string, number>());
@@ -181,6 +192,10 @@ export function Home({ notice }: { notice: string }) {
   const network = addresses.length > 0 && !addresses.some((address) => address.includes(`//${location.hostname}:`)) && (
     <p className="network">{tr("En el iPad, con el mismo wifi, abre")} <b>{addresses[0]}</b></p>
   );
+  // Only on the computer itself, which is where that folder can be opened.
+  const kept = place && ["127.0.0.1", "localhost"].includes(location.hostname) && (
+    <p className="network">{tr("Tus canciones están en {folder}. Puedes cambiarlo en la ventana de Harmoscope.", { folder: place.folder })}</p>
+  );
   const problem = (
     <>
       {(error || notice) && <p className="error" role="alert">{error || notice}</p>}
@@ -268,6 +283,7 @@ export function Home({ notice }: { notice: string }) {
         </ul>
         {shown.length === 0 && <p className="none">{tr("Ninguna canción coincide con \"{search}\".", { search: search.trim() })} <button onClick={() => setSearch("")}>{tr("Ver todas")}</button></p>}
         {network}
+        {kept}
         {answered}
       </section>
       {links}
@@ -276,7 +292,7 @@ export function Home({ notice }: { notice: string }) {
       {answer && asked.action === "details" && <EditDetails {...answer} />}
       {answer && asked.action === "redetect" && <ConfirmRedetect {...answer} start={() => hearAgain(chosen.id)} />}
       {answer && asked.action === "earlier" && <EarlierVersions {...answer} />}
-      {answer && asked.action === "delete" && <ConfirmDelete {...answer} />}
+      {answer && asked.action === "delete" && <ConfirmDelete {...answer} shared={place?.shared ?? false} />}
     </main>
   );
 }

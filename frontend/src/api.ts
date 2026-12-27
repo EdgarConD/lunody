@@ -14,6 +14,10 @@ export interface SongSummary {
   corrected: number | null;
   /** How many earlier versions can be brought back. */
   earlier: number;
+  /** How many of them were corrected on another computer at the same time as the current one, and nobody has looked at them yet. */
+  crossed: number;
+  /** The recording is in the cloud, and comes to the computer when someone opens the song. */
+  away: boolean;
   /** Its chords are being detected again, or wait for it. */
   listening: boolean;
   /** Why they could not be, the last time. */
@@ -31,7 +35,7 @@ export interface Task {
   name?: string; asked?: string; step?: Step; part?: number; size?: number;
 }
 /** A version from before the chords were detected again. `moment` is when it was set aside, in milliseconds, and names it. */
-export interface Earlier { moment: number; corrected: number | null }
+export interface Earlier { moment: number; corrected: number | null; /** Two computers corrected the song at once, and the other version stayed. */ crossed: boolean }
 
 export class Conflict extends Error {}
 /** The program writes its answers in the language of the page, which can be another than the one of the browser. */
@@ -120,6 +124,11 @@ export const describeSong = (id: string, title: string, artist: string) =>
 /** Has the program hear the song again when it can. It answers at once. The version it replaces is kept. */
 export const redetect = (id: string) => call(`/${id}/redetect`, { method: "POST" });
 export const getEarlier = (id: string): Promise<Earlier[]> => call(`/${id}/earlier`).then((r) => r.json());
+/** Whoever saw that there is another version does not have to be told again. */
+export const lookedAt = (id: string) => call(`/${id}/crossed`, { method: "DELETE" });
+/** Where the songs are, on the computer where the program runs. `shared` is when the person chose the folder, and other computers may use it too. */
+export interface Place { folder: string; shared: boolean }
+export const getPlace = (): Promise<Place> => fetch("/api/library").then((r) => { if (!r.ok) throw new Error(); return r.json(); });
 export const bringBack = (id: string, moment: number) => call(`/${id}/earlier/${moment}`, { method: "POST" });
 
 export const getWork = (): Promise<Task[]> => fetch("/api/work").then((r) => { if (!r.ok) throw new Error(); return r.json(); });

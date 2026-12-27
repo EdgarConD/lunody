@@ -1,5 +1,4 @@
 """The lyrics of a song, with the moment of every word. The app writes them down by itself, or lays the ones a person gives it over the voice."""
-import json
 import re
 import unicodedata
 from collections.abc import Callable
@@ -16,14 +15,13 @@ from . import melody, placer, weights
 from .audio import decode
 from .languages import NAMES, guess
 from .placer import FRAME
-from .store import Store, swap
+from .store import Away, Store, swap
 from .translate import tr
 from .work import Dropped
 from .writer import LONGEST, RATE, Writer
 
-LYRICS = "lyrics.json"
 LETTERS = "letters.npz"  # what the voice sounds like, so that corrected lyrics find their place at once
-WEIGHTS = "models"  # in the folder of the songs
+WEIGHTS = "models"  # in the folder of this computer
 
 SHORTEST = 12  # seconds of a piece to write down
 CALM = 0.6  # seconds: a piece ends in the middle of the calmest stretch this long
@@ -173,12 +171,6 @@ def tidy(line: list[tuple[float, float, str]]) -> list[tuple[float, float, str]]
     return [*line[:-1], (last[0], last[1], text)]
 
 
-def kept(folder: Path) -> dict:
-    """The lyrics of the song in that folder, or nothing if nobody asked for them yet."""
-    path = folder / LYRICS
-    return json.loads(path.read_text("utf-8")) if path.is_file() else {}
-
-
 class Stopped(Exception):
     """The person does not want it any more."""
 
@@ -188,7 +180,7 @@ class Desk:
 
     def __init__(self, store: Store, sung: Callable[[dict], list[dict]]):
         self.store, self.sung = store, sung
-        self.weights = store.root / WEIGHTS
+        self.weights = store.home / WEIGHTS
         self.jobs: dict[str, dict] = {}
         self.turns: dict[str, Future] = {}
         self.lock = Lock()
@@ -204,14 +196,12 @@ class Desk:
     def run(self, song_id: str, work: Callable[[str], dict]) -> None:
         try:
             found = work(song_id)
-            draft = self.store.folder(song_id) / f"{LYRICS}.tmp"
-            draft.write_text(json.dumps(found, ensure_ascii=False), "utf-8")
-            swap(draft, draft.with_name(LYRICS))
+            self.store.save_lyrics(song_id, found)
             self.jobs.pop(song_id, None)
         except (Stopped, Dropped):
             self.jobs.pop(song_id, None)
         except Exception as problem:
-            reason = str(problem) if isinstance(problem, weights.NoWeights) else tr("No se pudo escribir la letra de esta canción. Cierra otros programas y vuelve a intentarlo.")
+            reason = str(problem) if isinstance(problem, (weights.NoWeights, Away)) else tr("No se pudo escribir la letra de esta canción. Cierra otros programas y vuelve a intentarlo.")
             if isinstance(problem, MemoryError) or "alloc" in str(problem).lower():
                 reason = tr("No hay memoria suficiente para escribir la letra. Cierra otros programas y vuelve a intentarlo.")
             self.jobs[song_id] = {"status": "failed", "error": reason}
@@ -238,7 +228,7 @@ class Desk:
         import librosa  # slow to import
 
         self.tell(song_id, "voice")
-        media = self.store.folder(song_id) / self.store.load(song_id)["media"]
+        media = self.store.recording(self.store.load(song_id))
         alone = melody.separate(decode(media, melody.STEREO_RATE, 2))
         return librosa.resample(alone, orig_sr=melody.STEREO_RATE, target_sr=RATE).astype(np.float32)
 
@@ -291,7 +281,7 @@ class Desk:
         return {"source": "written", "language": self.saved(song_id).get("language"), "lines": lit(out)}
 
     def saved(self, song_id: str) -> dict:
-        return kept(self.store.folder(song_id))
+        return self.store.lyrics(song_id)
 
     def state(self, song_id: str) -> dict:
         self.store.load(song_id)

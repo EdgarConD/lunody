@@ -1,4 +1,4 @@
-"""Songs saved on this computer, one folder each."""
+"""The saved songs, one folder each."""
 from __future__ import annotations  # inside Store, `list` is also the name of a method
 
 import json
@@ -7,14 +7,37 @@ import re
 import shutil
 import sys
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from pathlib import Path
+from threading import RLock
 
 from .harmony import detect_keys
+from .memory import Memory, alike, knows
 from .transpose import moved
+from .translate import tr
 
+SONG, LYRICS = "song.json", "lyrics.json"  # what a person can correct
+HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
+CROSSED = "crossed"  # in a version that was set aside because two computers corrected the song without knowing of each other
 HALF = "half"  # in the folder of a song that is not whole: one that is being added or that was deleted. It counts only without a song.json
+ADDING = "adding "  # inside that file while it is being added, before the name of the computer
 STALE = 24 * 3600  # seconds after which nobody is working on it any more
+
+
+class Away(Exception):
+    """A cloud service has not brought this file, or the folder of the songs is not there now. Its message is for the person."""
+
+
+def away(path: Path) -> bool:
+    """Whether the cloud service left only the name of the file here. Reading it brings it."""
+    try:
+        found = path.stat()
+    except OSError:
+        return False
+    # On Windows, any of offline, recall on open and recall on data access. On a Mac, dataless.
+    return bool(found.st_file_attributes & 0x441000 if sys.platform == "win32" else getattr(found, "st_flags", 0) & 0x40000000)
 
 
 def upgrade(song: dict) -> dict:
@@ -30,7 +53,7 @@ def upgrade(song: dict) -> dict:
 
 def swap(draft: Path, path: Path) -> None:
     """Replaced in one step, so a crash never leaves half a file. Windows refuses while another request reads the old one."""
-    for wait in (0.05, 0.1, 0.2, 0.4, None):
+    for wait in (0.05, 0.1, 0.2, 0.4, 0.8, None):
         try:
             draft.replace(path)
             return
@@ -46,6 +69,15 @@ def write(draft: Path, song: dict) -> None:
         out.write(json.dumps(song, ensure_ascii=False))
         out.flush()
         os.fsync(out.fileno())
+
+
+def is_name(text: str) -> bool:
+    """Whether a folder can be the one of a song. A cloud service can leave others beside, with a number or the name of a computer behind."""
+    return bool(re.fullmatch(r"[0-9a-f]{12}", text))
+
+
+def songs_in(folder: Path) -> list[Path]:
+    return [path.parent for path in folder.glob(f"*/{SONG}") if is_name(path.parent.name)]
 
 
 def corrected(song: dict) -> int | None:
@@ -81,50 +113,196 @@ def sweep(folder: Path) -> None:
 
 
 class Store:
-    def __init__(self, root: Path):
-        self.root = root
-        root.mkdir(parents=True, exist_ok=True)
+    """`root` has the songs and can be a folder that other computers share. `home` is only of this one."""
+
+    def __init__(self, root: Path, home: Path | None = None):
+        self.root, self.home = root, home or root
+        for folder in (self.root, self.home):
+            folder.mkdir(parents=True, exist_ok=True)
+        self.memory = Memory(self.home)
+        self.lock = RLock()
+        self.seen: dict[tuple[str, str], tuple[tuple, int]] = {}  # the version of each file that was last read or written, and its number for the open pages
         for mark in root.glob(f"*/{HALF}"):  # the app was closed while it added a song, or another program had a file of a deleted one
-            if not (mark.parent / "song.json").exists() and time.time() - mark.stat().st_mtime > STALE:
-                sweep(mark.parent)
+            with suppress(OSError):
+                if not (mark.parent / SONG).exists() and time.time() - mark.stat().st_mtime > STALE and self._ours(mark):
+                    sweep(mark.parent)
+
+    def _ours(self, mark: Path) -> bool:
+        """Another computer may have finished adding that song, and the news be on their way. Deleting it here would delete it there."""
+        with mark.open("rb") as file:
+            said = file.read(100).decode("utf-8", "replace")
+        return not said.startswith(ADDING) or said == ADDING + self.memory.hand
 
     def folder(self, song_id: str) -> Path:
-        if not re.fullmatch(r"[0-9a-f]{12}", song_id):
+        if not is_name(song_id):
             raise KeyError(song_id)
         return self.root / song_id
 
-    def load(self, song_id: str) -> dict:
-        path = self.folder(song_id) / "song.json"
+    def check(self) -> None:
+        if not self.root.is_dir():
+            raise Away(tr("No se encuentra la carpeta de tus canciones: {folder}. Comprueba que el disco esté conectado o que el programa de tu nube esté abierto.", folder=self.root))
+
+    def begin(self, song_id: str) -> Path:
+        """The folder of a song that is being added."""
+        self.check()
+        folder = self.folder(song_id)
+        folder.mkdir(exist_ok=True)
+        (folder / HALF).write_text(ADDING + self.memory.hand, "utf-8")
+        return folder
+
+    def recording(self, song: dict) -> Path:
+        """The recording of a song, on this computer. The rest of the app can then read it at any time."""
+        path = self.folder(song["id"]) / song["media"]
         if not path.is_file():
+            self.check()
+            raise Away(tr("La grabación de esta canción todavía no llega a esta computadora. Espera a que tu nube termine de sincronizar."))
+        if away(path):
+            try:
+                with path.open("rb") as file:
+                    while file.read(1 << 20):
+                        pass
+            except OSError as problem:
+                raise Away(tr("Esta canción está en la nube y no se pudo descargar. Comprueba tu conexión a internet.")) from problem
+        return path
+
+    def beside(self, song_id: str, name: str) -> Path:
+        """For what can be made again and takes a lot of room: it stays on this computer when the songs are in a shared folder."""
+        if self.root == self.home:
+            return self.folder(song_id) / name
+        folder = self.home / "bands" / song_id
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder / name
+
+    # What a person can correct is read and written here, to notice what other computers do with it.
+
+    def _met(self, song_id: str, name: str, read: Callable[[], dict]) -> dict:
+        """A file as it is now. The pages go by `revision` to know if what they have is old. The number in the file is not enough for that: two computers can reach the same one."""
+        found = read()
+        with self.lock:
+            last = self.seen.get((song_id, name))
+            if last and last[0] == (found.get("hands"), found.get("saved")):
+                return {**found, "revision": last[1]}
+            found = read()  # the first time it may have come from the network, and another request saved meanwhile
+            mark = (found.get("hands"), found.get("saved"))
+            number, mine = found.get("revision", 0), self.memory.last(song_id, name)
+            if last:
+                if last[0] != mark:
+                    number = max(number, last[1]) + 1
+                else:
+                    number = last[1]
+            elif mine and (mine["hands"], mine["saved"]) != mark:
+                number = max(number, mine.get("revision", 0)) + 1
+            self.seen[song_id, name] = mark, number
+            try:
+                self._look_for_lost(song_id, name, found, mine)
+            except OSError as problem:  # it is tried again the next time the app opens
+                print(f"{song_id}: {problem!r}", file=sys.stderr)
+            return {**found, "revision": number}
+
+    def _look_for_lost(self, song_id: str, name: str, found: dict, mine: dict | None) -> None:
+        """Sets aside the versions that the one in the folder did not count with: the last of this computer, and the ones that the cloud service left beside with another name."""
+        if mine and not knows(found, mine):
+            self.cross(song_id, name, found, mine)
+            self.memory.let_go(song_id, name)
+        for stray in self.folder(song_id).glob(f"{Path(name).stem}?*.json"):
+            try:
+                other = json.loads(stray.read_text("utf-8"))
+            except ValueError:
+                continue
+            if name == SONG and other.get("id") != song_id:
+                continue
+            if not knows(found, other):
+                self.cross(song_id, name, found, other)
+            stray.unlink()
+
+    def cross(self, song_id: str, name: str, found: dict, other: dict) -> None:
+        """Keeps among the earlier versions one that somebody corrected without having seen the one that stays."""
+        if alike(found, other):
+            return
+        folder = self.folder(song_id)
+        # By the moment when it was written, so that two computers that find it do not keep it twice.
+        place = self._aside(song_id) / str(other.get("saved") or round(time.time() * 1000))
+        if (place / SONG).is_file():
+            return
+        place.mkdir(parents=True, exist_ok=True)
+        song = other
+        if name == LYRICS:
+            song = json.loads((folder / SONG).read_text("utf-8"))
+            write(place / LYRICS, other)
+        if song.get("detected") == found.get("detected", song.get("detected")) and (folder / HEARD).is_file():
+            shutil.copyfile(folder / HEARD, place / HEARD)
+        (place / CROSSED).touch()
+        draft = place / "song.tmp"
+        write(draft, song)
+        swap(draft, place / SONG)
+
+    def _keep(self, song_id: str, name: str, document: dict) -> None:
+        with self.lock:
+            path = self.folder(song_id) / name
+            if (song_id, name) not in self.seen and path.is_file():
+                self._met(song_id, name, lambda: json.loads(path.read_text("utf-8")))
+            (hands, _), _ = self.seen.get((song_id, name), ((None, None), 0))
+            document = self.memory.signed(song_id, document, hands or {})
+            draft = path.with_suffix(".tmp")
+            write(draft, document)
+            swap(draft, path)
+            self.seen[song_id, name] = (document["hands"], document["saved"]), document.get("revision", 0)
+            self.memory.keep(song_id, name, document)
+
+    def load(self, song_id: str) -> dict:
+        path = self.folder(song_id) / SONG
+        if not path.is_file():
+            self.check()
             raise KeyError(song_id)
-        return upgrade(json.loads(path.read_text("utf-8")))
+        try:
+            return upgrade(self._met(song_id, SONG, lambda: json.loads(path.read_text("utf-8"))))
+        except FileNotFoundError:
+            raise KeyError(song_id) from None  # deleted meanwhile
+        except OSError as problem:
+            raise Away(tr("Esta canción está en la nube y no se pudo descargar. Comprueba tu conexión a internet.")) from problem
 
     def save(self, song: dict) -> None:
-        path = self.folder(song["id"]) / "song.json"
-        draft = path.with_suffix(".tmp")
-        write(draft, song)
-        swap(draft, path)
+        self._keep(song["id"], SONG, song)
+
+    def lyrics(self, song_id: str) -> dict:
+        """Nothing if nobody asked for them yet."""
+        path = self.folder(song_id) / LYRICS
+        try:
+            return self._met(song_id, LYRICS, lambda: json.loads(path.read_text("utf-8")))
+        except (OSError, ValueError):
+            return {}
+
+    def save_lyrics(self, song_id: str, lyrics: dict) -> None:
+        self._keep(song_id, LYRICS, lyrics)
 
     def list(self) -> list[dict]:
-        songs = []
-        for path in self.root.glob("*/song.json"):
+        self.check()
+
+        def one(folder: Path) -> dict | None:
             try:
-                songs.append(upgrade(json.loads(path.read_text("utf-8"))))
-            except FileNotFoundError:
-                continue  # deleted meanwhile
-            except (ValueError, KeyError) as problem:  # one damaged song does not hide the others
-                print(f"{path}: {problem!r}", file=sys.stderr)
+                return self.load(folder.name)
+            except KeyError:
+                return None  # deleted meanwhile, or not a whole song
+            except (ValueError, Away) as problem:  # one damaged song does not hide the others
+                print(f"{folder}: {problem!r}", file=sys.stderr)
+        with ThreadPoolExecutor(8) as readers:  # some may have to come from the cloud
+            songs = [song for song in readers.map(one, songs_in(self.root)) if song]
         songs.sort(key=lambda s: s["created"], reverse=True)
         return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": moved(s)["keys"][0],
                  "artist": s.get("artist", ""), "cover": s.get("cover"), "file": s.get("file", s["title"]), "size": s.get("size"), "shape": shape(s), "corrected": corrected(s),
-                 "earlier": len(self.earlier(s["id"])), "voiceLater": s.get("voiceLater", False)} for s in songs]
+                 "earlier": len(self.earlier(s["id"])), "crossed": len(self.crossed(s["id"])), "away": away(self.folder(s["id"]) / s.get("media", "")), "voiceLater": s.get("voiceLater", False)} for s in songs]
 
     def delete(self, song_id: str) -> None:
         """In one step for everybody else. Windows does not delete a file that is open, as when another device plays the song, so some can stay until the app opens another day."""
         folder = self.folder(song_id)
-        if not (folder / "song.json").is_file():
+        if not (folder / SONG).is_file():
             raise KeyError(song_id)
-        swap(folder / "song.json", folder / HALF)
+        with self.lock:
+            swap(folder / SONG, folder / HALF)
+            self.memory.forget(song_id)
+            for name in (SONG, LYRICS):
+                self.seen.pop((song_id, name), None)
+        shutil.rmtree(self.home / "bands" / song_id, ignore_errors=True)
         sweep(folder)
 
     # Hearing a song again would lose the corrections, so the version it replaces is set aside, whole, in a folder of its own.
@@ -132,12 +310,23 @@ class Store:
     def _aside(self, song_id: str) -> Path:
         return self.folder(song_id) / "earlier"
 
+    def _moments(self, song_id: str, name: str) -> list[int]:
+        return sorted((int(p.parent.name) for p in self._aside(song_id).glob(f"*/{name}") if p.parent.name.isdecimal()), reverse=True)
+
     def earlier(self, song_id: str) -> list[int]:
         """The moments when a version was set aside, in milliseconds, the newest first. Each one names its version."""
-        return sorted((int(p.parent.name) for p in self._aside(song_id).glob("*/song.json")), reverse=True)
+        return self._moments(song_id, SONG)
+
+    def crossed(self, song_id: str) -> list[int]:
+        """The ones that another computer did not know of, until someone looks at them."""
+        return self._moments(song_id, CROSSED)
+
+    def looked(self, song_id: str) -> None:
+        for moment in self.crossed(song_id):
+            (self._aside(song_id) / str(moment) / CROSSED).unlink(missing_ok=True)
 
     def load_earlier(self, song_id: str, moment: int) -> dict:
-        path = self._aside(song_id) / str(moment) / "song.json"
+        path = self._aside(song_id) / str(moment) / SONG
         if not path.is_file():
             raise KeyError(song_id)
         return upgrade(json.loads(path.read_text("utf-8")))
@@ -153,19 +342,22 @@ class Store:
                 shutil.copyfile(folder / name, place / name)
         draft = place / "song.tmp"
         write(draft, song)
-        swap(draft, place / "song.json")  # last, because a version without it does not count
+        swap(draft, place / SONG)  # last, because a version without it does not count
 
     def bring_back(self, song_id: str, moment: int, *companions: str) -> None:
-        """Puts a version set aside in place of the current one, which is set aside in turn. The song keeps its name and its cover."""
+        """Puts a version set aside in place of the current one, which is set aside in turn. The song keeps its name and its cover, and its lyrics unless that version has its own."""
         now, then = self.load(song_id), self.load_earlier(song_id, moment)
         folder, place = self.folder(song_id), self._aside(song_id) / str(moment)
-        self.set_aside(now, *companions)
+        lyrics = place / LYRICS
+        self.set_aside(now, *companions, *([LYRICS] if lyrics.is_file() else []))
         for name in companions:
             if (place / name).is_file():
                 shutil.copyfile(place / name, folder / f"{name}.tmp")
                 swap(folder / f"{name}.tmp", folder / name)
             else:
                 (folder / name).unlink(missing_ok=True)  # it belongs to the other chords
+        if lyrics.is_file():
+            self.save_lyrics(song_id, json.loads(lyrics.read_text("utf-8")))
         same = {k: now[k] for k in ("id", "title", "artist", "cover", "created", "media", "video") if k in now}
         self.save({**then, **same, "revision": now.get("revision", 0) + 1})
         shutil.rmtree(place)

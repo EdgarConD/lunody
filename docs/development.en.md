@@ -30,20 +30,22 @@ The README and these guides are in Spanish, English and Chinese. When you change
 ## Songs, queue and links
 
 - Each song is a folder with `song.json`, the recording, its cover (`cover.jpg`) and, if it was detected again, the earlier sheets in `earlier/`. The routes of the library are in `chordmaker/library.py`.
+- The folder of the songs is chosen in the window; `chordmaker/place.py` remembers which one it is and `moving.py` copies them. What is only of this computer stays in the usual one: the models, the certificate and `written/`, with the last thing it wrote of each song.
+- Clouds keep the version that arrives last and can drop the other without a word. That is why `song.json` and `lyrics.json` say in `hands` how many times each computer wrote them. If the version in the folder did not count with the last one from here, `store.py` keeps the one from here in `earlier/` with the mark `crossed` (`chordmaker/memory.py`). Always read and write those two files with `Store`.
 - The queue is in `chordmaker/work.py`, and `GET /api/work` tells it together with the lyrics under way. Files the page has not sent yet are known only to the page (`frontend/src/adding.ts`); `frontend/src/work.ts` joins the two lists.
 - Links are downloaded in `chordmaker/links.py`. Since anyone on your network can paste one, it only connects to public addresses and only opens formats that do not lead to other files.
 
 ## Voice and microphone
 
-- Without the singer, the recording is played minus the voice that `chordmaker/melody.py` separates. It is made the first time someone asks for it and stays in `band.flac`, in the folder of the song; it can be deleted.
+- Without the singer, the recording is played minus the voice that `chordmaker/melody.py` separates. It is made the first time someone asks for it and stays in `band.flac`, in the folder of the song or, if you chose another folder, in `bands/` of this computer; it can be deleted.
 - The microphone is opened by `frontend/src/singer.ts`, which also draws the line. `tap.ts` takes the sound with the same clock as the song, `listener.ts` listens to it apart from the page, and `hearing.ts` evens out the volume and tells the voice from the song that comes in through the speakers. The notes are heard by SwiftF0, a small network written by hand in `pitch.ts`; `tools/pitch.c` is its slow part, compiled into `swiftf0.wasm`.
 - Do not turn on `echoCancellation` or `noiseSuppression`: they are made for calls and erase the voice of whoever sings over the song, especially in long notes.
-- The secure address is in `chordmaker/secure.py`, on the port after the one of the app. The certificate and its key are kept in the `secure` folder of your songs.
+- The secure address is in `chordmaker/secure.py`, on the port after the one of the app. The certificate and its key are kept in the `secure` folder of this computer.
 
 ## Models, lyrics and jazz version
 
 - The list of models is in `chordmaker/models.py`. A test fails if a model is added without putting it there.
-- The lyrics are in `chordmaker/lyrics.py`: `writer.py` writes them from the separated voice, `placer.py` finds when each word sounds and `languages.py` recognizes the language. The two models do not come with the app: `weights.py` downloads them once into the `models` folder of your songs, in a fixed version and checking each file.
+- The lyrics are in `chordmaker/lyrics.py`: `writer.py` writes them from the separated voice, `placer.py` finds when each word sounds and `languages.py` recognizes the language. The two models do not come with the app: `weights.py` downloads them once into the `models` folder of this computer, in a fixed version and checking each file.
 - Each song keeps its lyrics in `lyrics.json`, and in `letters.npz` what was heard in the voice, so that a correction is placed at once.
 - The jazz version comes from rules of harmony written in `chordmaker/reharmony.py`, without a model. `ideas.py` adds the ideas that are not recommended by themselves, `opportunities.py` answers the questions of "Analysis" and `roles.py` tells what each chord does in its key.
 

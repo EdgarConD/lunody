@@ -18,7 +18,7 @@ sealed class Uninstaller
     // The last three are how the program knows its folder, so they go last: if something was open, this can be asked for again.
     static readonly string[] Shipped = ["frontend", "launcher", "licenses", "tests", "tools", ".gitattributes", ".gitignore", "LICENSE", "README.md", "README.en.md", "README.zh-CN.md", "docs", "iniciar.sh", "chordmaker", "pyproject.toml", "Harmoscope.exe"];
     // Next to the songs. One by one, because until version 0.41 that folder could be one that the person already had.
-    static readonly string[] Beside = [@"models\placer", @"models\writer", @"secure\certificate.pem", @"secure\key.pem", "other-devices"];
+    static readonly string[] Beside = [@"models\placer", @"models\writer", @"secure\certificate.pem", @"secure\key.pem", "other-devices", "written", "bands", "computer"];
 
     readonly string folder;
 
@@ -28,13 +28,16 @@ sealed class Uninstaller
         folder = app.Folder;
         Source = Directory.Exists(app.At(".git")) || File.Exists(app.At(".git"));
         Libraries = App.Libraries.Where(Directory.Exists).ToArray();
-        Songs = Libraries.SelectMany(Directory.GetDirectories).Count(IsSong);
+        Songs = Libraries.Concat(Libraries.SelectMany(Copies)).SelectMany(Directory.GetDirectories).Count(IsSong);
     }
 
     /// <summary>Whether this is where someone works on the code. Then the code stays.</summary>
     public readonly bool Source;
     public readonly string[] Libraries;
     public readonly int Songs;
+
+    /// <summary>The ones that stayed when the person chose another folder. What is in that one is never touched: other computers may use it.</summary>
+    static string[] Copies(string library) => Directory.Exists(Path.Combine(library, "before")) ? Directory.GetDirectories(Path.Combine(library, "before")) : [];
 
     static bool IsSong(string path) => File.Exists(Path.Combine(path, "song.json"));
 
@@ -58,6 +61,13 @@ sealed class Uninstaller
             if (songs && Directory.Exists(library))
                 foreach (var song in Directory.GetDirectories(library))
                     if (IsSong(song) || Regex.IsMatch(Path.GetFileName(song), "^[0-9a-f]{12}$")) Delete(song);
+            foreach (var copy in Copies(library))
+            {
+                if (songs)
+                    foreach (var song in Directory.GetDirectories(copy).Where(IsSong)) Delete(song);
+                DeleteEmpty(copy);
+            }
+            DeleteEmpty(Path.Combine(library, "before"));
             DeleteEmpty(library);
         }
         Settings.Forget();

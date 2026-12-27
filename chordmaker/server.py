@@ -19,12 +19,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
 from . import NAME, __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose
-from .analysis import analyse, hear_again, options
+from .analysis import analyse, fits, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, encode, has_video
 from .harmony import NO_CHORD, QUALITIES
-from .library import HEARD, new_chart
+from .library import new_chart
+from .moving import Mover
 from .network import allowed_host, lan_addresses
-from .store import HALF, Store, swap
+from .store import HALF, HEARD, Away, Store, swap
 from .translate import closest, language, tr
 from .work import Dropped, Work, breathe
 
@@ -105,10 +106,11 @@ def web_copy(source: Path) -> Path:
     return target
 
 
-def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = False) -> FastAPI:
+def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = False, home: Path | None = None) -> FastAPI:
+    """`data` has the songs, and `home` what is only of this computer, if it is another folder."""
     app = FastAPI(title=NAME, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.lan, app.state.secure = lan, secure  # whether other devices may come in, and by https. Door changes them while the app runs
-    store = app.state.store = Store(data)
+    store = app.state.store = Store(data, home)
     writing, hearing, parting, asking, work = Lock(), Lock(), Lock(), Lock(), Work()
     app.state.work = work
     voices: dict[str, Future] = {}  # the songs whose voice is being listened to, or waits for it
@@ -130,6 +132,10 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     async def missing(request, error):
         return JSONResponse({"detail": tr("Esa canción ya no está guardada.")}, 404)
 
+    @app.exception_handler(Away)
+    async def not_here(request, error):
+        return JSONResponse({"detail": str(error)}, 503)
+
     @app.exception_handler(Dropped)
     async def cancelled(request, error):
         return JSONResponse({"detail": tr("Se canceló antes de terminar. Puedes pedirlo otra vez cuando quieras.")}, 409)
@@ -146,8 +152,13 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
 
     @app.get("/api/models")
     def installed_models():
-        fetched = data / lyrics.WEIGHTS
+        fetched = store.home / lyrics.WEIGHTS
         return {"models": models.installed(fetched), "folders": {"app": str(models.HERE), "fetched": str(fetched)}}
+
+    @app.get("/api/library")
+    def shelf():
+        """`shared` is when the person chose the folder, and other computers may use it too."""
+        return {"folder": str(store.root), "shared": store.root != store.home}
 
     def add(asked: str, bring: Callable[[Path], tuple[Path, str]], voice: bool) -> dict:
         """A new song. `bring` puts the file in the folder of the song, and says where it is and what to call it. `asked` is the file or the link the person gave.
@@ -157,9 +168,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
 
     def bring_in(task: dict, bring: Callable[[Path], tuple[Path, str]], wishes: dict) -> dict:
         song_id = secrets.token_hex(6)
-        folder = store.folder(song_id)
-        folder.mkdir()
-        (folder / HALF).touch()
+        folder = store.begin(song_id)
         try:
             media, title = bring(folder)
             task["name"] = title
@@ -219,10 +228,10 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         if first >= last:
             raise HTTPException(422, tr("Ese tramo no está en la canción."))
         heard = store.folder(song_id) / HEARD
-        if not heard.is_file():
+        if not heard.is_file() or not fits(heard, song["beats"]):
             with hearing:  # opening a song and touching a chord can both ask before it is ready
-                if not heard.is_file():
-                    hear_again(heard.with_name(song["media"]), song, heard)
+                if not heard.is_file() or not fits(heard, song["beats"]):
+                    hear_again(store.recording(song), song, heard)
         return options(heard, first, last)
 
     def sung(song: dict) -> list[dict]:
@@ -243,7 +252,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
                 with work.listed("voice", "waiting", song=song_id) as task:
                     work.turn(task, soon)
                     with hearing:
-                        notes = melody.listen(found.with_name(song["media"]))
+                        notes = melody.listen(store.recording(song))
                     work.settle(task)
                     melody.keep(found, notes)
                 for old in OLD_MELODIES:
@@ -354,29 +363,29 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     @app.get("/api/songs/{song_id}/media")
     def media(song_id: str):
         song = store.load(song_id)
-        return FileResponse(store.folder(song_id) / song["media"])
+        return FileResponse(store.recording(song))
 
     @app.get("/api/songs/{song_id}/sound")
     def sound(song_id: str, rate: Annotated[int, Query(ge=8000, le=192000)], start: Annotated[int, Query(ge=0)],
               frames: Annotated[int, Query(ge=1, le=2_000_000)], semitones: Semitones = 0, voice: bool = True):
         """A stretch of the recording as plain samples, which the page plays by the same clock as the chords."""
-        media = store.folder(song_id) / store.load(song_id)["media"]
-        return Response(recordings.part(media if voice else without_voice(media), rate, start, frames, semitones), media_type="application/octet-stream")
+        media = store.recording(store.load(song_id))
+        return Response(recordings.part(media if voice else without_voice(song_id, media), rate, start, frames, semitones), media_type="application/octet-stream")
 
-    def without_voice(media: Path) -> Path:
+    def without_voice(song_id: str, media: Path) -> Path:
         """The first time it takes some seconds."""
-        band = media.with_name(BAND)
+        band = store.beside(song_id, BAND)
         if not band.is_file():
             with parting:
                 if not band.is_file():
-                    draft = media.with_name(f"draft-{BAND}")
+                    draft = band.with_name(f"draft-{BAND}")
                     encode(melody.band(media), melody.STEREO_RATE, draft)
                     swap(draft, band)
         return band
 
     @app.get("/api/songs/{song_id}/pdf")
     def chart(song_id: str, version: Literal["original", "jazz"] = "original", with_lyrics: Annotated[bool, Query(alias="lyrics")] = False):
-        lines = lyrics.kept(store.folder(song_id)).get("lines", []) if with_lyrics else []
+        lines = store.lyrics(song_id).get("lines", []) if with_lyrics else []
         if with_lyrics and not lines:
             raise HTTPException(422, tr("Esta canción todavía no tiene letra. Escríbela o pégala, o exporta el PDF sin ella."))
         if not lettering.writes("".join(text for line in lines for *_, text in line)):
@@ -403,6 +412,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
             raise HTTPException(422, tr("No se oye a nadie cantar en esta canción, así que no hay melodía que exportar."))
         return Response(midi.render(song, notes), media_type="audio/midi")
 
+    app.state.mover = Mover(store, writing, lambda: bool(at_work()))
     app.include_router(library.routes(store, writing, work, heard_so_far))
     app.include_router(lyrics.routes(desk))
 

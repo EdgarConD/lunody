@@ -183,6 +183,7 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 .actions .danger { border-top: 1px solid var(--line); border-radius: 0 0 4px 4px; }
 .fresh { position: relative; padding-top: 0.3rem; }
 .card .fresh { color: var(--accent); font-weight: 650; }
+.card .cloud { color: var(--soft); font-weight: 400; }
 .fresh button { padding: 0; border: 0; text-decoration: underline; text-underline-offset: 0.2em; }
 .add .drop {
   aspect-ratio: 1; min-height: 0; padding: 0.8rem; justify-items: center; text-align: center; background: var(--petrol); border-radius: 6px; overflow: hidden; gap: 0.5rem;

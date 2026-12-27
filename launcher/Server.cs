@@ -5,12 +5,19 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Text;
 using System.Web.Script.Serialization;
 
 namespace Harmoscope;
 
 /// <summary>Where another device opens the app. Without an address, there is no network.</summary>
 sealed record Devices(bool On, string? Address, string[] Others, string[] Code, string Problem);
+
+/// <summary>Where the songs are and where they usually would be, and the bytes of the copy that stayed there. It is fixed when who started the app chose the folder.</summary>
+sealed record Shelf(string Folder, string Usual, bool Fixed, long Before);
+
+/// <summary>What would happen with a folder the person chose: the songs that go there and the ones it already has. The problem is one word, or nothing.</summary>
+sealed record Plan(string Folder, int Songs, long Bytes, int There, string Problem);
 
 /// <summary>The app while it runs. window.py has the other end of the conversation.</summary>
 sealed class Server(App app, Action<string> log) : IDisposable
@@ -20,9 +27,15 @@ sealed class Server(App app, Action<string> log) : IDisposable
     bool leaving;
 
     public string? Url { get; private set; }
-    /// <summary>The folder of the songs.</summary>
-    public string Library { get; private set; } = "";
     public event Action? Opened;
+    public event Action<Shelf>? ShelfChanged;
+    public event Action<Plan>? Planned;
+    /// <summary>How much of the songs is copied, from 0 to 1.</summary>
+    public event Action<double>? Copying;
+    /// <summary>They could not be copied, and why.</summary>
+    public event Action<string>? NotCopied;
+    /// <summary>The folder of the songs is not there, and the usual one. The app waits for UseFolder.</summary>
+    public event Action<string, string>? Lost;
     public event Action<Devices>? DevicesChanged;
     /// <summary>Something else already answers at that address.</summary>
     public event Action<string>? Taken;
@@ -41,10 +54,22 @@ sealed class Server(App app, Action<string> log) : IDisposable
         process.BeginErrorReadLine();
     }
 
-    public void LetDevicesIn(bool yes)
+    public void LetDevicesIn(bool yes) => Tell(yes ? "devices on" : "devices off");
+    public void LookAt(string folder) => Tell("songs look " + folder);
+    public void TakeSongs(string folder) => Tell("songs take " + folder);
+    public void UseFolder(string folder) => Tell("songs use " + folder);
+    public void ForgetCopy() => Tell("songs clear");
+
+    void Tell(string request)
     {
-        try { process?.StandardInput.WriteLine(yes ? "devices on" : "devices off"); process?.StandardInput.Flush(); }
-        catch (IOException) { } // it has just ended, and Failed says so
+        try
+        {
+            if (process?.StandardInput.BaseStream is not { } requests) return;
+            var line = Encoding.UTF8.GetBytes(request + "\n"); // StandardInput would write a path in the old alphabet of the system
+            requests.Write(line, 0, line.Length);
+            requests.Flush();
+        }
+        catch (Exception problem) when (problem is IOException or InvalidOperationException) { } // it has just ended, and Failed says so
     }
 
     void Hear(string? line)
@@ -59,10 +84,15 @@ sealed class Server(App app, Action<string> log) : IDisposable
         }
         else if (said.TryGetValue("url", out var url))
         {
-            Library = (string)said["library"]!;
             Url = (string)url!;
             Opened?.Invoke();
         }
+        else if (said.TryGetValue("folder", out var folder)) ShelfChanged?.Invoke(new Shelf((string)folder!, (string)said["usual"]!, (bool)said["fixed"]!, Convert.ToInt64(said["before"])));
+        else if (said.TryGetValue("look", out var look))
+            Planned?.Invoke(new Plan((string)look!, (int)said["songs"]!, Convert.ToInt64(said["bytes"]), (int)said["there"]!, (string)said["problem"]!));
+        else if (said.TryGetValue("moving", out var share)) Copying?.Invoke((int)share! / 100.0);
+        else if (said.TryGetValue("unmoved", out var why)) NotCopied?.Invoke((string)why!);
+        else if (said.TryGetValue("lost", out var lost)) Lost?.Invoke((string)lost!, (string)said["usual"]!);
         else if (said.TryGetValue("devices", out var on))
         {
             string[] list(string name) => ((IEnumerable)said[name]!).Cast<string>().ToArray();

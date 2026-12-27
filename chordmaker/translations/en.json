@@ -365,5 +365,12 @@
   "atrevido": "bold",
   "la novena": "the ninth",
   "la oncena aumentada": "the sharp eleventh",
-  "la sexta o trecena": "the sixth or thirteenth"
+  "la sexta o trecena": "the sixth or thirteenth",
+  "No se encuentra la carpeta de tus canciones: {folder}. Comprueba que el disco esté conectado o que el programa de tu nube esté abierto.": "The folder of your songs cannot be found: {folder}. Check that the disk is connected or that the program of your cloud is open.",
+  "La grabación de esta canción todavía no llega a esta computadora. Espera a que tu nube termine de sincronizar.": "The recording of this song has not reached this computer yet. Wait for your cloud to finish syncing.",
+  "Esta canción está en la nube y no se pudo descargar. Comprueba tu conexión a internet.": "This song is in the cloud and could not be downloaded. Check your internet connection.",
+  "Esa carpeta es de Harmoscope o está dentro de la de tus canciones. Elige otra: {folder}": "That folder belongs to Harmoscope or is inside the one of your songs. Choose another: {folder}",
+  "No hay espacio para copiar tus canciones en {folder}": "There is no room to copy your songs to {folder}",
+  "No se puede escribir en esa carpeta: {folder}": "That folder cannot be written to: {folder}",
+  "Tus canciones están en {folder}": "Your songs are in {folder}"
 }

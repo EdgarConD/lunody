@@ -30,20 +30,22 @@ El README y estas guías están en español, inglés y chino. Al cambiar uno, ca
 ## Canciones, cola y enlaces
 
 - Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
+- La carpeta de las canciones se elige en la ventana; `chordmaker/place.py` recuerda cuál es y `moving.py` las copia. Lo que es solo de esta computadora se queda en la de siempre: los modelos, el certificado y `written/`, con lo último que escribió aquí de cada canción.
+- Las nubes se quedan con la versión que llega al final y pueden descartar la otra sin avisar. Por eso `song.json` y `lyrics.json` llevan en `hands` cuántas veces los escribió cada computadora. Si la versión de la carpeta no contaba con la última de aquí, `store.py` guarda la de aquí en `earlier/` con la marca `crossed` (`chordmaker/memory.py`). Lee y escribe esos dos archivos siempre con `Store`.
 - La cola está en `chordmaker/work.py`, y `GET /api/work` la cuenta junto con las letras en curso. Los archivos que la página aún no envía solo los conoce ella (`frontend/src/adding.ts`); `frontend/src/work.ts` junta las dos listas.
 - Los enlaces se descargan en `chordmaker/links.py`. Como cualquiera en tu red puede pegar uno, solo se conecta a direcciones públicas y solo abre formatos que no llevan a otros archivos.
 
 ## Voz y micrófono
 
-- "Sin voz" es la grabación menos la voz que separa `chordmaker/melody.py`. Se hace la primera vez que se pide y queda en `band.flac`, en la carpeta de la canción; se puede borrar.
+- "Sin voz" es la grabación menos la voz que separa `chordmaker/melody.py`. Se hace la primera vez que se pide y queda en `band.flac`, en la carpeta de la canción o, si elegiste otra carpeta, en `bands/` de esta computadora; se puede borrar.
 - El micrófono lo abre `frontend/src/singer.ts`, que también dibuja la línea. `tap.ts` toma el sonido con el mismo reloj de la canción, `listener.ts` lo escucha aparte de la página y `hearing.ts` empareja el volumen y separa la voz de la canción que entra por bocinas. Las notas las oye SwiftF0, una red pequeña escrita a mano en `pitch.ts`; `tools/pitch.c` es su parte lenta, compilada en `swiftf0.wasm`.
 - No actives `echoCancellation` ni `noiseSuppression`: están hechos para llamadas y borran la voz de quien canta sobre la canción, sobre todo en las notas largas.
-- La dirección segura está en `chordmaker/secure.py`, en el puerto siguiente al de la app. El certificado y su clave se guardan en la carpeta `secure` de tus canciones.
+- La dirección segura está en `chordmaker/secure.py`, en el puerto siguiente al de la app. El certificado y su clave se guardan en la carpeta `secure` de esta computadora.
 
 ## Modelos, letra y versión jazz
 
 - La lista de modelos está en `chordmaker/models.py`. Una prueba falla si se añade un modelo sin ponerlo ahí.
-- La letra está en `chordmaker/lyrics.py`: `writer.py` la escribe a partir de la voz separada, `placer.py` busca cuándo suena cada palabra y `languages.py` reconoce el idioma. Los dos modelos no vienen con la app: `weights.py` los descarga una vez en la carpeta `models` de tus canciones, en una versión fija y comprobando cada archivo.
+- La letra está en `chordmaker/lyrics.py`: `writer.py` la escribe a partir de la voz separada, `placer.py` busca cuándo suena cada palabra y `languages.py` reconoce el idioma. Los dos modelos no vienen con la app: `weights.py` los descarga una vez en la carpeta `models` de esta computadora, en una versión fija y comprobando cada archivo.
 - Cada canción guarda su letra en `lyrics.json`, y en `letters.npz` lo que se oyó en la voz, para que una corrección se coloque enseguida.
 - La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.
 

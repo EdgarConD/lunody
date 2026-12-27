@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, weights, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, weights, window, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -313,7 +313,7 @@ def test_a_bar_with_far_too_many_words_still_keeps_them_all():
 
 
 def test_the_pdf_carries_the_lyrics_if_asked(client, song):
-    url, kept = f"/api/songs/{song['id']}", client.app.state.store.folder(song["id"]) / lyrics.LYRICS
+    url, kept = f"/api/songs/{song['id']}", client.app.state.store.folder(song["id"]) / store.LYRICS
     before = kept.read_text("utf-8") if kept.is_file() else None
     try:
         kept.unlink(missing_ok=True)
@@ -1290,9 +1290,11 @@ def test_songs_saved_before_there_were_covers_get_theirs_once(tmp_path, short):
     client = TestClient(create_app(tmp_path), base_url="http://localhost")
     old = upload(client, short / "tagged.mp3")
     saved = tmp_path / old["id"] / "song.json"
-    before = {k: v for k, v in json.loads(saved.read_text("utf-8")).items() if k not in ("cover", "artist", "detected", "jazzLevel")}
+    before = {k: v for k, v in json.loads(saved.read_text("utf-8")).items() if k not in ("cover", "artist", "detected", "jazzLevel", "hands", "saved")}
     saved.write_text(json.dumps(before), "utf-8")
     (tmp_path / old["id"] / "cover.jpg").unlink()
+    shutil.rmtree(tmp_path / "written")
+    client = TestClient(create_app(tmp_path), base_url="http://localhost")
     first = listed(client, old["id"])
     assert first["cover"] is None and first["artist"] == "" and first["corrected"] is None and first["title"] == "tagged"
     assert client.get(f"/api/songs/{old['id']}").status_code == 200
@@ -1343,7 +1345,7 @@ def test_hearing_a_song_again_can_be_undone(client, short, tmp_path):
     assert [version["corrected"] for version in kept] == [0, 1] and kept[0]["moment"] > kept[1]["moment"]
     assert client.post(f"{url}/earlier/{kept[1]['moment']}").status_code == 200
     back = client.get(url).json()
-    changed = ("title", "artist", "revision")
+    changed = ("title", "artist", "revision", "hands", "saved")
     assert {k: v for k, v in back.items() if k not in changed} == {k: v for k, v in corrected.items() if k not in changed}
     assert (back["title"], back["artist"]) == ("Otro nombre", "Edy") and back["revision"] > fresh["revision"]
     assert (folder / "heard.npz").read_bytes() == b"mine"
@@ -1499,12 +1501,12 @@ def test_each_song_tells_what_there_is_of_it(client, short):
     (folder / "voice.json").write_text("[[0, 1, 58, 0]]")  # from an older version, so it will be heard again
     assert now() == ("none", "none")
     (folder / "voice-3.json").write_text("[]")
-    (folder / lyrics.LYRICS).write_text('{"source": "heard", "lines": []}')
+    (folder / store.LYRICS).write_text('{"source": "heard", "lines": []}')
     assert now() == ("silent", "silent")
     (folder / "voice-3.json").write_text("[[0, 1, 58, 0]]")
-    (folder / lyrics.LYRICS).write_text('{"source": "written", "lines": []}')  # a person took them out
+    (folder / store.LYRICS).write_text('{"source": "written", "lines": []}')  # a person took them out
     assert now() == ("ready", "none")
-    (folder / lyrics.LYRICS).write_text('{"source": "written", "lines": [[[0, 1, "la"]]]}')
+    (folder / store.LYRICS).write_text('{"source": "written", "lines": [[[0, 1, "la"]]]}')
     assert now() == ("ready", "written")
 
 
@@ -2018,8 +2020,9 @@ def test_the_window_opens_the_app_lets_devices_in_and_turns_it_off(tmp_path):
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, env={**os.environ, "CHORD_MAKER_DATA": str(tmp_path)})
     app = start()
     hear = lambda: json.loads(app.stdout.readline())
-    assert hear() == {"url": f"http://127.0.0.1:{port}", "library": str(tmp_path)}
+    assert hear() == {"url": f"http://127.0.0.1:{port}"}
     assert hear() == {"devices": False, "address": None, "others": [], "qr": [], "problem": ""}
+    assert hear() == {"folder": str(tmp_path), "usual": str(tmp_path), "fixed": True, "songs": 0, "before": 0}
     second = start()
     assert json.loads(second.communicate(timeout=60)[0]) == {"taken": f"http://127.0.0.1:{port}"}
     app.stdin.write("devices on\n")
@@ -2052,7 +2055,286 @@ def test_the_songs_move_to_the_folder_of_the_app_only_once_and_whole(tmp_path, m
     (own / "models").mkdir(parents=True)  # a folder of the person that is called the same
     assert place.brought(own, empty) == empty and own.is_dir() and not empty.exists()
     monkeypatch.setenv("CHORD_MAKER_DATA", str(tmp_path / "chosen"))
-    assert place.library() == tmp_path / "chosen"
+    assert place.home() == place.library(place.home()) == tmp_path / "chosen"
+
+
+def shelf_song(name, title="Una", chord=0, **more):
+    return {"id": name, "title": title, "duration": 1, "tempo": 100, "created": 1, "keys": [{"beat": 0, "tonic": 0, "mode": "major"}], "beats": [0.0, 0.5], "media": "source.mp3",
+            "chords": [{"beat": 0, "root": chord, "quality": "maj", "bass": None}], **more}
+
+
+def two_computers(tmp_path):
+    """Two that use the same folder. What the cloud service does with it, the tests do by hand."""
+    shared, name = tmp_path / "cloud", "a" * 12
+    (shared / name).mkdir(parents=True)
+    (shared / name / "source.mp3").write_bytes(b"sound")
+    first, second = (store.Store(shared, tmp_path / home) for home in ("pc", "mac"))
+    first.save(shelf_song(name))
+    second.load(name)
+    return first, second, shared / name / "song.json"
+
+
+def correct(shelf, chord):
+    song = shelf.load("a" * 12)
+    song["chords"][0]["root"] = chord
+    shelf.save({**song, "revision": song["revision"] + 1})
+    return song["revision"] + 1
+
+
+def roots(shelf):
+    now = shelf.load("a" * 12)
+    return now["chords"][0]["root"], [shelf.load_earlier("a" * 12, moment)["chords"][0]["root"] for moment in shelf.earlier("a" * 12)]
+
+
+def test_computers_that_take_turns_do_not_get_in_each_others_way(tmp_path):
+    first, second, _ = two_computers(tmp_path)
+    for chord, shelf in enumerate((second, first, first, second), 1):
+        correct(shelf, chord)
+        assert roots(first) == roots(second) == (chord, [])
+    assert store.Store(first.root, first.home).load("a" * 12)["chords"][0]["root"] == 4
+
+
+def test_nothing_is_lost_when_the_cloud_drops_one_of_two_corrections(tmp_path):
+    first, second, file = two_computers(tmp_path)
+    before = file.read_text("utf-8")
+    old = correct(first, 5)
+    file.write_text(before, "utf-8")  # the second computer has not heard of it
+    correct(second, 7)  # and what it writes arrives last
+    assert roots(first) == (7, [5]) and roots(second) == (7, [5])
+    assert first.load("a" * 12)["revision"] > old, "the open pages have to read it again"
+    assert first.list()[0]["crossed"] == 1
+    # Once is enough, also after opening the app again and going on.
+    again = store.Store(first.root, first.home)
+    assert roots(again) == (7, [5])
+    correct(again, 8)
+    assert roots(again) == roots(second) == (8, [5])
+    second.looked("a" * 12)
+    assert first.list()[0]["crossed"] == 0 and first.list()[0]["earlier"] == 1
+    again.bring_back("a" * 12, again.earlier("a" * 12)[0])
+    assert roots(again) == roots(second) == (5, [8])
+
+
+@pytest.mark.parametrize("name", ["song-EDGARD-PC.json", "song (1).json", "song 2.json", "song (conflicted copy 2026-12-27).json"])
+def test_the_copies_a_cloud_service_leaves_beside_become_earlier_versions(tmp_path, name):
+    first, second, file = two_computers(tmp_path)
+    before = file.read_text("utf-8")
+    correct(first, 5)
+    file.rename(file.with_name(name))
+    file.write_text(before, "utf-8")
+    correct(second, 7)
+    third = store.Store(first.root, tmp_path / "third")
+    assert roots(third) == (7, [5]) and not file.with_name(name).exists()
+    assert roots(first) == roots(second) == (7, [5])
+
+
+def test_a_correction_with_the_same_number_does_not_replace_another(tmp_path):
+    """The number of the open page is the same on both computers, but it stands for other chords."""
+    first, second, file = two_computers(tmp_path)
+    page = TestClient(create_app(first.root, home=first.home), base_url="http://localhost")
+    url = "/api/songs/" + "a" * 12
+    seen = page.get(url).json()
+    correct(second, 7)
+    change = {k: seen[k] for k in ("title", "keys", "chords")} | {"beatsPerBar": 4, "bars": [0], "revision": seen["revision"]}
+    assert page.put(url, json=change).status_code == 409
+    now = page.get(url).json()
+    assert now["revision"] > seen["revision"] and now["chords"][0]["root"] == 7
+    assert page.put(url, json={**change, "revision": now["revision"]}).status_code == 200
+
+
+def test_lyrics_corrected_on_two_computers_are_both_kept(tmp_path):
+    first, second, file = two_computers(tmp_path)
+    first.save_lyrics("a" * 12, {"source": "written", "lines": [[[0, 1, "uno"]]]})
+    before = (words := file.with_name("lyrics.json")).read_text("utf-8")
+    second.lyrics("a" * 12)
+    first.save_lyrics("a" * 12, {"source": "written", "lines": [[[0, 1, "dos"]]]})
+    words.write_text(before, "utf-8")
+    second.save_lyrics("a" * 12, {"source": "written", "lines": [[[0, 1, "tres"]]]})
+    assert first.lyrics("a" * 12)["lines"][0][0][2] == "tres" and len(first.crossed("a" * 12)) == 1
+    first.bring_back("a" * 12, first.earlier("a" * 12)[0])
+    assert second.lyrics("a" * 12)["lines"][0][0][2] == "dos"
+    assert json.loads((file.parent / "earlier" / str(second.earlier("a" * 12)[0]) / "lyrics.json").read_text("utf-8"))["lines"][0][0][2] == "tres"
+
+
+def test_a_song_that_another_computer_is_adding_is_left_alone(tmp_path):
+    """The news that it is whole may be on their way. Deleting it here would delete it there."""
+    first, second = store.Store(tmp_path / "cloud", tmp_path / "pc"), tmp_path / "mac"
+    folder = first.begin("b" * 12)
+    os.utime(folder / "half", (0, 0))
+    store.Store(tmp_path / "cloud", second)
+    assert folder.is_dir()
+    store.Store(tmp_path / "cloud", tmp_path / "pc")
+    assert not folder.exists()
+
+
+def test_what_the_cloud_has_not_brought_is_said_and_nothing_breaks(tmp_path, monkeypatch):
+    first, _, file = two_computers(tmp_path)
+    page = TestClient(create_app(first.root, home=first.home), base_url="http://localhost")
+    url = "/api/songs/" + "a" * 12
+    shutil.copytree(file.parent, file.parent.with_name("a" * 12 + " 2"))  # a folder that the service repeated
+    assert [s["id"] for s in page.get("/api/songs").json()] == ["a" * 12]
+    with monkeypatch.context() as cloud:
+        whole = Path.open
+        cloud.setattr(store, "away", lambda path: path.name == "source.mp3")
+        assert page.get("/api/songs").json()[0]["away"]
+        assert page.get(url + "/media").content == b"sound"  # reading it brings it
+
+        def offline(path, *how, **more):
+            if path.name == "source.mp3":
+                raise TimeoutError
+            return whole(path, *how, **more)
+        cloud.setattr(Path, "open", offline)
+        assert page.get(url + "/media").status_code == 503 and page.get(url).status_code == 200
+    file.with_name("source.mp3").unlink()
+    assert page.get(url + "/sound?rate=8000&start=0&frames=10").status_code == 503
+    first.root.rename(tmp_path / "gone")  # the disk was taken out
+    for path in ("/api/songs", url):
+        assert page.get(path).status_code == 503 and str(first.root) in page.get(path).json()["detail"]
+
+
+@pytest.fixture
+def usual(tmp_path, monkeypatch):
+    """The folders that this computer gives to the app, with two songs in the usual place."""
+    monkeypatch.delenv("CHORD_MAKER_DATA", raising=False)
+    monkeypatch.setattr(place, "own_folder", lambda: tmp_path / "own")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "person")
+    home = place.home()
+    app = create_app(home, home=home)
+    for name in ("a" * 12, "b" * 12):
+        (app.state.store.begin(name) / "source.mp3").write_bytes(b"sound" * 100)
+        app.state.store.save(shelf_song(name))
+        (home / name / "half").unlink()
+    (home / "models" / "writer").mkdir(parents=True)
+    return app
+
+
+def test_the_songs_are_taken_to_the_folder_of_a_cloud_and_a_copy_stays(tmp_path, usual):
+    shelf, mover, cloud = usual.state.store, usual.state.mover, tmp_path / "OneDrive"
+    (cloud / "Fotos").mkdir(parents=True)
+    correct(shelf, 3)
+    plan = mover.look(cloud)
+    assert (plan["look"], plan["songs"], plan["there"], plan["problem"]) == (str(cloud / "Harmoscope"), 2, 0, "") and plan["bytes"] > 1000
+    assert not (cloud / "Harmoscope").exists(), "looking changes nothing"
+    told = []
+    mover.take(cloud / "Harmoscope", told.append)
+    assert told[-1] == 1 and shelf.root == place.library(place.home()) == cloud / "Harmoscope"
+    assert sorted(p.name for p in cloud.iterdir()) == ["Fotos", "Harmoscope"] and len(shelf.list()) == 2 and roots(shelf) == (3, [])
+    assert not list(shelf.root.rglob("half")) and not list(shelf.root.rglob("*.tmp")) and not (shelf.root / "models").exists()
+    assert (shelf.home / "models" / "writer").is_dir() and store.songs_in(shelf.home) == []
+    assert mover.state()["songs"] == 2 and mover.state()["before"] > 1000
+    assert len(list(shelf.home.glob("before/*/*/song.json"))) == 2
+    assert mover.look(cloud)["problem"] == "same" and mover.look(shelf.root / ("a" * 12))["problem"] == "inside"
+    assert mover.look(Path(place.__file__).parent)["problem"] == "inside" and mover.look(tmp_path / "nowhere")["problem"] == "closed"
+    mover.clear()
+    assert mover.state()["before"] == 0 and len(shelf.list()) == 2
+
+
+def test_the_songs_come_back_and_the_shared_folder_stays_as_it_was(tmp_path, usual):
+    shelf, mover, cloud = usual.state.store, usual.state.mover, tmp_path / "cloud"
+    cloud.mkdir()
+    mover.take(Path(mover.look(cloud)["look"]), lambda share: None)
+    assert shelf.root == cloud, "an empty folder is used as it is"
+    correct(shelf, 4)
+    assert mover.look(shelf.home)["look"] == str(shelf.home)
+    mover.take(shelf.home, lambda share: None)
+    assert shelf.root == shelf.home == place.library(place.home()) and roots(shelf) == (4, []) and len(store.songs_in(cloud)) == 2
+    correct(shelf, 5)  # and the folder is chosen once more: the later correction wins there, and it is not a crossing
+    mover.take(cloud, lambda share: None)
+    assert roots(shelf) == (5, []) and len(shelf.list()) == 2
+
+
+def test_going_back_while_the_shared_folder_is_not_there_opens_the_copy_that_stayed(tmp_path, usual):
+    shelf, home, cloud = usual.state.store, usual.state.store.home, tmp_path / "cloud"
+    cloud.mkdir()
+    usual.state.mover.take(cloud, lambda share: None)
+    correct(shelf, 4)
+    cloud.rename(tmp_path / "gone")
+    elsewhere = create_app(tmp_path / "other", home=home).state
+    assert elsewhere.mover.state()["before"] == 0, "it is the only copy at hand, so nobody offers to delete it"
+    elsewhere.mover.clear()
+    told = []
+    with pytest.MonkeyPatch.context() as mouth:
+        mouth.setattr("chordmaker.window.say", lambda **message: told.append(message))
+        assert window.find_songs(io.StringIO(f"songs use {home}\n"), home) == home
+    assert told == [{"lost": str(cloud), "usual": str(home)}]
+    again = create_app(home, home=home).state
+    assert len(again.store.list()) == 2 and again.mover.state()["before"] == 0
+    assert roots(again.store) == (0, [4]), "what this computer corrected in that folder is offered too"
+    (tmp_path / "gone").rename(cloud)
+    again.mover.take(cloud, lambda share: None)
+    assert len(again.store.list()) == 2 and roots(again.store)[0] == 4
+
+
+def test_a_second_computer_joins_the_folder_with_its_own_songs(tmp_path, usual):
+    cloud, name = tmp_path / "cloud", "a" * 12
+    other = store.Store(cloud, tmp_path / "mac")
+    (cloud / name).mkdir()
+    (cloud / name / "source.mp3").write_bytes(b"other")
+    other.save(shelf_song(name, chord=9))  # both had a copy of the same song, and each corrected its own
+    (cloud / ("c" * 12)).mkdir()
+    other.save(shelf_song("c" * 12))
+    plan = usual.state.mover.look(cloud)
+    assert (plan["songs"], plan["there"]) == (2, 2)
+    usual.state.mover.take(cloud, lambda share: None)
+    assert len(other.list()) == 3 and roots(other) == (9, [0]) == roots(usual.state.store)
+    assert (cloud / name / "source.mp3").read_bytes() == b"other"
+
+
+def test_a_copy_that_fails_changes_nothing(tmp_path, usual, monkeypatch):
+    shelf, cloud = usual.state.store, tmp_path / "cloud"
+    cloud.mkdir()
+    with monkeypatch.context() as broken:
+        broken.setattr("chordmaker.moving.filecmp.cmp", lambda *_, **more: False)
+        with pytest.raises(OSError):
+            usual.state.mover.take(cloud, lambda share: None)
+    assert shelf.root == shelf.home == place.library(place.home()) and len(shelf.list()) == 2 and store.songs_in(cloud) == []
+    usual.state.mover.take(cloud, lambda share: None)
+    assert len(store.Store(cloud, tmp_path / "mac").list()) == 2
+
+
+def test_what_is_corrected_or_deleted_during_the_copy_counts(tmp_path, usual):
+    shelf, cloud = usual.state.store, tmp_path / "cloud"
+    cloud.mkdir()
+
+    def meanwhile(share):
+        if share == 1 and not (shelf.home / "done").exists():
+            (shelf.home / "done").touch()
+            correct(shelf, 6)
+            shelf.delete("b" * 12)
+    usual.state.mover.take(cloud, meanwhile)
+    assert roots(shelf) == (6, []) and [s["id"] for s in shelf.list()] == ["a" * 12]
+
+
+def test_the_window_changes_the_folder_and_says_when_it_is_not_there(tmp_path):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    env = {**os.environ, "HOME": str(tmp_path / "person"), "XDG_DATA_HOME": str(tmp_path / "own")}
+    env.pop("CHORD_MAKER_DATA", None)
+
+    def start():
+        return subprocess.Popen([sys.executable, "-m", "chordmaker", "--window", "--no-browser", "--port", str(port)], text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=env)
+
+    def ask(app, line, until):
+        if line:
+            app.stdin.write(line + "\n")
+            app.stdin.flush()
+        while until not in (said := json.loads(app.stdout.readline())):
+            pass
+        return said
+    disk, app = tmp_path / "Disco ñ", start()
+    disk.mkdir()
+    usual = ask(app, "", "folder")["usual"]
+    assert ask(app, f"songs look {disk}", "look") == {"look": str(disk), "songs": 0, "bytes": 0, "there": 0, "problem": ""}
+    assert ask(app, f"songs take {disk}", "folder")["folder"] == str(disk)
+    app.stdin.close()
+    assert app.wait(10) == 0
+    disk.rename(tmp_path / "taken out")
+    app = start()
+    assert ask(app, "", "lost") == {"lost": str(disk), "usual": usual}
+    assert not disk.exists(), "an empty library must not take its place"
+    assert ask(app, f"songs use {tmp_path / 'taken out'}", "folder")["folder"] == str(tmp_path / "taken out")
+    app.stdin.close()
+    app.wait(10)
 
 
 @pytest.mark.parametrize("folder, book, known, used", [
