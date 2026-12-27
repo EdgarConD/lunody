@@ -222,7 +222,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         if not heard.is_file():
             with hearing:  # opening a song and touching a chord can both ask before it is ready
                 if not heard.is_file():
-                    hear_again(heard.with_name(song["media"]), song["beats"], heard)
+                    hear_again(heard.with_name(song["media"]), song, heard)
         return options(heard, first, last)
 
     def sung(song: dict) -> list[dict]:

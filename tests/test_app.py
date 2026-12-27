@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, network, notes, opportunities, pdf, place, placer, refine, reharmony, secure, store, text, translate, transpose, underlay, weights, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, weights, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -511,11 +511,55 @@ def test_a_clear_root_over_its_third_is_an_inversion():
     loud[:, [10, 37, 41, 44]] = 1  # Bb in the bass, Db, F and Ab
     loud[1, 42] = 1  # and Gb on the second beat
     low = notes.bass_log_probs(loud)
-    assert list(chords.favour_inversions(scores, notes.on_the_third(loud, low)).argmax(1)) == [b_flat_minor, g_flat]
+    assert list(chords.favour_inversions(scores, notes.on_the_third(loud, low), np.zeros((2, 12))).argmax(1)) == [b_flat_minor, g_flat]
     loud[1, [10, 13]] = 0, 1  # with Db in the bass it is not an inversion over its third
     low = notes.bass_log_probs(loud)
-    assert chords.favour_inversions(scores, notes.on_the_third(loud, low)).argmax(1)[1] == b_flat_minor
+    assert chords.favour_inversions(scores, notes.on_the_third(loud, low), np.zeros((2, 12))).argmax(1)[1] == b_flat_minor
     assert not notes.on_the_third(loud, None).any()
+
+
+def test_a_clear_minor_seventh_stays_when_the_melody_sings_its_sixth():
+    b_flat_minor, g_flat = 10 * 14 + chords.QUALITIES.index("min7"), 6 * 14 + chords.QUALITIES.index("maj7")
+    scores = np.full((3, 170), -8.0)
+    scores[0, [b_flat_minor, g_flat]] = np.log([0.9, 0.05])
+    scores[1, [b_flat_minor, g_flat]] = np.log([0.5, 0.4])  # not sure
+    scores[2, [b_flat_minor, g_flat]] = np.log([0.9, 0.05])
+    loud = np.zeros((3, 84))
+    loud[:, [10, 37, 41, 42]] = 1  # Bb in the bass, Db, F and Gb
+    loud[2, 37] = 0.5  # sure, but the Db hardly sounds
+    minor = chords.clearly_minor(scores, notes.heard_notes(loud))
+    named = chords.favour_inversions(scores, notes.on_the_third(loud, notes.bass_log_probs(loud)), minor).argmax(1)
+    assert list(named) == [b_flat_minor, g_flat, g_flat]
+
+
+def pushed_song(early):
+    """Eight bars of C and F, two beats each. In the bars of `early`, F is heard from the "and" of the second beat."""
+    c, f = chords.QUALITIES.index("maj"), 5 * 14 + chords.QUALITIES.index("maj")
+    halves = np.full((64, 170), -8.0)
+    for bar in range(8):
+        change = 8 * bar + (3 if bar in early else 4)
+        halves[8 * bar:change, c] = halves[change:8 * bar + 8, f] = -0.1
+    first, second = halves[::2], halves[1::2]
+    whole = np.logaddexp(first, second) - np.log(2)
+    whole[[4 * bar + 1 for bar in early], f] += 0.1  # the new chord is the one that stands out
+    return whole, first, second
+
+
+def test_a_chord_that_usually_comes_early_is_written_on_its_beat():
+    starts = lambda scores: [c["beat"] for c in analysis.chart(scores)]
+    bars = list(range(0, 32, 4))
+    on_the_beat = list(range(0, 32, 2))
+    scores, first, second = pushed_song(range(8))
+    assert starts(scores) != on_the_beat
+    assert starts(rhythm.without_what_comes_early(scores, first, second, bars, 4)) == on_the_beat
+    scores, first, second = pushed_song([5, 6])  # twice in a song is not a habit
+    assert np.array_equal(rhythm.without_what_comes_early(scores, first, second, bars, 4), scores)
+
+
+def test_beats_before_the_first_bar_count_back_from_it():
+    assert list(rhythm.places_in_bar(8, [1, 5], 4)) == [3, 0, 1, 2, 3, 0, 1, 2]
+    assert list(rhythm.places_in_bar(3, [], 4)) == [0, 1, 2]
+    assert rhythm.in_halves([0.0, 1.0], 3.0) == [0.0, 0.5, 1.0, 2.0]
 
 
 def test_a_suspended_chord_without_its_fifth_is_a_slash_chord():

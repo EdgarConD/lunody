@@ -91,7 +91,7 @@ Measured by beat on 60 guitar recordings from [GuitarSet](https://zenodo.org/rec
 
 The root is right 84% of the time. In two ballads with a band, corrected by ear by a musician, the root was right 89% and 85% of the time, and the exact chord 71% and 62%, not counting tensions.
 Diminished and augmented chords could only be measured with generated songs: it recognizes more than half.
-It easily misses passing chords that last one beat, and it does not look for half-beat ones: you add them by hand. The only tensions it writes are 7b9 and 7#5, when they sound clear; the others you add by hand.
+It easily misses passing chords that last one beat, and it does not look for half-beat ones: you add them by hand. When a song often brings its chords in half a beat early, as much soul and R&B does, the app notices and writes them on the beat they belong to. The only tensions it writes are 7b9 and 7#5, when they sound clear; the others you add by hand.
 
 A bass other than the root (`F#/A#`) is only looked for when there is a low instrument, and it misses many.
 In four songs it found 56%, 61%, 67% and 75% of the time that a musician had marked, not counting the bars still to be confirmed.

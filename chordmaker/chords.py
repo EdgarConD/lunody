@@ -17,6 +17,8 @@ CHANGE_COST = 1.0
 FOREIGN_NOTE_COST = 0.5  # for each chord note outside the key; at 2 it starts to erase real borrowed chords
 COLOURFUL = ("dim", "dim7", "aug")  # these leave the key on purpose
 NOT_MINOR = 4.0
+SURELY_MINOR = 0.7  # the network's own probability of the minor chord. From 0.2 less, it starts to count
+ITS_OWN_THIRD = 0.6  # how loud the third of the minor chord is, against the note that would make it an inversion
 BASS_IN_OPTIONS = 1.5  # weight of the low notes among the options: most corrections change the bass
 BASS_CHANGE_COST = 0.3  # a bass that walks under a held chord, as in Bm Bm/A
 # Cost of a bass other than the root: once when it starts, and again on every beat it lasts.
@@ -72,13 +74,22 @@ def favour_suspended(log_probs: np.ndarray, suspended: np.ndarray) -> np.ndarray
     return out - np.logaddexp.reduce(out, axis=1, keepdims=True)
 
 
-def favour_inversions(log_probs: np.ndarray, on_the_third: np.ndarray) -> np.ndarray:
-    """The network often hears Gb/Bb as Bbm7. A clear Gb over that bass settles it."""
+def favour_inversions(log_probs: np.ndarray, on_the_third: np.ndarray, minor: np.ndarray) -> np.ndarray:
+    """The network often hears Gb/Bb as Bbm7. A clear Gb over that bass settles it, unless Bbm7 was clear too:
+    then the Gb is a note of the melody or of the strings."""
     out = log_probs.copy()
     for root in range(12):
         for quality in ("min", "min7"):
-            out[:, root * 14 + QUALITIES.index(quality)] -= NOT_MINOR * on_the_third[:, root]
+            out[:, root * 14 + QUALITIES.index(quality)] -= NOT_MINOR * on_the_third[:, root] * (1 - minor[:, root])
     return out - np.logaddexp.reduce(out, axis=1, keepdims=True)
+
+
+def clearly_minor(log_probs: np.ndarray, heard: np.ndarray) -> np.ndarray:
+    """From 0 to 1 for each beat and root: how sure the network is of its minor chord, when the third of that chord sounds."""
+    roots = np.arange(12)
+    sure = sum(np.exp(log_probs[:, roots * 14 + QUALITIES.index(quality)]) for quality in ("min", "min7"))
+    third, sixth = heard[:, (roots + 3) % 12], heard[:, (roots + 8) % 12]
+    return np.clip((sure - SURELY_MINOR) * 5 + 1, 0, 1) * (third >= ITS_OWN_THIRD * sixth)
 
 
 def favour_key(log_probs: np.ndarray, keys: list[dict]) -> np.ndarray:

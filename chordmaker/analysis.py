@@ -4,11 +4,11 @@ from threading import Lock
 
 import numpy as np
 
-from . import notes
+from . import notes, rhythm
 from .audio import SAMPLE_RATE, decode, tuning_of
 from .beats import BeatTracker
-from .chords import (ChordRecognizer, decode as decode_chords, favour_inversions, favour_key, favour_suspended, label, likeliest,
-                     per_beat)
+from .chords import (ChordRecognizer, clearly_minor, decode as decode_chords, favour_inversions, favour_key, favour_suspended,
+                     label, likeliest, per_beat)
 from .harmony import detect_keys
 from .refine import Refiner, blend
 from .work import breathe
@@ -38,7 +38,7 @@ def analyse(path: Path, heard: Path | None = None) -> dict:
     with _lock:  # one song at a time keeps memory and processor use low
         tracker, _, _ = models()
         beats, bars, per_bar = tracker.track(samples)
-    scores, low, loud = hear(samples, beats, tuning)
+    scores, low, loud = hear(samples, beats, bars, per_bar, tuning)
     if heard:
         keep(heard, scores, low)
     chords = notes.alter_dominants(notes.name_slash_chords(chart(scores, low), loud), loud)
@@ -53,25 +53,35 @@ def analyse(path: Path, heard: Path | None = None) -> dict:
     }
 
 
-def hear(samples: np.ndarray, beats: list[float], tuning: float) -> tuple[np.ndarray, np.ndarray | None, np.ndarray]:
+def hear(samples: np.ndarray, beats: list[float], bars: list[int], per_bar: int, tuning: float) -> tuple[np.ndarray, np.ndarray | None, np.ndarray]:
     """How well each chord and each bass note fits every beat, and how loud each note is."""
     with _lock:
-        _, recognizer, refiner = models()
-        scores = per_beat(recognizer.log_probs(samples, tuning), beats)
+        _, recognizer, _ = models()
+        opinion = recognizer.log_probs(samples, tuning)
     breathe()
-    loud = notes.loudness(samples, beats, tuning)
+    levels = notes.levels(samples, tuning)
     breathe()
-    low = notes.favour_walking_bass(notes.bass_log_probs(loud))
-    scores = blend(refiner(scores, loud), favour_suspended(scores, notes.suspended(loud)))
-    scores = favour_inversions(scores, notes.on_the_third(loud, low))
+    loud = notes.on_beats(levels, beats)
+    scores, low = weigh(per_beat(opinion, beats), loud)
     keys = detect_keys(chart(scores, low), len(beats))
-    return favour_key(scores, keys), low, loud
+    scores = favour_key(scores, keys)
+    halves = rhythm.in_halves(beats, len(samples) / SAMPLE_RATE)
+    first, second = (favour_key(weigh(per_beat(opinion, halves)[half::2], notes.on_beats(levels, halves)[half::2])[0], keys) for half in (0, 1))
+    return rhythm.without_what_comes_early(scores, first, second, bars, per_bar), low, loud
 
 
-def hear_again(path: Path, beats: list[float], heard: Path) -> None:
+def weigh(opinion: np.ndarray, loud: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
+    """The chords as BTC hears them, corrected with the notes that sound. And the bass."""
+    refiner = models()[2]
+    low = notes.favour_walking_bass(notes.bass_log_probs(loud))
+    scores = blend(refiner(opinion, loud), favour_suspended(opinion, notes.suspended(loud)))
+    return favour_inversions(scores, notes.on_the_third(loud, low), clearly_minor(opinion, notes.heard_notes(loud))), low
+
+
+def hear_again(path: Path, song: dict, heard: Path) -> None:
     """For songs analysed before version 0.9, which kept only the chart."""
     samples = decode(path)
-    scores, low, _ = hear(samples, beats, tuning_of(samples))
+    scores, low, _ = hear(samples, song["beats"], song["bars"], song["beatsPerBar"], tuning_of(samples))
     keep(heard, scores, low)
 
 

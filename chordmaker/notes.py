@@ -24,12 +24,20 @@ HEARD_NINTH = 0.15
 
 def loudness(samples: np.ndarray, beats: list[float], tuning: float = 0.0) -> np.ndarray:
     """How loud each note is on each beat."""
+    return on_beats(levels(samples, tuning), beats)
+
+
+def levels(samples: np.ndarray, tuning: float = 0.0) -> np.ndarray:
+    """How loud each note is, moment by moment."""
     import librosa  # slow to import, so only when a song is analysed
 
     thirds = np.abs(librosa.cqt(samples, sr=SAMPLE_RATE, hop_length=HOP, fmin=C1 * 2 ** (tuning / 12),
                                 n_bins=NOTES * 3, bins_per_octave=36)).T
     # Each note takes the strongest of its three bins, so slightly mistuned recordings still count.
-    notes = np.sqrt(np.maximum.reduce([thirds[:, 1::3], 0.9 * thirds[:, 0::3], 0.9 * thirds[:, 2::3]]))
+    return np.sqrt(np.maximum.reduce([thirds[:, 1::3], 0.9 * thirds[:, 0::3], 0.9 * thirds[:, 2::3]]))
+
+
+def on_beats(notes: np.ndarray, beats: list[float]) -> np.ndarray:
     edges = [int(t * SAMPLE_RATE / HOP) for t in beats] + [len(notes)]
     last = len(notes) - 1
     return np.array([notes[min(a, last): max(min(a, last) + 1, b)].mean(0) for a, b in zip(edges, edges[1:])])

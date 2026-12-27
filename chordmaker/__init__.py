@@ -2,4 +2,4 @@
 NAME = "Harmoscope"
 REPOSITORY = "github.com/EdgarConD/harmoscope"
 DONATIONS = "ko-fi.com/edgarcond"
-__version__ = "0.43.1"
+__version__ = "0.43.2"

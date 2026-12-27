@@ -91,7 +91,7 @@ Medido por pulso con 60 grabaciones de guitarra de [GuitarSet](https://zenodo.or
 
 La nota raíz es correcta el 84 % del tiempo. En dos baladas con banda, corregidas de oído por un músico, el 89 % y el 85 % en la raíz, y el 71 % y el 62 % en el acorde exacto, sin contar las tensiones.
 Los dim y aug solo se pudieron medir con canciones generadas: reconoce más de la mitad.
-Los acordes de paso que duran un pulso se le escapan con facilidad, y los de medio pulso no los busca: se añaden a mano. De las tensiones solo escribe 7b9 y 7#5, cuando suenan claras; las demás se añaden a mano.
+Los acordes de paso que duran un pulso se le escapan con facilidad, y los de medio pulso no los busca: se añaden a mano. Si una canción suele adelantar medio pulso los acordes, como en mucho soul y R&B, la app lo nota y los escribe en el pulso al que pertenecen. De las tensiones solo escribe 7b9 y 7#5, cuando suenan claras; las demás se añaden a mano.
 
 El bajo distinto de la raíz (`F#/A#`) solo se busca cuando hay un instrumento grave, y se le escapan muchos.
 En cuatro canciones encontró el 56 %, el 61 %, el 67 % y el 75 % del tiempo que un músico había marcado, sin contar los compases por confirmar.
