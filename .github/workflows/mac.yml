@@ -1,0 +1,49 @@
+# Makes Harmoscope.dmg and tries it on a Mac with each processor.
+name: Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac-app]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache@v6
+        with:
+          path: build/mac/ffmpeg-*
+          key: ffmpeg-${{ hashFiles('mac/build.sh') }}
+      - run: bash mac/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Harmoscope
+          path: build/Harmoscope.dmg
+          compression-level: 0
+          retention-days: 5
+      - run: bash mac/try.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-apple
+          path: build/shots
+          retention-days: 5
+  intel:
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Harmoscope
+          path: build
+      - run: bash mac/try.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-intel
+          path: build/shots
+          retention-days: 5

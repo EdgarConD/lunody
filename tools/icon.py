@@ -1,4 +1,4 @@
-"""Draws launcher/icon.ico, the mark of Harmoscope in the sizes Windows asks for. Needs Pillow."""
+"""Draws launcher/icon.ico and mac/icon.icns, the mark of Harmoscope in the sizes Windows and the Mac ask for. Needs Pillow."""
 import io
 import struct
 from pathlib import Path
@@ -38,7 +38,12 @@ def main():
     for size, picture in zip(sizes, pictures):
         head += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(picture), at)
         at += len(picture)
-    (Path(__file__).parents[1] / "launcher" / "icon.ico").write_bytes(head + b"".join(pictures))
+    root = Path(__file__).parents[1]
+    (root / "launcher" / "icon.ico").write_bytes(head + b"".join(pictures))
+    # On a Mac the icons leave room around, for their shadow.
+    whole = Image.new("RGBA", (1024, 1024))
+    whole.paste(mark(824), (100, 100))
+    whole.save(root / "mac" / "icon.icns")
 
 
 if __name__ == "__main__":
