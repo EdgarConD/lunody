@@ -65,7 +65,7 @@ The app is in Spanish, English and Simplified Chinese, in light and in dark.
 ## How to open it
 
 - **Windows 10 or 11:** download the project with the green **Code** button, "Download ZIP", unzip it and double-click `Harmoscope.exe`. The first time it tells you what it is going to download (about 190 MB: Python and the packages that analyse the audio) and keeps it inside that same folder, without administrator rights. When it is ready, "Open in the browser" opens the app. Harmoscope stays on as long as that window is open.
-- **Mac or Linux:** `./iniciar.sh`, with [Python](https://www.python.org/downloads/) 3.10 or later.
+- **Mac or Linux:** install [Python 3.13](https://www.python.org/downloads/), not a newer one, because some packages take a while to reach each version. Download the project as on Windows, open the Terminal in its folder and type `sh iniciar.sh`. The first time it downloads the packages; then it opens the app in the browser.
 
 On the computer the address is <http://127.0.0.1:8765>.
 
@@ -152,7 +152,8 @@ The rest, from the interface to the models, is in the [development notes](docs/d
 - Pitch of the voice: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
 - Note of whoever sings into the microphone: [SwiftF0](https://github.com/lars76/swift-f0), Lars Nieradzik (MIT).
 - Lyrics: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), converted by [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Moment of each word: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), converted by [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). They are downloaded separately.
+- Reading audio and video: [FFmpeg](https://ffmpeg.org/) (GPL). It does not come with the project: [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) downloads it during installation.
 - Sounds of the chords: the grand piano is [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), by Alexander Holm (CC BY 3.0); the others come from the FluidR3 bank, by Frank Wen (MIT).
 - Fonts: Archivo (OFL), DejaVu and [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), trimmed to the regular weight and the characters needed.
 
-The code of Harmoscope is under the MIT license. The licenses of everything else are in `licenses/`.
+The code of Harmoscope is under the MIT license. The licenses of everything else are in `licenses/`. Several models learned from copyrighted music or from data that does not allow commercial use; that music is not included here, and the "Models" button of the app tells what is known about each one.

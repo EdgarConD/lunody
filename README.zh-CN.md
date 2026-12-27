@@ -65,7 +65,7 @@
 ## 如何打开
 
 - **Windows 10 或 11：** 点击绿色的 **Code** 按钮，选择 "Download ZIP" 下载项目，解压后双击 `Harmoscope.exe`。第一次运行时，它会说明要下载什么（约 190 MB：Python 和分析音频所需的软件包），并保存在同一个文件夹里，不需要管理员权限。准备好后，点击“在浏览器中打开”即可使用。只要那个窗口开着，Harmoscope 就一直在运行。
-- **Mac 或 Linux：** 运行 `./iniciar.sh`，需要 [Python](https://www.python.org/downloads/) 3.10 或更高版本。
+- **Mac 或 Linux：** 安装 [Python 3.13](https://www.python.org/downloads/)，不要用更新的版本，因为有些软件包要过一段时间才支持新版本。像在 Windows 上那样下载项目，在它的文件夹中打开终端，输入 `sh iniciar.sh`。第一次运行时会下载软件包，然后在浏览器中打开应用。
 
 在电脑上，地址是 <http://127.0.0.1:8765>。
 
@@ -152,7 +152,8 @@ python -m chordmaker --no-browser
 - 人声音高：[FCPE](https://github.com/CNChTu/FCPE)（MIT）。
 - 麦克风演唱的音高：[SwiftF0](https://github.com/lars76/swift-f0)，Lars Nieradzik（MIT）。
 - 歌词：[Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR)（Apache 2.0），转换者：[craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged)。每个词的时间：[Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M（Apache 2.0），转换者：[OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx)。两者需另行下载。
+- 读取音频和视频：[FFmpeg](https://ffmpeg.org/)（GPL）。它不包含在本项目中，安装时由 [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) 下载。
 - 和弦音色：三角钢琴是 Alexander Holm 的 [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html)（CC BY 3.0）；其余来自 Frank Wen 的 FluidR3 音色库（MIT）。
 - 字体：Archivo（OFL）、DejaVu 和 [Noto Sans](https://github.com/notofonts/noto-cjk)（OFL），后者裁剪为常规字重和所需字符。
 
-Harmoscope 的代码采用 MIT 许可证。其他部分的许可证在 `licenses/` 中。
+Harmoscope 的代码采用 MIT 许可证。其他部分的许可证在 `licenses/` 中。有几个模型是用受版权保护的音乐或不允许商业使用的数据训练的；这些音乐不包含在这里，应用中的“模型”按钮说明了每个模型的已知情况。

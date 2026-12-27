@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import shutil
 import socket
 import ssl
 import subprocess
@@ -1731,10 +1732,10 @@ def test_more_words_than_time_share_it():
 
 
 def test_what_was_heard_is_cut_into_lines():
-    said = lyrics.units("menos de medio metro de ti, no encuentro las palabras y ya no sé qué decir. tú.")
+    said = lyrics.units("siete barcos de papel azul, la tarde se queda quieta y yo me pongo a contar. mar.")
     words = [(i * 0.4, i * 0.4 + 0.3, word) for i, word in enumerate(said)]
     lines = ["".join(text for *_, text in line) for line in lyrics.verses(words)]
-    assert lines[0] == "Menos de medio metro de ti" and lines[-1] == "Tú"
+    assert lines[0] == "Siete barcos de papel azul" and lines[-1] == "Mar"
     assert max(map(len, lines)) <= lyrics.WIDE
     late = lyrics.verses([(0, 0.3, "uno "), (3, 3.3, "dos "), (4.5, 5, "tres "), (6.5, 7, "cuatro")])
     assert lyrics.lit(late) == [[[0, 0.6, "Uno"]], [[3, 3.6, "Dos "], [4.5, 5.3, "tres"]], [[6.5, 7.3, "Cuatro"]]]
@@ -2078,3 +2079,28 @@ def test_each_page_gets_its_language(client, song, tongue, title, key):
         assert bool(re.search("[\u4e00-\u9fff]", one)) == (tongue == "zh")
     assert title in written and key in written
     assert (b"NotoSansSC" in get(url + "/pdf").content) == (tongue == "zh")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Harmoscope.exe does this on Windows")
+@pytest.mark.parametrize("version, fits", [("3.9", False), ("3.10", True), ("3.13", True), ("3.15", False)])
+def test_the_script_only_starts_with_a_python_that_has_the_packages(tmp_path, version, fits):
+    root = Path(__file__).parent.parent
+    for name in ("iniciar.sh", "pyproject.toml"):
+        (tmp_path / name).write_bytes((root / name).read_bytes())
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    for name in ("cat", "cksum", "dirname", "sed", "uname"):
+        (tools / name).symlink_to(shutil.which(name))
+    fake = tools / "python3"  # answers as that version, and only notes down what it is asked to install
+    fake.write_text(f'''#!{sys.executable}
+import sys
+sys.version_info = ({version.replace(".", ", ")}, 0)
+if sys.argv[1] == "-c":
+    sys.platform = "linux"
+    exec(sys.argv[2])
+sys.exit("asked for " + " ".join(sys.argv[1:]))
+''', "utf-8")
+    fake.chmod(0o755)
+    said = subprocess.run([shutil.which("sh"), str(tmp_path / "iniciar.sh")], env={"PATH": str(tools)}, capture_output=True, text=True)
+    assert said.returncode == 1
+    assert ("asked for -m venv" in said.stderr) == fits and ("Python 3.13" in said.stdout) != fits

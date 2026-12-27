@@ -65,7 +65,7 @@ La app está en español, inglés y chino simplificado, en claro y en oscuro.
 ## Cómo abrirlo
 
 - **Windows 10 u 11:** descarga el proyecto en el botón verde **Code**, "Download ZIP", descomprímelo y haz doble clic en `Harmoscope.exe`. La primera vez dice qué va a descargar (unos 190 MB: Python y los paquetes que analizan el audio) y lo guarda dentro de esa misma carpeta, sin permisos de administrador. Cuando está listo, "Abrir en el navegador" abre la app. Harmoscope sigue encendido mientras esa ventana esté abierta.
-- **Mac o Linux:** `./iniciar.sh`, con [Python](https://www.python.org/downloads/) 3.10 o posterior.
+- **Mac o Linux:** instala [Python 3.13](https://www.python.org/downloads/), no uno más nuevo, porque algunos paquetes tardan en llegar a cada versión. Descarga el proyecto como en Windows, abre la Terminal en su carpeta y escribe `sh iniciar.sh`. La primera vez descarga los paquetes; después abre la app en el navegador.
 
 En la computadora la dirección es <http://127.0.0.1:8765>.
 
@@ -152,7 +152,8 @@ Lo demás, desde la interfaz hasta los modelos, está en las [notas de desarroll
 - Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
 - Nota de quien canta en el micrófono: [SwiftF0](https://github.com/lars76/swift-f0), Lars Nieradzik (MIT).
 - Letra: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), convertido por [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Momento de cada palabra: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), convertido por [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). Se descargan aparte.
+- Lectura de audio y video: [FFmpeg](https://ffmpeg.org/) (GPL). No viene con el proyecto: lo descarga [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) al instalar.
 - Sonidos de los acordes: el piano de cola es [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), de Alexander Holm (CC BY 3.0); los demás salen del banco FluidR3, de Frank Wen (MIT).
 - Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada al peso normal y a los caracteres necesarios.
 
-El código de Harmoscope tiene licencia MIT. Las licencias de lo demás están en `licenses/`.
+El código de Harmoscope tiene licencia MIT. Las licencias de lo demás están en `licenses/`. Varios modelos aprendieron de música con derechos reservados o de datos que no permiten uso comercial; esa música no viene aquí, y el botón "Modelos" de la app cuenta lo que se sabe de cada uno.
