@@ -52,6 +52,8 @@ final class Server {
         case lost(folder: String, usual: String)
         /// Something else already answers at that address.
         case taken(String)
+        /// Why it is about to end on its own, if it can say it.
+        case failed(String)
         case line(String)
         case ended
     }
@@ -98,6 +100,7 @@ final class Server {
 
     private static func understand(_ line: String) -> Said {
         guard line.hasPrefix("{"), let said = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any] else { return .line(line) }
+        if let why = said["failed"] as? String { return .failed(why) }
         if let url = said["taken"] as? String { return .taken(url) }
         if let url = said["url"] as? String { return .open(url: url) }
         if let share = said["moving"] as? Int { return .copying(Double(share) / 100) }

@@ -473,5 +473,17 @@
   "Desaparece también en las otras computadoras que usan la misma carpeta.": "在使用同一文件夹的其他电脑上也会消失。",
   "Hay una versión nueva de Harmoscope, la {version}. Tus canciones y correcciones se conservan.": "Harmoscope 有新版本 {version}。你的歌曲和修改都会保留。",
   "Ver y descargar": "查看并下载",
-  "Omitir esta versión": "跳过此版本"
+  "Omitir esta versión": "跳过此版本",
+  "Reportar un problema": "反馈问题",
+  "Qué pasó y qué estabas haciendo": "发生了什么，当时你在做什么",
+  "Lo que la app añade": "应用附加的信息",
+  "No lleva tus canciones, y puedes borrar lo que quieras. Harmoscope no envía nada por su cuenta: el reporte sale solo si lo publicas en GitHub, donde cualquiera puede leerlo y hace falta una cuenta gratuita.": "其中不包含你的歌曲，你可以删除任何内容。Harmoscope 不会自动发送任何信息：只有你在 GitHub 上发布后，报告才会公开。发布需要免费账号，任何人都能看到。",
+  "Continuar en GitHub": "前往 GitHub",
+  "Copiar el reporte": "复制报告",
+  "Copiado": "已复制",
+  "Su archivo llegó incompleto o dañado: faltan {time} de canción.": "文件不完整或已损坏：缺少 {time} 的内容。",
+  "Tus últimos cambios no se han guardado.": "你最近的修改尚未保存。",
+  "No cierres esta página: la app sigue intentándolo.": "请不要关闭此页面：应用会继续尝试保存。",
+  "No se pudo escribir la letra de esta canción. Vuelve a intentarlo.": "无法写出这首歌的歌词。请重试。",
+  "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.": "无法重新识别这首歌。和弦保持原样。"
 }

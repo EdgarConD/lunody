@@ -9,6 +9,7 @@ import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type
 import { Models } from "./Models";
 import { calm, GREETING, useShelf } from "./motion";
 import { NewVersion } from "./NewVersion";
+import { Failed, Report } from "./Report";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
 import { tr, type Text } from "./translate";
@@ -35,6 +36,8 @@ export function Home({ notice }: { notice: string }) {
   /** What waits to know what to get of it. Empty when the person only changes the answer. */
   const [asking, setAsking] = useState<{ files: File[]; links: string[]; known: number } | null>(null);
   const [error, setError] = useState("");
+  /** What the app had just said when the person wanted to report it, or nothing if the report is closed. */
+  const [report, setReport] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const [addresses, setAddresses] = useState<string[]>([]);
   const [place, setPlace] = useState<Place | null>(null);
@@ -201,13 +204,15 @@ export function Home({ notice }: { notice: string }) {
   const problem = (
     <>
       {here && <NewVersion />}
-      {(error || notice) && <p className="error" role="alert">{error || notice}</p>}
-      {!opening && <Added result={adding} close={queue.clear} />}
+      {(error || notice) && <Failed text={error || notice} report={setReport} />}
+      {!opening && <Added result={adding} close={queue.clear} report={setReport} />}
       <WorkList items={queued(adding, tasks, songs ?? [])} cancel={cancel} cancelFiles={queue.stop} />
     </>
   );
   const corner = <div className="corner"><button onClick={() => setListing(true)}>{tr("Modelos")}</button><Language /><Appearance /></div>;
   const models = listing && <Models close={() => { setListing(false); history.replaceState(null, "", location.pathname); }} />;
+  const reporting = report !== null && <Report about={report} close={() => setReport(null)} />;
+  const help = <p className="network"><button onClick={() => setReport(error || notice)}>{tr("Reportar un problema")}</button></p>;
   const links = linking && (
     <AddLinks start={adding.refused.flatMap((one) => one.link ?? [])} close={() => setLinking(false)}
       add={(found) => { setLinking(false); setError(""); ask({ files: [], links: found, known: 0 }); }} />
@@ -232,10 +237,12 @@ export function Home({ notice }: { notice: string }) {
           {network}
           {answered}
           {problem}
+          {help}
         </section>
         {links}
         {question}
         {models}
+        {reporting}
       </main>
     );
   }
@@ -288,10 +295,12 @@ export function Home({ notice }: { notice: string }) {
         {network}
         {kept}
         {answered}
+        {help}
       </section>
       {links}
       {question}
       {models}
+      {reporting}
       {answer && asked.action === "details" && <EditDetails {...answer} />}
       {answer && asked.action === "redetect" && <ConfirmRedetect {...answer} start={() => hearAgain(chosen.id)} />}
       {answer && asked.action === "earlier" && <EarlierVersions {...answer} />}

@@ -85,6 +85,7 @@ export function SongCard({ song, parts, fresh, ask, fail }: Props) {
           {song.artist && <p className="artist">{song.artist}</p>}
           <p className="data"><span className="key">{keyName(song.key)}</span><span className="tempo">{song.tempo} bpm</span><span className="duration">{clock(song.duration)}</span></p>
           <Ready title={title} parts={parts} />
+          {song.lacks > 0 && <p className="fresh">{tr("Su archivo llegó incompleto o dañado: faltan {time} de canción.", { time: clock(song.lacks) })}</p>}
           {song.away && <p className="fresh cloud">{tr("En la nube. Se descarga al abrirla.")}</p>}
           {!fresh && song.crossed > 0 && <p className="fresh" role="status">{tr("Se corrigió en dos computadoras.")} <button onClick={() => ask("earlier")}>{tr("Ver la otra versión")}</button></p>}
           {fresh && <p className="fresh" role="status">{tr("Acordes nuevos.")} <button onClick={() => ask("earlier")}>{tr("Ver los de antes")}</button></p>}

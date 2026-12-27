@@ -1,4 +1,4 @@
-import { soundUrl } from "./api";
+import { refusal, soundUrl } from "./api";
 import { catchUp, getOutput, wake, watchOutput } from "./sound";
 import { Stretch, type Stereo } from "./stretch";
 
@@ -29,7 +29,7 @@ interface Run { from: number; at: number; speed: number; until: number; reached:
  */
 export class Player {
   onPlaying: (playing: boolean) => void = () => undefined;
-  onError: () => void = () => undefined;
+  onError: (why: string) => void = () => undefined;
   /** It should sound and it does not yet. */
   onWaiting: (waiting: boolean) => void = () => undefined;
 
@@ -44,6 +44,7 @@ export class Player {
   private blocks = new Map<number, Int16Array | "coming">();
   private requests = new Set<AbortController>();
   private failures = 0;
+  private why = ""; // what the program said the last time, if it answered
   private closed = false;
   private voice = true;
 
@@ -232,7 +233,7 @@ export class Player {
       if (!piece) {
         if (run.frames || this.failures < TRIES) break;
         this.pause();
-        return this.onError();
+        return this.onError(this.why);
       }
       // Whole samples, so that the pieces join without a gap.
       if (!run.frames) run.at = run.until = Math.ceil((context.currentTime + SOON) * sampleRate) / sampleRate;
@@ -295,8 +296,9 @@ export class Player {
     this.requests.add(request);
     blocks.set(index, "coming");
     try {
+      this.why = "";
       const response = await fetch(soundUrl(this.songId, rate, index * BLOCK * rate, BLOCK * rate, this.moved, this.voice), { signal: request.signal });
-      if (!response.ok) throw new Error(response.statusText);
+      if (!response.ok) throw await refusal(response).then(({ message }) => { this.why = message; });
       const samples = new Int16Array(await response.arrayBuffer());
       if (blocks !== this.blocks) return; // the key changed meanwhile
       blocks.set(index, samples);
@@ -306,7 +308,7 @@ export class Player {
       await new Promise((done) => setTimeout(done, 1000));
       if (blocks !== this.blocks) return;
       blocks.delete(index);
-      if (++this.failures === TRIES && !this.run && !this.closed) this.onError();
+      if (++this.failures === TRIES && !this.run && !this.closed) this.onError(this.why);
     } finally {
       clearTimeout(timeout);
       this.requests.delete(request);

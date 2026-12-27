@@ -14,13 +14,15 @@ from urllib.parse import urlsplit
 
 import imageio_ffmpeg
 from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as Refusal
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import NAME, __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose, updates
+from . import NAME, __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose, trouble, updates
 from .analysis import analyse, fits, hear_again, options
-from .audio import Sound, UnreadableMedia, artist_of, encode, has_video
+from .audio import Sound, TooLong, UnreadableMedia, about, artist_of, encode, has_video, lacks
 from .harmony import NO_CHORD, QUALITIES
 from .library import new_chart
 from .moving import Mover
@@ -140,6 +142,25 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     async def cancelled(request, error):
         return JSONResponse({"detail": tr("Se canceló antes de terminar. Puedes pedirlo otra vez cuando quieras.")}, 409)
 
+    @app.exception_handler(Refusal)
+    async def refused(request, error):
+        """What the app says itself, unless the file could not even be received because there was no room for it."""
+        return failed(error.__cause__) if error.__cause__ and trouble.reason(error.__cause__) else await http_exception_handler(request, error)
+
+    @app.exception_handler(Exception)
+    async def broken(request, error):
+        return failed(error)
+
+    def failed(problem: BaseException) -> JSONResponse:
+        """The page tells 507 apart, because whatever comes after would fail too."""
+        trouble.keep(problem)
+        return JSONResponse({"detail": trouble.reason(problem) or tr("Algo falló al procesar la petición. Vuelve a intentarlo.")}, 507 if trouble.no_space(problem) else 500)
+
+    @app.get("/api/report")
+    def report():
+        """What a person can send when something fails. It only goes to the page, which shows it."""
+        return {"text": trouble.report(store.home, store.root)}
+
     @app.get("/api/version")
     def version():
         """The page compares it with its own: they differ if the app was updated while this ran."""
@@ -173,15 +194,17 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
 
     def bring_in(task: dict, bring: Callable[[Path], tuple[Path, str]], wishes: dict) -> dict:
         song_id = secrets.token_hex(6)
-        folder = store.begin(song_id)
+        folder, media = store.begin(song_id), None
         try:
             media, title = bring(folder)
             task["name"] = title
             work.turn(task)
             origin = {"file": title, "size": media.stat().st_size}  # to know it again, also if the person changes the title
-            result = analyse(media, folder / HEARD)
+            if trouble.locked(about(media)):
+                raise UnreadableMedia
+            result = analyse(media, folder / HEARD, trouble.longest() * 60)
             breathe()
-            looks = {"artist": artist_of(media), "cover": library.keep_cover(folder, media, result["duration"])}
+            looks = {"artist": artist_of(media), "cover": library.keep_cover(folder, media, result["duration"]), "lacks": lacks(media, result["duration"])}
             if media.suffix not in PLAYABLE:
                 media = web_copy(media)
             song = {"id": song_id, "title": title, "created": time.time(), "revision": 0, "jazzLevel": 2,
@@ -191,8 +214,12 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
             (folder / HALF).unlink(missing_ok=True)
             return song
         except UnreadableMedia:
+            why = trouble.unreadable(media)
             shutil.rmtree(folder)
-            raise HTTPException(422, tr("No se encontró audio en ese archivo. Prueba con un MP3, WAV, M4A o MP4."))
+            raise HTTPException(422, why)
+        except TooLong:
+            shutil.rmtree(folder)
+            raise HTTPException(422, tr("Esa grabación es muy larga para la memoria de esta computadora: aquí el máximo son {n} minutos. Córtala en partes con un editor de audio y añádelas por separado.", n=trouble.longest()))
         except links.BadLink as problem:
             shutil.rmtree(folder)
             raise HTTPException(422, str(problem))
@@ -266,6 +293,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
                 problem = error
                 if isinstance(error, Dropped):
                     leave_for_later(song_id)
+                elif not isinstance(error, (Away, KeyError)):
+                    trouble.keep(error)
             with asking:
                 del voices[song_id]
             future.set_exception(problem) if problem else future.set_result(None)

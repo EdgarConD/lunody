@@ -22,8 +22,12 @@ sealed class Installer(App app, Action<string> log, Action<string, double> progr
     const double PythonSize = 15, PackagesSize = 175;  // MB, to move the bar and to tell the person before
     public const double TotalSize = PythonSize + PackagesSize;
 
+    const string Full = "El disco se llenó. Libera espacio y vuelve a intentarlo.";
+    const double Room = 1.5; // GB that the disk needs while everything is unpacked
+
     public async Task Install(CancellationToken stop)
     {
+        if (!app.Installed && Free() is { } free && free < Room) throw new IOException(Texts.T("No hay espacio en el disco para preparar Harmoscope: hacen falta {0} GB libres y quedan {1}.", Room, Math.Round(free, 1)));
         // What a person installed with the older launchers keeps its own Python.
         if (!File.Exists(app.Python) || await Run(app.Python, "-c \"import pip\"", stop) != 0)
         {
@@ -34,6 +38,13 @@ sealed class Installer(App app, Action<string> log, Action<string, double> progr
         progress(Texts.T("Buscando los paquetes"), -1);
         await Must(app.Python, "-m pip install --disable-pip-version-check --no-input --progress-bar off -e .", stop);
         app.MarkInstalled();
+    }
+
+    /// <summary>The GB free in the disk of the app. Nothing if Windows does not say it, as with a folder of the network.</summary>
+    double? Free()
+    {
+        try { return new DriveInfo(Path.GetPathRoot(Path.GetFullPath(app.Folder))).AvailableFreeSpace / 1e9; }
+        catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
     async Task GetPython(CancellationToken stop)
@@ -53,6 +64,12 @@ sealed class Installer(App app, Action<string> log, Action<string, double> progr
             web.DownloadProgressChanged += (_, e) => progress(doing, e.BytesReceived / 1e6 / TotalSize);
             try { await web.DownloadFileTaskAsync(PythonAddress, package); }
             catch (WebException) when (stop.IsCancellationRequested) { throw new OperationCanceledException(stop); }
+            catch (WebException problem)
+            {
+                log(problem.ToString());
+                var full = problem.InnerException is IOException { HResult: unchecked((int)0x80070070) or unchecked((int)0x80070027) };
+                throw new InvalidOperationException(Texts.T(full ? Full : "No se pudo descargar Python de nuget.org. Comprueba tu conexión a internet y vuelve a intentarlo."));
+            }
         }
         await Task.Run(() =>
         {
@@ -69,6 +86,7 @@ sealed class Installer(App app, Action<string> log, Action<string, double> progr
     async Task Must(string program, string arguments, CancellationToken stop)
     {
         var code = await Run(program, arguments, stop);
+        if (code != 0 && full) throw new IOException(Texts.T(Full));
         if (code != 0) throw new InvalidOperationException(Texts.T("La instalación se detuvo (código {0}). Suele ser por la conexión a internet.", code));
     }
 
@@ -93,12 +111,14 @@ sealed class Installer(App app, Action<string> log, Action<string, double> progr
     }
 
     double downloaded;
+    bool full;
 
     /// <summary>What pip says, for the bar and in the words of the person.</summary>
     void Read(string? line)
     {
         if (line == null) return;
         log(line);
+        full |= line.Contains("[Errno 28]") || line.Contains("No space left on device");
         var file = Regex.Match(line, @"^\s*(?:Downloading|Using cached) (?:\S*/)?([A-Za-z0-9_.]+?)-\S+ \(([\d.]+) (kB|MB)\)");
         if (file.Success)
         {

@@ -1,4 +1,5 @@
 import ast
+import errno
 import hashlib
 import io
 import json
@@ -21,7 +22,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, updates, weights, window, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, trouble, underlay, updates, weights, window, work, writer
 from chordmaker.beats import BeatTracker, group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -141,7 +142,7 @@ def test_the_recording_is_served_in_parts_on_the_clock_of_the_chart(client, song
 def test_files_without_audio_leave_nothing_behind(client):
     before = client.get("/api/songs").json()
     response = client.post("/api/songs", files={"file": ("foto.jpg", b"not audio")})
-    assert response.status_code == 422 and "audio" in response.json()["detail"]
+    assert response.status_code == 422 and "no tiene sonido" in response.json()["detail"]
     assert client.get("/api/songs").json() == before
 
 
@@ -1668,7 +1669,7 @@ def test_a_link_to_a_file_becomes_a_song(client, reachable, path, title, media, 
 @pytest.mark.parametrize("path, reason", [
     ("/loop", "de una dirección a otra"), ("/to-youtube", "reglas de YouTube"), ("/to-file", "http://"), ("/page", "abre una página"), ("/private.mp3", "iniciar sesión"),
     ("/radio", "radio en vivo"), ("/cut.mp3", "se cortó"), ("/gone.mp3", "ya no hay nada"),
-    ("/list.m3u8", "No se encontró audio"), ("/list.mp3", "No se encontró audio"), ("/words.mp3", "No se encontró audio"),
+    ("/list.m3u8", "no se puede abrir"), ("/list.mp3", "no se puede abrir"), ("/words.mp3", "no se puede abrir"),
 ])
 def test_a_link_that_is_no_song_says_why_and_leaves_nothing_behind(client, reachable, path, reason):
     before = sorted(client.app.state.store.root.iterdir())
@@ -2532,3 +2533,176 @@ def test_without_internet_no_version_is_told(monkeypatch):
         nobody.bind(("127.0.0.1", 0))
         monkeypatch.setattr(updates, "SITE", f"http://127.0.0.1:{nobody.getsockname()[1]}")
         assert updates.Updates().newer() is None
+
+
+# When something fails
+
+FULL = OSError(errno.ENOSPC, "No space left on device")
+
+
+def raising(problem):
+    def fail(*_, **__):
+        raise problem
+    return fail
+
+
+@pytest.fixture
+def shelf(tmp_path):
+    """An app that answers its failures, as the page sees them."""
+    return TestClient(create_app(tmp_path / "library"), base_url="http://localhost", raise_server_exceptions=False, headers={"accept-language": "es"})
+
+
+@pytest.fixture(scope="module")
+def tune(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("tune")
+    samples = song_samples([C, AM, F, G] * 3)
+    for name in ("a.mp3", "a.m4a", "a.flac"):
+        encode(samples, str(folder / name))
+    return folder
+
+
+@pytest.mark.parametrize("name, told", [
+    ("empty.mp3", "está vacío"), ("noise.mp3", "está dañado"), ("page.mp3", "está dañado"), ("half.m4a", "está dañado"), ("short.wav", "menos de un segundo"), ("mute.mp4", "no tiene sonido"), ("song.m4p", "protegido"),
+])
+def test_a_file_that_cannot_be_opened_says_why(shelf, tune, tmp_path, name, told):
+    path = tmp_path / name
+    if name == "short.wav":
+        encode(song_samples([C])[:RATE // 2], str(path))
+    elif name == "mute.mp4":
+        subprocess.run([FFMPEG, "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=64x64:r=5", "-t", "3", str(path)], check=True)
+    else:
+        whole = (tune / "a.m4a").read_bytes()
+        path.write_bytes({"empty.mp3": b"", "noise.mp3": np.random.default_rng(0).bytes(90000), "page.mp3": b"<html>no</html>" * 90,
+                          "half.m4a": whole[:len(whole) // 2], "song.m4p": whole.replace(b"mp4a", b"drms")}[name])
+    reply = shelf.post("/api/songs", files={"file": (name, path.read_bytes())})
+    assert reply.status_code == 422 and told in reply.json()["detail"]
+    assert shelf.get("/api/songs").json() == [] and not list((tmp_path / "library").glob("*/half"))
+
+
+def test_a_recording_that_came_cut_short_is_told(shelf, tune):
+    for name, lacks in (("a.mp3", 0), ("a.flac", 0), ("a.mp3", 12), ("a.flac", 12)):
+        whole = (tune / name).read_bytes()
+        shelf.post("/api/songs", files={"file": (name, whole[:len(whole) // 2] if lacks else whole)})
+        assert abs(shelf.get("/api/songs").json()[0]["lacks"] - lacks) <= 1
+
+
+def test_a_recording_that_does_not_fit_in_the_memory_is_refused(shelf, tune, monkeypatch):
+    monkeypatch.setattr(trouble, "longest", lambda: 0.2)  # minutes
+    reply = shelf.post("/api/songs", files={"file": ("a.mp3", (tune / "a.mp3").read_bytes())})
+    assert reply.status_code == 422 and "muy larga" in reply.json()["detail"]
+
+
+@pytest.mark.parametrize("memory, minutes", [(2e9, 10), (5.85e9, 17), (16e9, 48), (64e9, 60), (None, 20)])
+def test_the_longest_song_goes_by_the_memory(monkeypatch, memory, minutes):
+    monkeypatch.setattr(trouble, "memory", lambda: memory)
+    assert trouble.longest() == minutes
+
+
+def test_this_computer_says_its_memory():
+    assert trouble.memory() > 5e8
+
+
+def test_with_the_disk_full_the_person_knows_and_nothing_is_left_halfway(shelf, tune, tmp_path, monkeypatch):
+    song = {"file": ("a.mp3", (tune / "a.mp3").read_bytes())}
+    saved = shelf.post("/api/songs", files=song).json()
+    url = f"/api/songs/{saved['id']}"
+    before = shelf.get(url).json()
+    with monkeypatch.context() as patch:
+        patch.setattr(store, "write", raising(FULL))
+        for reply in (shelf.post("/api/songs", files=song), shelf.put(url, json={**edits(saved), "title": "Otra"}), shelf.put(url + "/details", json={"title": "Otra"})):
+            assert reply.status_code == 507 and "disco está lleno" in reply.json()["detail"]
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_text", raising(FULL))
+        assert shelf.post("/api/songs", files=song).status_code == 507
+    with monkeypatch.context() as patch:  # where a file waits while it is received
+        patch.setattr("starlette.formparsers.SpooledTemporaryFile", raising(FULL))
+        assert shelf.post("/api/songs", files=song).status_code == 507
+    assert [path.name for path in (tmp_path / "library").iterdir() if store.is_name(path.name)] == [saved["id"]]
+    assert shelf.get(url).json() == before
+
+
+@pytest.mark.parametrize("problem, told", [
+    (FULL, "disco"), (subprocess.CalledProcessError(1, ["ffmpeg"], stderr=b"x: No space left on device"), "disco"), (MemoryError(), "memoria"), (RuntimeError("std::bad_alloc"), "memoria"),
+    (RuntimeError("Failed to allocate memory for requested buffer of size 1024"), "memoria"), (PermissionError(errno.EACCES, "Permission denied", "song.json"), "antivirus"), (ValueError("x"), None),
+])
+def test_what_the_person_can_mend(problem, told):
+    said = trouble.reason(problem)
+    assert told in said if told else said is None
+    try:
+        raise RuntimeError("the next one") from problem
+    except RuntimeError as after:
+        assert trouble.reason(after) == said
+
+
+def test_the_voice_that_cannot_be_heard_says_why(shelf, tune, monkeypatch):
+    song = shelf.post("/api/songs", files={"file": ("a.mp3", (tune / "a.mp3").read_bytes())}).json()
+    monkeypatch.setattr(melody, "listen", raising(MemoryError()))
+    reply = shelf.get(f"/api/songs/{song['id']}/melody")
+    assert reply.status_code == 500 and "memoria" in reply.json()["detail"]
+
+
+def test_the_report_has_the_failure_and_nothing_of_the_person(shelf, tmp_path, monkeypatch):
+    home, songs = tmp_path / "library", tmp_path / "Música de Ana"
+    trouble._happened.clear()
+    assert "No failures" in shelf.get("/api/report").json()["text"]
+
+    def bad(_):
+        raise ValueError(f"bad {home / 'x.json'} and {str(Path.home() / 'y')!r}")
+    monkeypatch.setattr(store.Store, "list", bad)
+    for _ in range(2):
+        reply = shelf.get("/api/songs")
+        assert reply.status_code == 500 and "Algo falló" in reply.json()["detail"]
+    said = shelf.get("/api/report").json()["text"]
+    assert "ValueError: bad <songs>/x.json and '~/y'" in said.replace("\\", "/") and "chordmaker/library.py:" in said and ", 2 times" in said
+    assert str(tmp_path) not in said and str(Path.home()) not in said.replace("<", "")
+    trouble._happened.clear()
+    trouble.keep(OSError(f"{songs / 'z'}"))
+    assert "OSError: <songs>" in trouble.report(home, songs) and "Ana" not in trouble.report(home, songs)
+    trouble._happened.clear()
+
+
+def test_a_path_of_windows_is_hidden_too():
+    from pathlib import PureWindowsPath
+    person = PureWindowsPath(r"C:\Users\Ana Paz\AppData\Local\Harmoscope\library")
+    for said in (f"bad {person}\\x", f"bad {str(person)!r}", f"bad {person.as_posix()}", f"bad {str(person).lower()}"):
+        assert "ana" not in trouble.clean(said, person, person).lower()
+
+
+def test_a_full_disk_is_not_taken_for_a_cut_in_the_download(shop, tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "open", raising(FULL))
+    with pytest.raises(OSError) as full:
+        weights.bring(f"{weights.SITE}/a.onnx", tmp_path / "x.part", 10, lambda got: None)
+    assert trouble.no_space(full.value)
+
+
+def test_a_site_that_cannot_be_reached_is_named(tmp_path, monkeypatch):
+    monkeypatch.setattr(weights.urllib.request, "urlopen", raising(weights.urllib.error.URLError("no route")))
+    with pytest.raises(weights.NoWeights, match="huggingface.co"):
+        weights.bring("https://huggingface.co/x", tmp_path / "x.part", 10, lambda got: None)
+
+
+def test_the_window_knows_why_the_app_does_not_open(tmp_path, monkeypatch, capsys):
+    from chordmaker import __main__ as start
+    monkeypatch.setattr(sys, "argv", ["chordmaker", "--window", "--no-browser", "--port", "1"])
+    monkeypatch.setattr(window, "own_input", lambda: None)
+    monkeypatch.setattr(place, "home", raising(FULL))
+    with pytest.raises(SystemExit):
+        start.main()
+    assert list(json.loads(capsys.readouterr().out)) == ["failed"]
+    root = Path(__file__).parent.parent
+    assert '"failed"' in (root / "launcher/Server.cs").read_text("utf-8") and '"failed"' in (root / "mac/Server.swift").read_text("utf-8")
+
+
+def test_the_uninstaller_knows_all_that_comes_with_the_app():
+    """Whoever downloads the project has all that git has. What is not in the list would stay in the folder."""
+    root = Path(__file__).parent.parent
+    if not (root / ".git").exists():
+        pytest.skip("only where the code is kept with git")
+    comes = {one.split("/")[0] for one in subprocess.run(["git", "ls-files"], cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()}
+    listed = re.search(r"Shipped = \[(.*?)\];", (root / "launcher/Uninstaller.cs").read_text("utf-8"))[1]
+    assert comes <= set(re.findall(r'"(.*?)"', listed))
+
+
+def test_reports_go_to_the_repository():
+    page = (Path(__file__).parent.parent / "frontend/src/reporting.ts").read_text("utf-8")
+    assert f'"https://{REPOSITORY}/issues/new"' in page

@@ -147,7 +147,11 @@ class Store:
         self.check()
         folder = self.folder(song_id)
         folder.mkdir(exist_ok=True)
-        (folder / HALF).write_text(ADDING + self.memory.hand, "utf-8")
+        try:
+            (folder / HALF).write_text(ADDING + self.memory.hand, "utf-8")
+        except OSError:  # the disk is full, for example
+            shutil.rmtree(folder, ignore_errors=True)
+            raise
         return folder
 
     def recording(self, song: dict) -> Path:
@@ -290,7 +294,7 @@ class Store:
         songs.sort(key=lambda s: s["created"], reverse=True)
         return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": moved(s)["keys"][0],
                  "artist": s.get("artist", ""), "cover": s.get("cover"), "file": s.get("file", s["title"]), "size": s.get("size"), "shape": shape(s), "corrected": corrected(s),
-                 "earlier": len(self.earlier(s["id"])), "crossed": len(self.crossed(s["id"])), "away": away(self.folder(s["id"]) / s.get("media", "")), "voiceLater": s.get("voiceLater", False)} for s in songs]
+                 "earlier": len(self.earlier(s["id"])), "crossed": len(self.crossed(s["id"])), "away": away(self.folder(s["id"]) / s.get("media", "")), "voiceLater": s.get("voiceLater", False), "lacks": s.get("lacks", 0)} for s in songs]
 
     def delete(self, song_id: str) -> None:
         """In one step for everybody else. Windows does not delete a file that is open, as when another device plays the song, so some can stay until the app opens another day."""

@@ -1,12 +1,14 @@
 """The models that write the lyrics. They are too big to come with the app, so they are fetched once, the first time someone asks for lyrics."""
 import hashlib
+import http.client
 import shutil
 import urllib.error
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from . import NAME, __version__
+from . import NAME, __version__, trouble
 from .links import trusted
 from .translate import tr
 
@@ -65,7 +67,7 @@ def fetch(root: Path, names: tuple[str, ...], tell: Callable[[float], None]) -> 
 
 
 def bring(url: str, part: Path, size: int, tell: Callable[[int], None]) -> None:
-    failures = 0
+    failures, came = 0, False
     while (have := part.stat().st_size if part.is_file() else 0) != size:
         if have > size:
             part.unlink()
@@ -77,12 +79,16 @@ def bring(url: str, part: Path, size: int, tell: Callable[[int], None]) -> None:
                 while piece := answer.read(PIECE):
                     out.write(piece)
                     have += len(piece)
-                    failures = 0
+                    failures, came = 0, True
                     tell(min(have, size))
-        except (urllib.error.URLError, OSError):
-            pass  # what arrived stays, and the next try asks for the rest
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as problem:
+            if trouble.no_space(problem):
+                raise
+            # What arrived stays, and the next try asks for the rest.
         if have < size:
             failures += 1
+            if failures >= TRIES and not came:
+                raise NoWeights(tr("No se pudo llegar a {site}, de donde se descarga. Comprueba tu conexión a internet; en algunas redes y países ese sitio está bloqueado.", site=urlsplit(SITE).hostname))
             if failures >= TRIES:
                 raise NoWeights(tr("Se cortó la descarga. Comprueba tu conexión a internet y vuelve a intentarlo; sigue desde donde se quedó."))
 

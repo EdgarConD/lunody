@@ -18,6 +18,8 @@ export interface SongSummary {
   crossed: number;
   /** The recording is in the cloud, and comes to the computer when someone opens the song. */
   away: boolean;
+  /** The seconds missing at the end of its file, which came cut short or damaged. */
+  lacks: number;
   /** Its chords are being detected again, or wait for it. */
   listening: boolean;
   /** Why they could not be, the last time. */
@@ -44,6 +46,9 @@ const inTongue = (options?: RequestInit): RequestInit => ({ ...options, headers:
 /** The program does not answer: it is closed, or the network failed. */
 export class Unreachable extends Error {}
 
+/** The disk of the computer is full, so whatever comes after would fail too. */
+export class Full extends Error {}
+
 async function call(path: string, options?: RequestInit): Promise<Response> {
   let response: Response;
   try {
@@ -51,12 +56,16 @@ async function call(path: string, options?: RequestInit): Promise<Response> {
   } catch {
     throw new Unreachable(tr("Harmoscope no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo."));
   }
-  if (!response.ok) {
-    const detail = await response.json().then((body) => body.detail, () => null);
-    if (response.status === 409) throw new Conflict(detail);
-    throw new Error(typeof detail === "string" ? detail : tr("Algo falló al procesar la petición. Vuelve a intentarlo."));
-  }
+  if (!response.ok) throw await refusal(response);
   return response;
+}
+
+/** What the program answered instead of what it was asked for. */
+export async function refusal(response: Response): Promise<Error> {
+  const detail = await response.json().then((body) => body.detail, () => null);
+  if (response.status === 409) return new Conflict(detail);
+  if (response.status === 507) return new Full(detail);
+  return new Error(typeof detail === "string" ? detail : tr("Algo falló al procesar la petición. Vuelve a intentarlo."));
 }
 
 export const listSongs = (): Promise<SongSummary[]> => call("").then((r) => r.json());
@@ -85,6 +94,8 @@ export const getVersion = (): Promise<string | null> => fetch("/api/version", { 
 /** A version newer than this one that was published, or null, and the page to download it from. */
 export interface Update { version: string | null; page: string }
 export const getUpdate = (): Promise<Update> => fetch("/api/update").then((r) => { if (!r.ok) throw new Error(); return r.json(); });
+/** What the program knows of itself and of its last failures. */
+export const getReport = (): Promise<string> => fetch("/api/report").then((r) => { if (!r.ok) throw new Error(); return r.json(); }).then((body) => body.text);
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`;
 /** Samples of the recording: stereo, 16 bits, from one frame on, moved some semitones, with the voice or without it. */
 export const soundUrl = (id: string, rate: number, start: number, frames: number, semitones: number, voice: boolean) =>

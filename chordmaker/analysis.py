@@ -29,9 +29,9 @@ def models():
     return _models
 
 
-def analyse(path: Path, heard: Path | None = None) -> dict:
-    """The chart of a song. `heard` is a file to keep what was heard, for `options`."""
-    samples = decode(path)
+def analyse(path: Path, heard: Path | None = None, longest: float | None = None) -> dict:
+    """The chart of a song. `heard` is a file to keep what was heard, for `options`. One of more than `longest` seconds is refused."""
+    samples = decode(path, longest=longest)
     breathe()
     tuning = tuning_of(samples)
     breathe()

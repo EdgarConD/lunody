@@ -11,7 +11,7 @@ import numpy as np
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from . import melody, placer, weights
+from . import melody, placer, trouble, weights
 from .audio import decode
 from .languages import NAMES, guess
 from .placer import FRAME
@@ -201,9 +201,10 @@ class Desk:
         except (Stopped, Dropped):
             self.jobs.pop(song_id, None)
         except Exception as problem:
-            reason = str(problem) if isinstance(problem, (weights.NoWeights, Away)) else tr("No se pudo escribir la letra de esta canción. Cierra otros programas y vuelve a intentarlo.")
-            if isinstance(problem, MemoryError) or "alloc" in str(problem).lower():
-                reason = tr("No hay memoria suficiente para escribir la letra. Cierra otros programas y vuelve a intentarlo.")
+            told = isinstance(problem, (weights.NoWeights, Away))
+            if not told:
+                trouble.keep(problem)
+            reason = str(problem) if told else trouble.reason(problem) or tr("No se pudo escribir la letra de esta canción. Vuelve a intentarlo.")
             self.jobs[song_id] = {"status": "failed", "error": reason}
 
     def tell(self, song_id: str, step: str, part: float = 0, **more) -> None:

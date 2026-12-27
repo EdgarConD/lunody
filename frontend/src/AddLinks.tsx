@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { linksIn, type Adding } from "./adding";
 import { Dialog } from "./Dialog";
+import { mayReport } from "./reporting";
 import { plural, tr } from "./translate";
 
 /** `start` are the links that failed last time, to correct them. */
@@ -30,10 +31,11 @@ export function AddLinks({ start, add, close }: { start: string[]; add: (links: 
 }
 
 /** How it went, once there is something to tell. What failed shows right away, because a long batch may still be going. */
-export function Added({ result, close }: { result: Adding; close: () => void }) {
+export function Added({ result, close, report }: { result: Adding; close: () => void; report: (about: string) => void }) {
   const { now, added, refused, known, halted } = result;
   const told = now ? [] : [added.length && plural(added.length, "{n} canción añadida.", "{n} canciones añadidas."), known && plural(known, "{n} canción ya estaba.", "{n} canciones ya estaban.")].filter(Boolean);
   if (!told.length && !refused.length && !halted) return null;
+  const unknown = refused.find((one) => mayReport(one.reason));
   return (
     <div className="added">
       <div role="status">
@@ -42,6 +44,7 @@ export function Added({ result, close }: { result: Adding; close: () => void }) 
         {refused.length > 0 && (
           <ul>{refused.map((one, i) => <li key={i}><b>{one.name}</b> {one.reason}</li>)}</ul>
         )}
+        {unknown && <button onClick={() => report(unknown.reason)}>{tr("Reportar un problema")}</button>}
       </div>
       {!now && <button onClick={close}>{tr("Entendido")}</button>}
     </div>

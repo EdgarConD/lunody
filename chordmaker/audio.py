@@ -21,15 +21,21 @@ class UnreadableMedia(Exception):
     pass
 
 
-def decode(path: Path, rate: int = SAMPLE_RATE, channels: int = 1) -> np.ndarray:
-    """The samples, with one row per channel when there are several."""
+class TooLong(Exception):
+    pass
+
+
+def decode(path: Path, rate: int = SAMPLE_RATE, channels: int = 1, longest: float | None = None) -> np.ndarray:
+    """The samples, with one row per channel when there are several. Of a recording of more than `longest` seconds, not even that much is kept."""
     cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-v", "error", "-i", str(path), "-map", "0:a:0",
-           "-ac", str(channels), "-ar", str(rate), "-f", "f32le", "-"]
+           *(["-t", str(longest + 1)] if longest else []), "-ac", str(channels), "-ar", str(rate), "-f", "f32le", "-"]
     result = subprocess.run(cmd, capture_output=True)
     whole = 4 * channels
     samples = np.frombuffer(result.stdout[: len(result.stdout) // whole * whole], dtype=np.float32)
     if len(samples) < rate * channels:
         raise UnreadableMedia(result.stderr.decode(errors="replace").strip()[-300:])
+    if longest and len(samples) > longest * rate * channels:
+        raise TooLong
     return samples if channels == 1 else samples.reshape(-1, channels).T
 
 
@@ -176,11 +182,30 @@ def tuning_of(samples: np.ndarray) -> float:
     return found if abs(found) > WELL_TUNED else 0.0
 
 
+def lacks(path: Path, heard: float) -> int:
+    """The seconds missing at the end of a recording that was cut short, as when its download stopped. A video can go on without sound, so there it is not known."""
+    info = about(path)
+    missing = said_to_last(info) - heard
+    return round(missing) if missing > max(5, 0.03 * heard) and not has_video(path) else 0
+
+
+def said_to_last(info: str) -> float:
+    """The seconds that a file says it lasts, or nothing when ffmpeg only guessed."""
+    found = re.search(r"Duration: (\d+):(\d+):([\d.]+)", info)
+    if not found or "Estimating duration" in info:
+        return 0
+    hours, minutes, seconds = found.groups()
+    return int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+
+
+def about(path: Path) -> str:
+    """All that ffmpeg says of a file."""
+    return subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-i", str(path)], capture_output=True).stderr.decode(errors="replace")
+
+
 def pictures(path: Path) -> list[tuple[int, bool]]:
     """The streams with a picture: their number, and whether it is only the cover art."""
-    cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-nostdin", "-hide_banner", "-i", str(path)]
-    info = subprocess.run(cmd, capture_output=True).stderr.decode(errors="replace")
-    return [(int(number), "attached pic" in line) for number, line in re.findall(r"Stream #0:(\d+).*?: Video:(.*)", info)]
+    return [(int(number), "attached pic" in line) for number, line in re.findall(r"Stream #0:(\d+).*?: Video:(.*)", about(path))]
 
 
 def has_video(path: Path) -> bool:

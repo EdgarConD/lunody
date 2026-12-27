@@ -159,7 +159,7 @@ interface Props { notes: NamedNote[]; hearing: Hearing; hear: () => void; time: 
 
 /** The strip of the voice in the header of the sheet. */
 export function Voice({ notes, hearing, hear, time, beats, keys, onSeek }: Props) {
-  if (hearing !== "ready") return <p className="voice empty" role="status">{tr(HEARING[hearing])}{hearing === "later" && <button onClick={hear}>{tr("Sacarlas")}</button>}</p>;
+  if (hearing !== "ready") return <p className="voice empty" role="status">{tr(HEARING[hearing])}{(hearing === "later" || hearing === "failed") && <button onClick={hear}>{tr(hearing === "later" ? "Sacarlas" : "Reintentar")}</button>}</p>;
   return (
     <div className="voice">
       <Sung notes={notes} time={time} />

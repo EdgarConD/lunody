@@ -1,4 +1,4 @@
-import { addLink, addSong, askForMelody, Conflict, hearLyrics, Unreachable, type SongSummary } from "./api";
+import { addLink, addSong, askForMelody, Conflict, Full, hearLyrics, Unreachable, type SongSummary } from "./api";
 import type { Song } from "./music";
 import { joined, tongue, tr } from "./translate";
 
@@ -78,7 +78,7 @@ export class Queue {
           this.set({ total: this.state.total - 1 });
           continue;
         }
-        if (reason instanceof Unreachable && this.state.waiting.length) { // the rest would fail the same way
+        if ((reason instanceof Unreachable || reason instanceof Full) && this.state.waiting.length) { // the rest would fail the same way
           this.set({ halted: joined(message, tr("Quedaron {n} sin añadir.", { n: this.state.waiting.length + 1 })), waiting: [] });
         } else this.set({ refused: [...this.state.refused, { name: now.name, link: now.link, reason: message }] });
       }

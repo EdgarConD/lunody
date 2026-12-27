@@ -4,7 +4,7 @@ import type { SongSummary, Task } from "./api";
 import { partsOf, queued } from "./work";
 
 const song = (id: string, more: Partial<SongSummary> = {}): SongSummary => ({ id, title: id, artist: "", duration: 200, key: { tonic: 0, mode: "major" }, tempo: 90, cover: 0, file: id, size: null, shape: [],
-  corrected: 0, earlier: 0, crossed: 0, away: false, listening: false, problem: null, voice: "none", voiceLater: false, lyrics: "none", ...more });
+  corrected: 0, earlier: 0, crossed: 0, lacks: 0, away: false, listening: false, problem: null, voice: "none", voiceLater: false, lyrics: "none", ...more });
 const file = (name: string, link?: string) => ({ name, link, send: async () => { throw new Error(); } });
 const adding = (now: string | null, ...waiting: string[]): Adding => ({ now: now === null ? null : file(now), waiting: waiting.map((name) => file(name)), done: 0, total: 0, added: [], refused: [], known: 0, halted: "" });
 const task = (id: string, more: Partial<Task>): Task => ({ id, kind: "chords", status: "working", song: null, ...more });

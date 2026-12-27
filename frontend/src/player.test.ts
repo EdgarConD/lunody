@@ -340,6 +340,17 @@ test("without the server it says so instead of waiting for ever", async () => {
   expect(player.paused).toBe(true);
 });
 
+test("what the program answers instead of the sound is told", async () => {
+  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ detail: "El disco está lleno." }), { status: 507 }));
+  player.close();
+  player = new (await import("./player")).Player("e", LENGTH);
+  const failed = vi.fn();
+  player.onError = failed;
+  player.play();
+  await pass(5, false);
+  expect(failed).toHaveBeenCalledWith("El disco está lleno.");
+});
+
 test.each([0.5, 0.7, 0.9])("slowed down to %s, every beat stays in its place and the pitch does not change", (speed) => {
   const rate = 44100;
   const note = 220;

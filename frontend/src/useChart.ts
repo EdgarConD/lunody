@@ -33,6 +33,7 @@ export function useChart(song: Song, reload: () => void) {
   const [stored, setStored] = useState<Chart>(song);
   const [past, setPast] = useState<Chart[]>([]);
   const [status, setStatus] = useState<"saved" | "saving" | "failed" | "conflict">("saved");
+  const [problem, setProblem] = useState(""); // why it could not be stored, if the program said it
   const pending = useRef<Chart | null>(null);
   const revision = useRef(song.revision);
   const timer = useRef<number>(undefined);
@@ -49,6 +50,7 @@ export function useChart(song: Song, reload: () => void) {
         if (!pending.current) setStatus("saved");
       } catch (error) {
         pending.current ??= next;
+        setProblem(error instanceof Unreachable ? "" : (error as Error).message);
         setStatus(error instanceof Conflict ? "conflict" : "failed");
         throw error;
       }
@@ -114,5 +116,5 @@ export function useChart(song: Song, reload: () => void) {
     };
   }, [flush, song.id]);
 
-  return { chart, edit, undo, canUndo: past.length > 0, status, flush };
+  return { chart, edit, undo, canUndo: past.length > 0, status, problem, flush };
 }

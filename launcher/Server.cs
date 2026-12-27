@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace Harmoscope;
@@ -25,6 +26,7 @@ sealed class Server(App app, Action<string> log) : IDisposable
     readonly Job job = new();
     Process? process;
     bool leaving;
+    string? ending; // what it said before it ended
 
     public string? Url { get; private set; }
     public event Action? Opened;
@@ -39,7 +41,8 @@ sealed class Server(App app, Action<string> log) : IDisposable
     public event Action<Devices>? DevicesChanged;
     /// <summary>Something else already answers at that address.</summary>
     public event Action<string>? Taken;
-    public event Action? Failed;
+    /// <summary>It ended on its own, and why if it could say it.</summary>
+    public event Action<string?>? Failed;
 
     public void Start(bool devices)
     {
@@ -47,11 +50,17 @@ sealed class Server(App app, Action<string> log) : IDisposable
         process.EnableRaisingEvents = true;
         process.OutputDataReceived += (_, e) => Hear(e.Data);
         process.ErrorDataReceived += (_, e) => { if (e.Data != null) log(e.Data); };
-        process.Exited += (_, _) => { if (!leaving) Failed?.Invoke(); };
+        process.Exited += (_, _) => { Ended(); };
         process.Start();
         job.Add(process);
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
+    }
+
+    void Ended()
+    {
+        Thread.Sleep(300); // its last words can come after the news that it ended
+        if (!leaving) Failed?.Invoke(ending);
     }
 
     public void LetDevicesIn(bool yes) => Tell(yes ? "devices on" : "devices off");
@@ -77,7 +86,8 @@ sealed class Server(App app, Action<string> log) : IDisposable
         if (line == null) return;
         if (!line.StartsWith("{")) { log(line); return; }
         var said = Json<Dictionary<string, object?>>(line);
-        if (said.TryGetValue("taken", out var taken))
+        if (said.TryGetValue("failed", out var reason)) ending = (string)reason!;
+        else if (said.TryGetValue("taken", out var taken))
         {
             leaving = true;
             Taken?.Invoke((string)taken!);

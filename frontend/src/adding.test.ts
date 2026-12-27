@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { choose, dropped, fromFile, linksIn, Queue, type Wanted } from "./adding";
-import { Conflict, Unreachable } from "./api";
+import { Conflict, Full, Unreachable } from "./api";
 
 const file = (path: string, size = 10, type = "") => ({ name: path.split("/").at(-1)!, webkitRelativePath: path.includes("/") ? path : "", size, type }) as File;
 const wanted = (name: string, send: (stop: AbortSignal) => Promise<unknown> = async () => ({ id: name })): Wanted => ({ name, send: send as Wanted["send"] });
@@ -80,6 +80,14 @@ test("if the program stops answering, the rest are not tried one by one", async 
   expect(last).not.toHaveBeenCalled();
   expect(queue.state).toMatchObject({ halted: "No responde. Quedaron 2 sin añadir.", refused: [] });
   expect(queue.state.added).toHaveLength(1);
+});
+
+test("with the disk full the rest are not tried either", async () => {
+  const queue = new Queue(), last = vi.fn();
+  queue.add([wanted("a", async () => { throw new Full("Está lleno."); }), wanted("b", last)]);
+  await idle(queue);
+  expect(last).not.toHaveBeenCalled();
+  expect(queue.state).toMatchObject({ halted: "Está lleno. Quedaron 2 sin añadir.", refused: [] });
 });
 
 test("a folder dropped on the page gives what is inside, however deep and however many", async () => {

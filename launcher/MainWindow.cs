@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using static Harmoscope.Texts;
@@ -141,11 +142,11 @@ sealed class MainWindow : Form
         mine.NotCopied += why => when(() => { Log(why); (copying, notCopied) = (null, true); ShowSongs(); });
         mine.Lost += (folder, usual) => when(() => NoFolder(folder, usual));
         mine.Taken += url => when(() => AlreadyThere(url));
-        mine.Failed += () => when(() =>
+        mine.Failed += why => when(() =>
         {
             // It may be that the Python it was installed with is no longer in the computer. Installing puts another one, but once: if it was not that, the person has to know.
-            if (mine.Url == null && !mended) { mended = true; Install(); }
-            else Trouble("No se pudo abrir Harmoscope", () => T("Harmoscope se detuvo sin avisar."));
+            if (mine.Url == null && why == null && !mended) { mended = true; Install(); }
+            else Trouble("No se pudo abrir Harmoscope", () => why ?? T("Harmoscope se detuvo sin avisar."));
         });
         lastDevices = null;
         (shelf, plan, copying, notCopied) = (null, null, null, false);
@@ -424,7 +425,32 @@ sealed class MainWindow : Form
         again = () => Trouble(title, why);
         Show(
             Title(T(title)), Words(why(), Look.Berry), Space(10),
-            Row(new Push(T("Volver a intentarlo"), Kind.Main, Begin), new Push(T("Copiar detalles"), Kind.Plain, () => Copy(details.ToString())), Details()), Foot());
+            Row(new Push(T("Volver a intentarlo"), Kind.Main, Begin), new Push(T("Copiar detalles"), Kind.Plain, () => Copy(Told())), Details()),
+            Link(T("Reportar un problema"), () => Report(why())), Foot());
+    }
+
+    /// <summary>What was written in the details, without the name of the person, which is in the path of their folders.</summary>
+    string Told()
+    {
+        string said;
+        lock (details) said = details.ToString();
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        return home == "" ? said : Regex.Replace(said, Regex.Escape(home) + "|" + Regex.Escape(home.Replace("\\", "\\\\")), "~", RegexOptions.IgnoreCase);
+    }
+
+    /// <summary>Opens the page of GitHub to write a report, already filled in. The person publishes it there, or not.</summary>
+    void Report(string why)
+    {
+        if (MessageBox.Show(this, T("Se abre GitHub con la versión de Harmoscope, la de Windows y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar. ¿Continuar?"),
+            "Harmoscope", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+        var said = Told().Trim();
+        Copy(said);
+        string address(int letters) => $"{app.Repository}/issues/new?title={Uri.EscapeDataString(why.Split('\n')[0])}&body=" + Uri.EscapeDataString(
+            $"```\nHarmoscope {app.Version}\n{Environment.OSVersion.VersionString}\n{why}\n\n{said.Substring(said.Length - letters)}\n```");
+        // Windows does not open longer ones.
+        var most = Math.Min(said.Length, 1500);
+        while (most > 0 && (char.IsLowSurrogate(said[said.Length - most]) || address(most).Length > 2000)) most--;
+        Go(address(most));
     }
 
     void Farewell(Uninstaller what, bool songs)

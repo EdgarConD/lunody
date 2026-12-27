@@ -6,6 +6,7 @@ import { Guard, SameVersion } from "./Guard";
 import { Home, MODELS } from "./Home";
 import { travel } from "./motion";
 import type { Song } from "./music";
+import { watchFailures } from "./reporting";
 import { SongView } from "./SongView";
 import "./style.css";
 import { tagOf, useTongue } from "./translate";
@@ -52,4 +53,5 @@ function App() {
   return song ? <SongView key={`${song.id} ${song.revision}`} song={song} reload={follow} /> : <Home notice={error} />;
 }
 
+watchFailures();
 createRoot(document.getElementById("root")!).render(<StrictMode><Guard><SameVersion><App /></SameVersion></Guard></StrictMode>);

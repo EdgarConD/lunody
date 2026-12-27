@@ -294,6 +294,9 @@ dialog .confirm { margin-top: 1.2rem; }
 .fields textarea { resize: vertical; line-height: 1.4; }
 .fields .error, .fields p { margin: 0; }
 .fields .confirm { margin-top: 0.3rem; }
+dialog:has(.report) { width: min(40rem, calc(100vw - 2rem)); }
+.report .facts { font: 0.85rem/1.45 ui-monospace, Consolas, Menlo, monospace; font-weight: 400; }
+.report a.button { padding: 0.45rem 0.8rem; border: 1px solid var(--amber); border-radius: 4px; background: var(--amber); color: var(--on-amber); font-weight: 650; text-decoration: none; }
 dialog:has(.models) { width: min(46rem, calc(100vw - 2rem)); }
 .models p { margin: 0 0 0.5rem; }
 .models h3 { display: flex; justify-content: space-between; margin: 1.6rem 0 0.2rem; font-size: 1.2rem; font-stretch: 85%; }
@@ -519,6 +522,7 @@ dialog .note { margin: 0; color: var(--soft); font-size: 0.95rem; }
 .option select:disabled { opacity: 0.45; }
 .options .note { display: grid; align-content: center; height: 2.75rem; margin: 0; color: var(--soft); font-size: 0.95rem; line-height: 1.25; }
 .options .export { grid-column: 1 / -1; }
+.help { margin-top: 0.6rem; }
 .formats { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-top: 0.3rem; }
 .formats button { min-width: 6rem; }
 .formats .check { margin-inline: 0.2rem; }

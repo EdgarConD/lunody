@@ -119,6 +119,13 @@ enum Texts {
             ("Show details", "查看详情"),
         "Ocultar detalles":
             ("Hide details", "隐藏详情"),
+        "Reportar un problema":
+            ("Report a problem", "反馈问题"),
+        "Se abre GitHub con la versión de Harmoscope, la de macOS y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar.":
+            ("GitHub opens with the version of Harmoscope, the one of macOS and the end of the details. Nobody sees it until you publish it there, with a free account. The complete details are copied, in case you want to paste them.",
+             "将打开 GitHub，并填入 Harmoscope 和 macOS 的版本以及详情的末尾部分。在你用免费账号发布之前，没有人能看到。完整的详情会被复制，方便你粘贴。"),
+        "Continuar":
+            ("Continue", "继续"),
         "Copiar detalles":
             ("Copy details", "复制详情"),
         "Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Harmoscope?":

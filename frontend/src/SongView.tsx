@@ -20,7 +20,8 @@ import { useFold, useRise } from "./motion";
 import { Player } from "./player";
 import { follow, playChord, setChordLevel, setRecordingLevel, setSound, wake } from "./sound";
 import { SOUNDS, type Sound } from "./sounds";
-import { tr } from "./translate";
+import { Failed, Report } from "./Report";
+import { joined, tr } from "./translate";
 import { useChart } from "./useChart";
 import { useLyrics, useSwitch } from "./useLyrics";
 import { usePlan } from "./usePlan";
@@ -80,7 +81,7 @@ function remember(name: string, value: string) {
 }
 
 export function SongView({ song, reload }: { song: Song; reload: () => void }) {
-  const { chart, edit, undo, canUndo, status, flush } = useChart(song, reload);
+  const { chart, edit, undo, canUndo, status, problem: unsaved, flush } = useChart(song, reload);
   const [player, setPlayer] = useState<Player | null>(null);
   const picture = useRef<HTMLVideoElement>(null);
   const [pictured, setPictured] = useState(song.video);
@@ -96,7 +97,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   const [analysing, setAnalysing] = useState(false);
   const { found, problem: noPlan, enter } = usePlan(song.id, chart, jazz, status === "saved");
   const [heard, setMelody] = useState<SungNote[] | null>(null);
-  const [unheard, setUnheard] = useState(false);
+  const [unheard, setUnheard] = useState(""); // why the voice could not be listened to
+  const [report, setReport] = useState<string | null>(null);
   const [showVoice, setShowVoice] = useState(savedVoice);
   const [listens, setListens] = useState(song.voiceLater ? 0 : 1); // how many times the notes of the voice were asked for
   const [look, setLook] = useState(() => savedChoice<Look>("look", LOOKS, "chords"));
@@ -156,7 +158,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     const opened = new Player(song.id, duration, song.transpose);
     opened.onPlaying = setPlaying;
     opened.onWaiting = setWaiting;
-    opened.onError = () => setError(tr("No se pudo cargar el audio de esta canción. Comprueba que Harmoscope siga abierto y vuelve a pulsar Reproducir."));
+    opened.onError = (why) => setError(why || tr("No se pudo cargar el audio de esta canción. Comprueba que Harmoscope siga abierto y vuelve a pulsar Reproducir."));
     setPlayer(opened);
     return () => opened.close();
   }, [song.id, song.transpose, duration]);
@@ -215,15 +217,15 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   useEffect(() => {
     if (!(showVoice || look !== "chords") || !saved || !listens) return;
     const stop = new AbortController();
-    getMelody(song.id, stop.signal).then((found) => { if (!stop.signal.aborted) { setMelody(found); setUnheard(false); } }, (reason) => {
+    getMelody(song.id, stop.signal).then((found) => { if (!stop.signal.aborted) { setMelody(found); setUnheard(""); } }, (reason: Error) => {
       if (stop.signal.aborted) return;
       if (reason instanceof Conflict) setListens(0); // someone cancelled it: there is a button to ask for it again
-      else setUnheard(true);
+      else setUnheard(reason.message);
     });
     return () => stop.abort();
   }, [showVoice, look, saved, listens, song.id, chart.chords, chart.keys]);
   const hear = useCallback(() => {
-    setUnheard(false);
+    setUnheard("");
     setListens((n) => n + 1);
   }, []);
   const named = useNamed(melody, beats, chart.chords, chart.keys);
@@ -542,6 +544,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                     <h3>{tr("Exportar")}</h3>
                     <ExportChoice sung={lyrics.lyrics && lyrics.lyrics.lines.length > 0} withLyrics={printLyrics} onLyrics={setPrintLyrics}
                       onSave={(format, withLyrics) => { close(); void save(format, withLyrics); }} />
+                    <button className="help" onClick={() => { close(); setReport(error); }}>{tr("Reportar un problema")}</button>
                   </section>
                 </>
               )}
@@ -558,7 +561,9 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         {sheet && showVoice && <Voice notes={named} hearing={hearing} hear={hear} time={time} beats={beats} keys={chart.keys} onSeek={visit} />}
         {(sheet || size === "small") && <LyricsRow desk={lyrics} />}
         {lined && <LyricsLine lines={lines} time={time} duration={duration} beats={beats} changes={changes} onSeek={visit} />}
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <Failed text={error} report={setReport} />}
+        {unheard && !(jazz && noPlan) && <Failed text={unheard} report={setReport} />}
+        {status === "failed" && unsaved && <p className="error" role="alert">{joined(tr("Tus últimos cambios no se han guardado."), unsaved, tr("No cierres esta página: la app sigue intentándolo."))}</p>}
         {jazz && noPlan && <p className="error" role="alert">{noPlan} <button onClick={enter}>{tr("Reintentar")}</button></p>}
         {status === "conflict" && (
           <p className="error" role="alert">
@@ -576,6 +581,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           selected={selected} loop={loop} playing={playing} onSelect={select} show={show} lines={place === "bars" ? lines : NO_LINES} beats={beats} word={word} onSeek={visit} />
       )}
       <LyricsDialogs desk={lyrics} />
+      {report !== null && <Report about={report} close={() => setReport(null)} />}
 
       {selected !== null && jazz && plan && (
         <Editor key={`jazz ${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={shown} keys={chart.keys}

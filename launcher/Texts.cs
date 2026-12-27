@@ -123,6 +123,15 @@ static class Texts
         ["Volver a intentarlo"] = ("Try again", "重试"),
         ["Ver detalles"] = ("Show details", "查看详情"),
         ["Ocultar detalles"] = ("Hide details", "隐藏详情"),
+        ["Reportar un problema"] = ("Report a problem", "反馈问题"),
+        ["Se abre GitHub con la versión de Harmoscope, la de Windows y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar. ¿Continuar?"] =
+            ("GitHub opens with the version of Harmoscope, the one of Windows and the end of the details. Nobody sees it until you publish it there, with a free account. The complete details are copied, in case you want to paste them. Continue?",
+             "将打开 GitHub，并填入 Harmoscope 和 Windows 的版本以及详情的末尾部分。在你用免费账号发布之前，没有人能看到。完整的详情会被复制，方便你粘贴。要继续吗？"),
+        ["No hay espacio en el disco para preparar Harmoscope: hacen falta {0} GB libres y quedan {1}."] =
+            ("There is no room on the disk to get Harmoscope ready: it needs {0} GB free and there are {1}.", "磁盘空间不足，无法准备 Harmoscope：需要 {0} GB 可用空间，目前只有 {1} GB。"),
+        ["El disco se llenó. Libera espacio y vuelve a intentarlo."] = ("The disk filled up. Free up some space and try again.", "磁盘已满。请释放一些空间，然后重试。"),
+        ["No se pudo descargar Python de nuget.org. Comprueba tu conexión a internet y vuelve a intentarlo."] =
+            ("Python could not be downloaded from nuget.org. Check your internet connection and try again.", "无法从 nuget.org 下载 Python。请检查网络连接，然后重试。"),
         ["Copiar detalles"] = ("Copy details", "复制详情"),
         ["Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Harmoscope?"] = ("A song is being processed. If you close, it stops. Close Harmoscope?", "有一首歌曲正在处理，关闭后会中断。要关闭 Harmoscope 吗？"),
         ["Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Harmoscope?"] = ("{0} songs are being processed. If you close, they stop. Close Harmoscope?", "有 {0} 首歌曲正在处理，关闭后会中断。要关闭 Harmoscope 吗？"),

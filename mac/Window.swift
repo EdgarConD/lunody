@@ -27,10 +27,12 @@ final class Session: ObservableObject {
     @Published var plan: Plan?
     @Published var copying: Double?
     @Published var notCopied = false
+    private var ending: String? // what the app said before it ended
 
     func open() {
         server?.stop()
         (screen, devices, shelf, plan, copying, notCopied) = (.opening, nil, nil, nil, nil, false)
+        ending = nil
         let mine = Server()
         server = mine
         do {
@@ -63,10 +65,12 @@ final class Session: ObservableObject {
                     self.screen = known ? .already(url) : .trouble { T("Otro programa ya usa su dirección, {0}. Ciérralo y vuelve a intentarlo.", url) }
                 }
             }
+        case .failed(let why): ending = why
         case .line(let text): log(text)
         case .ended:
             server = nil
-            screen = .trouble { T("Harmoscope se detuvo sin avisar.") }
+            let why = ending
+            screen = .trouble { why ?? T("Harmoscope se detuvo sin avisar.") }
         }
     }
 
@@ -89,6 +93,26 @@ func go(_ address: String) {
 func copy(_ text: String) {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(text, forType: .string)
+}
+
+/// Opens the page of GitHub to write a report, already filled in, without the name of the person, which is in the path of their folders. They publish it there, or not.
+func report(_ why: String, _ details: String) {
+    let ask = NSAlert()
+    ask.messageText = T("Reportar un problema")
+    ask.informativeText = T("Se abre GitHub con la versión de Harmoscope, la de macOS y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar.")
+    ask.addButton(withTitle: T("Continuar"))
+    ask.addButton(withTitle: T("Cancelar"))
+    guard ask.runModal() == .alertFirstButtonReturn else { return }
+    let said = details.replacingOccurrences(of: NSHomeDirectory(), with: "~").trimmingCharacters(in: .whitespacesAndNewlines)
+    copy(said)
+    let system = ProcessInfo.processInfo.operatingSystemVersionString
+    var address = URLComponents(string: Inside.repository + "/issues/new")!
+    address.queryItems = [
+        URLQueryItem(name: "title", value: why),
+        URLQueryItem(name: "body", value: "```\nHarmoscope \(Inside.version)\nmacOS \(system)\n\(why)\n\n\(said.suffix(1500))\n```"),
+    ]
+    address.percentEncodedQuery = address.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B") // or it would be read as a space
+    if let url = address.url { NSWorkspace.shared.open(url) }
 }
 
 /// It shows one thing at a time, one below another, and is as tall as that needs.
@@ -157,6 +181,7 @@ struct Content: View {
                 Button(T("Copiar detalles")) { copy(state.details) }.buttonStyle(Push(kind: .plain))
             }.padding(.top, 12)
             Details(text: state.details)
+            Button(T("Reportar un problema")) { report(why(), state.details) }.buttonStyle(LinkStyle()).padding(.top, 8)
             Foot(state: state)
         }
     }

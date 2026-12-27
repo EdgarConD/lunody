@@ -11,10 +11,11 @@ from fastapi import APIRouter, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 
+from . import trouble
 from .analysis import analyse
 from .audio import artist_of, cover_of
 from .store import HEARD, Away, Store, corrected, swap
-from .translate import tr
+from .translate import joined, tr
 from .work import Dropped, Work
 
 COVER = "cover.jpg"
@@ -124,8 +125,11 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
                     hear_again(song_id, task)
                 except (Dropped, KeyError):
                     pass  # cancelled, or deleted meanwhile
-                except Exception:
-                    unheard[song_id] = tr("No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.")
+                except Exception as problem:
+                    if not isinstance(problem, Away):
+                        trouble.keep(problem)
+                    why = str(problem) if isinstance(problem, Away) else trouble.reason(problem)
+                    unheard[song_id] = joined(tr("No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban."), why)
 
         with asking:
             if song_id in work.rehearing():

@@ -51,6 +51,8 @@ The README and these guides are in Spanish, English and Chinese. When you change
 - `beat_this_pieces.onnx` does not have the numbers either: it uses the ones in `beat_this_small.onnx`, and only works for pieces of 30 seconds. Shorter songs use the original.
 - The lyrics are in `chordmaker/lyrics.py`: `writer.py` writes them from the separated voice, `placer.py` finds when each word sounds and `languages.py` recognizes the language. The two models do not come with the app: `weights.py` downloads them once into the `models` folder of this computer, in a fixed version and checking each file.
 - Each song keeps its lyrics in `lyrics.json`, and in `letters.npz` what was heard in the voice, so that a correction is placed at once.
+- Failures are explained in `chordmaker/trouble.py`: it recognizes a full disk, a lack of memory and files that cannot be read, decides the longest song from the memory and prepares the report of "Report a problem", without paths or names of songs. The server answers 507 with the disk full, and the page then stops adding the ones that are left. The part of the page is in `frontend/src/reporting.ts` and `Report.tsx`.
+- A new file or folder at the root of the project has to be in `Shipped`, in `launcher/Uninstaller.cs`: the uninstaller only deletes what it knows.
 - The jazz version comes from rules of harmony written in `chordmaker/reharmony.py`, without a model. `ideas.py` adds the ideas that are not recommended by themselves, `opportunities.py` answers the questions of "Analysis" and `roles.py` tells what each chord does in its key.
 
 ## Publishing a version

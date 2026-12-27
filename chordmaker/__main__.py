@@ -4,10 +4,11 @@ import sys
 import threading
 import webbrowser
 from pathlib import Path
+from typing import TextIO
 
 import uvicorn
 
-from . import NAME, analysis, place, window
+from . import NAME, analysis, place, trouble, window
 from .door import Door
 from .moving import Mover
 from .server import create_app
@@ -29,6 +30,17 @@ def main():
         if args.window:
             return window.say(taken=url)
         sys.exit("\n  " + tr("El puerto {port} está ocupado. Quizá {name} ya está abierto: {url}", port=args.port, name=NAME, url=url) + "\n")
+    try:
+        run(args, url, requests)
+    except OSError as problem:
+        if not (why := trouble.reason(problem)):
+            raise
+        if args.window:
+            window.say(failed=why)
+        sys.exit(f"\n  {why}\n  {problem}\n")
+
+
+def run(args: argparse.Namespace, url: str, requests: TextIO | None) -> None:
     home = place.home()
     data = window.find_songs(requests, home) if args.window else place.library(home)
     if not data:

@@ -1,6 +1,8 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { version as own } from "../package.json";
 import { getVersion } from "./api";
+import { keepFailure } from "./reporting";
+import { Report } from "./Report";
 import { tr } from "./translate";
 
 /** Whether the server is older than this page, newer, or the same. A server from before 0.14.1 has no version to give. */
@@ -39,12 +41,14 @@ export function SameVersion({ children }: { children: ReactNode }) {
 }
 
 /** A failure while drawing would leave the page empty. This says what happened and gives a way out. */
-export class Guard extends Component<{ children: ReactNode }, { failure: string | null }> {
-  state = { failure: null };
+export class Guard extends Component<{ children: ReactNode }, { failure: string | null; reporting: boolean }> {
+  state = { failure: null, reporting: false };
 
   static getDerivedStateFromError(error: unknown) {
     return { failure: error instanceof Error ? error.message : String(error) };
   }
+
+  componentDidCatch(error: unknown) { keepFailure(error); }
 
   render() {
     if (this.state.failure === null) return this.props.children;
@@ -54,8 +58,10 @@ export class Guard extends Component<{ children: ReactNode }, { failure: string 
         <div className="confirm">
           <button className="primary" onClick={() => location.reload()}>{tr("Recargar")}</button>
           <button onClick={() => { location.hash = ""; location.reload(); }}>{tr("Ir a Canciones")}</button>
+          <button onClick={() => this.setState({ reporting: true })}>{tr("Reportar un problema")}</button>
         </div>
         <p className="detail">{tr("Detalle del error: {error}", { error: this.state.failure })}</p>
+        {this.state.reporting && <Report about="" close={() => this.setState({ reporting: false })} />}
       </Screen>
     );
   }

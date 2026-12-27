@@ -473,5 +473,17 @@
   "Desaparece también en las otras computadoras que usan la misma carpeta.": "It also disappears from the other computers that use the same folder.",
   "Hay una versión nueva de Harmoscope, la {version}. Tus canciones y correcciones se conservan.": "There is a new version of Harmoscope, {version}. Your songs and corrections are kept.",
   "Ver y descargar": "See and download",
-  "Omitir esta versión": "Skip this version"
+  "Omitir esta versión": "Skip this version",
+  "Reportar un problema": "Report a problem",
+  "Qué pasó y qué estabas haciendo": "What happened and what you were doing",
+  "Lo que la app añade": "What the app adds",
+  "No lleva tus canciones, y puedes borrar lo que quieras. Harmoscope no envía nada por su cuenta: el reporte sale solo si lo publicas en GitHub, donde cualquiera puede leerlo y hace falta una cuenta gratuita.": "It does not include your songs, and you can delete anything you want. Harmoscope sends nothing on its own: the report only goes out if you publish it on GitHub, where anyone can read it and a free account is needed.",
+  "Continuar en GitHub": "Continue on GitHub",
+  "Copiar el reporte": "Copy the report",
+  "Copiado": "Copied",
+  "Su archivo llegó incompleto o dañado: faltan {time} de canción.": "Its file came incomplete or damaged: {time} of the song is missing.",
+  "Tus últimos cambios no se han guardado.": "Your last changes have not been saved.",
+  "No cierres esta página: la app sigue intentándolo.": "Do not close this page: the app keeps trying.",
+  "No se pudo escribir la letra de esta canción. Vuelve a intentarlo.": "The lyrics of this song could not be written. Try again.",
+  "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.": "This song could not be listened to again. Its chords are as they were."
 }

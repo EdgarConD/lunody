@@ -51,6 +51,8 @@ README 和这些指南有西班牙语、英语和中文三个版本。修改其�
 - `beat_this_pieces.onnx` 同样不含数值：它使用 `beat_this_small.onnx` 里的数值，并且只适用于 30 秒的片段。更短的歌曲使用原来的模型。
 - 歌词在 `chordmaker/lyrics.py`：`writer.py` 根据分离出的人声写歌词，`placer.py` 寻找每个词的时间，`languages.py` 识别语言。这两个模型不随应用提供：`weights.py` 会把固定版本下载一次到这台电脑的 `models` 文件夹，并校验每个文件。
 - 每首歌的歌词保存在 `lyrics.json`，从人声中听到的内容保存在 `letters.npz`，这样修改后的歌词可以立即定位。
+- 故障由 `chordmaker/trouble.py` 说明：它能识别磁盘已满、内存不足和无法读取的文件，根据内存决定歌曲的最长时长，并准备“反馈问题”的报告，不含路径和歌曲名称。磁盘已满时服务器返回 507，页面随即停止添加剩下的歌曲。页面部分在 `frontend/src/reporting.ts` 和 `Report.tsx`。
+- 项目根目录下新增的文件或文件夹必须写进 `launcher/Uninstaller.cs` 的 `Shipped`：卸载程序只删除它认识的内容。
 - 爵士版来自 `chordmaker/reharmony.py` 中编写的和声规则，不使用模型。`ideas.py` 提供不会主动推荐的想法，`opportunities.py` 回答“分析”中的问题，`roles.py` 说明每个和弦在调性中的作用。
 
 ## 发布版本
