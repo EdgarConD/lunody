@@ -470,5 +470,8 @@
   "Esta canción se corrigió en dos computadoras antes de que la nube las pusiera al día. Quedó la que llegó al final, y la otra está aquí completa.": "这首歌在云端同步之前在两台电脑上都修改过。现在用的是最后到达的版本，另一个版本完整地保存在这里。",
   "Corregida a la vez, el {date}": "同时修改的版本，{date}",
   "Tus canciones están en {folder}. Puedes cambiarlo en la ventana de Harmoscope.": "你的歌曲保存在 {folder}，可以在 Harmoscope 窗口中更改。",
-  "Desaparece también en las otras computadoras que usan la misma carpeta.": "在使用同一文件夹的其他电脑上也会消失。"
+  "Desaparece también en las otras computadoras que usan la misma carpeta.": "在使用同一文件夹的其他电脑上也会消失。",
+  "Hay una versión nueva de Harmoscope, la {version}. Tus canciones y correcciones se conservan.": "Harmoscope 有新版本 {version}。你的歌曲和修改都会保留。",
+  "Ver y descargar": "查看并下载",
+  "Omitir esta versión": "跳过此版本"
 }

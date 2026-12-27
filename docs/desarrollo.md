@@ -53,6 +53,12 @@ El README y estas guías están en español, inglés y chino. Al cambiar uno, ca
 - Cada canción guarda su letra en `lyrics.json`, y en `letters.npz` lo que se oyó en la voz, para que una corrección se coloque enseguida.
 - La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.
 
+## Publicar una versión
+
+- La app avisa de la última publicación de GitHub (`chordmaker/updates.py`), así que solo se anuncia lo que se publica en Releases. Los borradores y las marcadas como "pre-release" no se anuncian.
+- La etiqueta tiene que ser el número de `chordmaker/__init__.py`, como `0.46.0` o `v0.46.0`. Con otro nombre no hay aviso.
+- Mientras el repositorio sea privado, GitHub no responde y la app no avisa.
+
 ## Herramientas
 
 - `tools/export_btc.py` vuelve a generar el modelo de acordes desde el repositorio original.

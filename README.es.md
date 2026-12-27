@@ -15,7 +15,7 @@
   <img src="docs/images/chords-light.es.png" alt="Una canción en Harmoscope: el acorde que suena, su diagrama de piano, las notas de la voz y la hoja con la letra debajo de los acordes" width="100%">
 </picture>
 
-Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a internet. Solo se conecta si le pides una canción desde un enlace o cuando descarga algo que necesita, como los modelos de la letra, y antes te lo dice.
+Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a internet. Solo se conecta si le pides una canción desde un enlace o cuando descarga algo que necesita, como los modelos de la letra, y antes te lo dice. Al abrir también pregunta a GitHub si hay una versión nueva, sin enviar nada tuyo.
 
 ## Qué hace
 
@@ -115,6 +115,16 @@ Para guardarlas en otra, pulsa "Cambiar carpeta" en la ventana de Harmoscope (en
 > Antes de cambiar de computadora, espera a que tu nube termine de sincronizar. Si corriges la misma canción en las dos antes de eso, se queda la que llega al final y la otra pasa a "Versiones anteriores".
 
 Hasta la 0.41 estaban en la carpeta `Chord Maker` de tu usuario; la app las mueve sola la primera vez que abre.
+</details>
+
+<details>
+<summary><b>Cambiar a una versión nueva</b></summary>
+<br>
+
+Cuando hay una, la app lo dice encima de tus canciones, con el enlace para descargarla. Tus canciones, correcciones y modelos descargados se conservan. Cierra Harmoscope antes de cambiarla.
+
+- **Windows y Linux:** en [Releases](https://github.com/EdgarConD/harmoscope/releases/latest), descarga "Source code (zip)", descomprímelo y copia lo que trae a tu carpeta de Harmoscope, aceptando reemplazar. Si la versión nueva necesita otros paquetes, los descarga al abrir.
+- **Mac:** descarga el `.dmg` y arrastra Harmoscope a Aplicaciones, aceptando reemplazar.
 </details>
 
 ### En el iPad o el teléfono

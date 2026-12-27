@@ -8,6 +8,7 @@ import { Language } from "./Language";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { Models } from "./Models";
 import { calm, GREETING, useShelf } from "./motion";
+import { NewVersion } from "./NewVersion";
 import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
 import { tr, type Text } from "./translate";
@@ -192,12 +193,14 @@ export function Home({ notice }: { notice: string }) {
   const network = addresses.length > 0 && !addresses.some((address) => address.includes(`//${location.hostname}:`)) && (
     <p className="network">{tr("En el iPad, con el mismo wifi, abre")} <b>{addresses[0]}</b></p>
   );
-  // Only on the computer itself, which is where that folder can be opened.
-  const kept = place && ["127.0.0.1", "localhost"].includes(location.hostname) && (
+  // Only on the computer itself, which is where that folder can be opened and a new version installed.
+  const here = ["127.0.0.1", "localhost"].includes(location.hostname);
+  const kept = place && here && (
     <p className="network">{tr("Tus canciones están en {folder}. Puedes cambiarlo en la ventana de Harmoscope.", { folder: place.folder })}</p>
   );
   const problem = (
     <>
+      {here && <NewVersion />}
       {(error || notice) && <p className="error" role="alert">{error || notice}</p>}
       {!opening && <Added result={adding} close={queue.clear} />}
       <WorkList items={queued(adding, tasks, songs ?? [])} cancel={cancel} cancelFiles={queue.stop} />

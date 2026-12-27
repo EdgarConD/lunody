@@ -140,6 +140,9 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 .added p { margin: 0; font-weight: 650; }
 .added .error { padding: 0; }
 .added ul { max-height: 14rem; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.update { flex-wrap: wrap; align-items: center; }
+.update > :first-child { flex: 1 1 16rem; }
+.update a { padding: 0.45rem 0.8rem; border: 1px solid var(--amber); border-radius: 4px; background: var(--amber); color: var(--on-amber); text-decoration: none; white-space: nowrap; }
 .added p + ul { margin-top: 0.5rem; }
 .added li { padding: 0.3rem 0; overflow-wrap: anywhere; }
 .added li b { display: block; }

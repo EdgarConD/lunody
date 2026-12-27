@@ -75,6 +75,7 @@
 - **Light or dark:** choose it with the button of the half-filled circle, on the screen of songs, or in "Options" inside one. "Same as the device" follows what you use in Windows or on the iPad. Each device remembers its own. The PDF is always white, for printing.
 - **Animations:** when you open a song and when you go back, one screen fades into the other. When a song is ready, its cover is drawn from beginning to end; if you added only that one, it opens a second later. When you switch to Jazz only the chords that change turn over, starting with the bar that sounds. None of them delays the music or the buttons. If you asked for less motion in Windows or on the iPad, the app does not use them.
 - **Installed models:** the "Models" button, on the screen of songs, shows each model the app uses: what it is for, how much room it takes, whether it is downloaded, which folder it is in, who made it and its license.
+- **New version:** when one is published, a notice appears above your songs, only on the computer where Harmoscope is. "See and download" opens its page and "Skip this version" removes it until the next one. To know, the app asks GitHub when it opens, at most once a day while it stays on; without internet it says nothing.
 
 ## How accurate it is
 

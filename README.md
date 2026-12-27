@@ -15,7 +15,7 @@
   <img src="docs/images/chords-light.en.png" alt="A song in Harmoscope: the chord that sounds, its piano diagram, the voice notes and the sheet with the lyrics below the chords" width="100%">
 </picture>
 
-Everything is processed on your computer, without a graphics card and without uploading your music to the internet. It only connects if you ask for a song from a link or when it downloads something it needs, such as the lyrics models, and it tells you first.
+Everything is processed on your computer, without a graphics card and without uploading your music to the internet. It only connects if you ask for a song from a link or when it downloads something it needs, such as the lyrics models, and it tells you first. When it opens it also asks GitHub whether there is a new version, without sending anything of yours.
 
 ## What it does
 
@@ -115,6 +115,16 @@ To keep them in another one, press "Change folder" in the Harmoscope window (on 
 > Before changing computers, wait for your cloud to finish syncing. If you correct the same song on both before that, the one that arrives last stays and the other goes to "Earlier versions".
 
 Up to 0.41 they were in the `Chord Maker` folder of your user; the app moves them by itself the first time it opens.
+</details>
+
+<details>
+<summary><b>Changing to a new version</b></summary>
+<br>
+
+When there is one, the app says so above your songs, with the link to download it. Your songs, corrections and downloaded models are kept. Close Harmoscope before changing it.
+
+- **Windows and Linux:** in [Releases](https://github.com/EdgarConD/harmoscope/releases/latest), download "Source code (zip)", unzip it and copy what is inside to your Harmoscope folder, agreeing to replace. If the new version needs other packages, it downloads them when it opens.
+- **Mac:** download the `.dmg` and drag Harmoscope to Applications, agreeing to replace.
 </details>
 
 ### On the iPad or the phone

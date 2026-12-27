@@ -82,6 +82,9 @@ export const getSecurePage = async (): Promise<string | null> => {
 };
 /** The version of the program that answers, or null if it is too old to say. Fails if nothing answers. */
 export const getVersion = (): Promise<string | null> => fetch("/api/version", { cache: "no-store" }).then((r) => (r.ok ? r.json().then((body) => body.version) : null));
+/** A version newer than this one that was published, or null, and the page to download it from. */
+export interface Update { version: string | null; page: string }
+export const getUpdate = (): Promise<Update> => fetch("/api/update").then((r) => { if (!r.ok) throw new Error(); return r.json(); });
 export const mediaUrl = (id: string) => `/api/songs/${id}/media`;
 /** Samples of the recording: stereo, 16 bits, from one frame on, moved some semitones, with the voice or without it. */
 export const soundUrl = (id: string, rate: number, start: number, frames: number, semitones: number, voice: boolean) =>

@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, model_validator
 
-from . import NAME, __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose
+from . import NAME, __version__, lettering, library, links, lyrics, melody, midi, models, pdf, reharmony, text, transpose, updates
 from .analysis import analyse, fits, hear_again, options
 from .audio import Sound, UnreadableMedia, artist_of, encode, has_video
 from .harmony import NO_CHORD, QUALITIES
@@ -114,7 +114,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     writing, hearing, parting, asking, work = Lock(), Lock(), Lock(), Lock(), Work()
     app.state.work = work
     voices: dict[str, Future] = {}  # the songs whose voice is being listened to, or waits for it
-    recordings = Sound()
+    recordings, news = Sound(), updates.Updates()
 
     @app.middleware("http")
     async def same_origin(request: Request, call_next):
@@ -144,6 +144,11 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     def version():
         """The page compares it with its own: they differ if the app was updated while this ran."""
         return {"version": __version__}
+
+    @app.get("/api/update")
+    def update_there_is():
+        """The newer version that was published, if there is one, and the page to download it from."""
+        return {"version": news.newer(), "page": updates.PAGE}
 
     @app.get("/api/network")
     def network():

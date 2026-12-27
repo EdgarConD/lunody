@@ -53,6 +53,12 @@ README 和这些指南有西班牙语、英语和中文三个版本。修改其�
 - 每首歌的歌词保存在 `lyrics.json`，从人声中听到的内容保存在 `letters.npz`，这样修改后的歌词可以立即定位。
 - 爵士版来自 `chordmaker/reharmony.py` 中编写的和声规则，不使用模型。`ideas.py` 提供不会主动推荐的想法，`opportunities.py` 回答“分析”中的问题，`roles.py` 说明每个和弦在调性中的作用。
 
+## 发布版本
+
+- 应用会提示 GitHub 上最新发布的版本（`chordmaker/updates.py`），所以只有在 Releases 中发布的版本才会提示。草稿和标记为 "pre-release" 的版本不会提示。
+- 标签必须是 `chordmaker/__init__.py` 中的版本号，例如 `0.46.0` 或 `v0.46.0`。使用其他名称时不会有提示。
+- 仓库为私有时，GitHub 不会回应，应用也不会提示。
+
 ## 工具
 
 - `tools/export_btc.py` 从原始仓库重新生成和弦模型。

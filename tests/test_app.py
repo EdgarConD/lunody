@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, weights, window, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, updates, weights, window, work, writer
 from chordmaker.beats import BeatTracker, group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -2480,3 +2480,55 @@ sys.exit("asked for " + " ".join(sys.argv[1:]))
     said = subprocess.run([shutil.which("sh"), str(tmp_path / "iniciar.sh")], env={"PATH": str(tools)}, capture_output=True, text=True)
     assert said.returncode == 1
     assert ("asked for -m venv" in said.stderr) == fits and ("Python 3.13" in said.stdout) != fits
+
+
+@pytest.fixture
+def releases(monkeypatch):
+    """A GitHub that answers whatever the test puts in `answer`, and keeps what it was asked."""
+    answer, asked = {}, []
+
+    class GitHub(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append((self.path, dict(self.headers)))
+            status, body = answer["now"]
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), GitHub)
+    Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(updates, "SITE", f"http://127.0.0.1:{server.server_port}")
+    monkeypatch.setattr(updates, "__version__", "0.46.0")
+    yield answer, asked
+    server.shutdown()
+
+
+@pytest.mark.parametrize("tag, version", [("0.47.0", "0.47.0"), ("v0.46.1", "0.46.1"), ("0.100.0", "0.100.0"), ("0.46.0", None), ("v0.46.0", None), ("0.9.9", None), ("prueba", None), ("0.47", None)])
+def test_a_newer_version_is_told(releases, tmp_path, tag, version):
+    answer, asked = releases
+    answer["now"] = 200, json.dumps({"tag_name": tag}).encode()
+    app = TestClient(create_app(tmp_path), base_url="http://localhost")
+    for _ in range(2):
+        assert app.get("/api/update").json() == {"version": version, "page": f"https://{REPOSITORY}/releases/latest"}
+    assert [path for path, _ in asked] == ["/repos/EdgarConD/harmoscope/releases/latest"]  # one answer is good for the whole day
+
+
+@pytest.mark.parametrize("bad", [(404, b'{"message": "Not Found"}'), (403, b"{}"), (200, b"<html>"), (200, b"[]"), (200, b"{}"), (200, b'{"tag_name": null}')])
+def test_without_an_answer_about_versions_nothing_is_told(releases, bad):
+    answer, asked = releases
+    news = updates.Updates()
+    answer["now"] = bad
+    assert news.newer() is None
+    answer["now"] = 200, b'{"tag_name": "0.47.0"}'  # and it asks again the next time
+    assert news.newer() == "0.47.0"
+
+
+def test_without_internet_no_version_is_told(monkeypatch):
+    with socket.socket() as nobody:
+        nobody.bind(("127.0.0.1", 0))
+        monkeypatch.setattr(updates, "SITE", f"http://127.0.0.1:{nobody.getsockname()[1]}")
+        assert updates.Updates().newer() is None

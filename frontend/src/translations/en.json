@@ -470,5 +470,8 @@
   "Esta canción se corrigió en dos computadoras antes de que la nube las pusiera al día. Quedó la que llegó al final, y la otra está aquí completa.": "This song was corrected on two computers before the cloud brought them up to date. The one that arrived last stayed, and the other is here, complete.",
   "Corregida a la vez, el {date}": "Corrected at the same time, on {date}",
   "Tus canciones están en {folder}. Puedes cambiarlo en la ventana de Harmoscope.": "Your songs are in {folder}. You can change this in the Harmoscope window.",
-  "Desaparece también en las otras computadoras que usan la misma carpeta.": "It also disappears from the other computers that use the same folder."
+  "Desaparece también en las otras computadoras que usan la misma carpeta.": "It also disappears from the other computers that use the same folder.",
+  "Hay una versión nueva de Harmoscope, la {version}. Tus canciones y correcciones se conservan.": "There is a new version of Harmoscope, {version}. Your songs and corrections are kept.",
+  "Ver y descargar": "See and download",
+  "Omitir esta versión": "Skip this version"
 }

@@ -53,6 +53,12 @@ The README and these guides are in Spanish, English and Chinese. When you change
 - Each song keeps its lyrics in `lyrics.json`, and in `letters.npz` what was heard in the voice, so that a correction is placed at once.
 - The jazz version comes from rules of harmony written in `chordmaker/reharmony.py`, without a model. `ideas.py` adds the ideas that are not recommended by themselves, `opportunities.py` answers the questions of "Analysis" and `roles.py` tells what each chord does in its key.
 
+## Publishing a version
+
+- The app tells people about the last release on GitHub (`chordmaker/updates.py`), so only what is published in Releases is announced. Drafts and the ones marked as "pre-release" are not.
+- The tag has to be the number in `chordmaker/__init__.py`, such as `0.46.0` or `v0.46.0`. With any other name there is no notice.
+- While the repository is private, GitHub does not answer and the app says nothing.
+
 ## Tools
 
 - `tools/export_btc.py` generates the chord model again from the original repository.
