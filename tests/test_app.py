@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, weights, window, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, underlay, weights, window, work, writer
 from chordmaker.beats import group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -1952,6 +1952,13 @@ def test_every_model_is_listed_with_its_size_and_licence(tmp_path):
     letters.write_bytes(b"x")  # only complete files get their name
     now = {m["name"]: m["here"] for m in page.get("/api/models").json()["models"]}
     assert now["Omnilingual ASR CTC 300M"] == weights.PLACER[2]["tokens.txt"][0] and now["Qwen3-ASR 1.7B"] == 0
+
+
+def test_the_models_give_back_the_memory_they_used():
+    names = [p.stem for p in models.HERE.glob("*.onnx")]
+    assert names and not any(nets.load(name).get_session_options().enable_cpu_mem_arena for name in names)
+    opened = {p.name for p in Path(nets.__file__).parent.glob("*.py") if "InferenceSession(" in p.read_text("utf-8")}
+    assert opened == {"nets.py"}  # so that no model is opened another way
 
 
 def test_the_https_address_keeps_its_certificate_until_the_address_changes(tmp_path):

@@ -45,6 +45,7 @@ README 和这些指南有西班牙语、英语和中文三个版本。修改其�
 ## 模型、歌词和爵士版
 
 - 模型列表在 `chordmaker/models.py`。添加模型却没有写进去时，会有一项测试失败。
+- 请用 `chordmaker/nets.py` 打开模型。如果不另行设置，onnxruntime 会一直占着用过的内存，而应用占用的内存大部分都来自这里。
 - 歌词在 `chordmaker/lyrics.py`：`writer.py` 根据分离出的人声写歌词，`placer.py` 寻找每个词的时间，`languages.py` 识别语言。这两个模型不随应用提供：`weights.py` 会把固定版本下载一次到这台电脑的 `models` 文件夹，并校验每个文件。
 - 每首歌的歌词保存在 `lyrics.json`，从人声中听到的内容保存在 `letters.npz`，这样修改后的歌词可以立即定位。
 - 爵士版来自 `chordmaker/reharmony.py` 中编写的和声规则，不使用模型。`ideas.py` 提供不会主动推荐的想法，`opportunities.py` 回答“分析”中的问题，`roles.py` 说明每个和弦在调性中的作用。

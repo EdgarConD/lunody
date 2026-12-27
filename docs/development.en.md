@@ -45,6 +45,7 @@ The README and these guides are in Spanish, English and Chinese. When you change
 ## Models, lyrics and jazz version
 
 - The list of models is in `chordmaker/models.py`. A test fails if a model is added without putting it there.
+- Open the models with `chordmaker/nets.py`. onnxruntime keeps the memory it has used unless told otherwise, and that was most of what the app took.
 - The lyrics are in `chordmaker/lyrics.py`: `writer.py` writes them from the separated voice, `placer.py` finds when each word sounds and `languages.py` recognizes the language. The two models do not come with the app: `weights.py` downloads them once into the `models` folder of this computer, in a fixed version and checking each file.
 - Each song keeps its lyrics in `lyrics.json`, and in `letters.npz` what was heard in the voice, so that a correction is placed at once.
 - The jazz version comes from rules of harmony written in `chordmaker/reharmony.py`, without a model. `ideas.py` adds the ideas that are not recommended by themselves, `opportunities.py` answers the questions of "Analysis" and `roles.py` tells what each chord does in its key.

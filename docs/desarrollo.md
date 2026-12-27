@@ -45,6 +45,7 @@ El README y estas guías están en español, inglés y chino. Al cambiar uno, ca
 ## Modelos, letra y versión jazz
 
 - La lista de modelos está en `chordmaker/models.py`. Una prueba falla si se añade un modelo sin ponerlo ahí.
+- Abre los modelos con `chordmaker/nets.py`. onnxruntime se queda con la memoria que ha usado si no se le dice otra cosa, y eso era casi todo lo que ocupaba la app.
 - La letra está en `chordmaker/lyrics.py`: `writer.py` la escribe a partir de la voz separada, `placer.py` busca cuándo suena cada palabra y `languages.py` reconoce el idioma. Los dos modelos no vienen con la app: `weights.py` los descarga una vez en la carpeta `models` de esta computadora, en una versión fija y comprobando cada archivo.
 - Cada canción guarda su letra en `lyrics.json`, y en `letters.npz` lo que se oyó en la voz, para que una corrección se coloque enseguida.
 - La versión jazz sale de reglas de armonía escritas en `chordmaker/reharmony.py`, sin modelo. `ideas.py` pone las ideas que no se recomiendan solas, `opportunities.py` responde las preguntas de "Análisis" y `roles.py` dice qué hace cada acorde en su tonalidad.

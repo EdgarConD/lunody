@@ -64,6 +64,16 @@
 
 ## 如何打开
 
+不需要显卡，也不需要高性能电脑。模型很小，用普通处理器就能运行：
+
+| | 最低配置 | 推荐配置 |
+|---|---|---|
+| 显卡 | 不需要 | 不需要 |
+| 内存（RAM） | 8 GB | 16 GB |
+| 处理器 | 双核 64 位 Intel 或 AMD，或任意 Apple 芯片 | 四核或更多 |
+| 系统 | Windows 10 或 11、macOS 14（Apple 芯片）或 13（Intel）、Linux | 相同 |
+| 磁盘空间 | 1 GB | 3.1 GB，这样应用还可以自动写歌词 |
+
 - **Windows 10 或 11：** 点击绿色的 **Code** 按钮，选择 "Download ZIP" 下载项目，解压后双击 `Harmoscope.exe`。第一次运行时，它会说明要下载什么（约 190 MB：Python 和分析音频所需的软件包），并保存在同一个文件夹里，不需要管理员权限。准备好后，点击“在浏览器中打开”即可使用。只要那个窗口开着，Harmoscope 就一直在运行。
 - **Mac：** 从 [Releases](https://github.com/EdgarConD/harmoscope/releases/latest) 下载 `Harmoscope.dmg`，打开后把 Harmoscope 拖到“应用程序”。所需的一切都在里面，支持 Apple 芯片（macOS 14 或更高版本）和 Intel（macOS 13 或更高版本）的 Mac。第一次打开时需要允许它运行，方法见下文。
 - **Linux：** 安装 3.10 到 3.14 之间的 Python，像在 Windows 上那样下载项目，在它的文件夹中打开终端，输入 `sh iniciar.sh`。第一次运行时会下载软件包，然后在浏览器中打开应用。

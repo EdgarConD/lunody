@@ -4,7 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .writer import RATE, quiet
+from . import nets
+from .writer import RATE
 
 FRAME = 0.02  # seconds
 HOP = round(RATE * FRAME)
@@ -20,7 +21,7 @@ def alphabet(folder: Path) -> dict[str, int]:
 
 def listen(folder: Path, voice: np.ndarray, tell=lambda part: None) -> dict[str, np.ndarray]:
     """For every 20 ms, how likely each letter is, as a logarithm. The letters that are never heard are left out, which makes it small enough to keep."""
-    net = quiet(folder / "model.int8.onnx")
+    net = nets.at(folder / "model.int8.onnx", quiet=True)
     voice = ((voice - voice.mean()) / (voice.std() + 1e-7)).astype(np.float32)
     parts, best = [], []
     for start in range(0, len(voice), PIECE * RATE):

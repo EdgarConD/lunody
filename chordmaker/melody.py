@@ -3,13 +3,11 @@ import json
 from pathlib import Path
 
 import numpy as np
-import onnxruntime as ort
 
+from . import nets
 from .audio import decode
 from .harmony import QUALITIES, in_key, key_at
 from .work import breathe
-
-MODELS = Path(__file__).parent / "models"
 
 # Spleeter's own numbers.
 STEREO_RATE, FFT, HOP, BINS, BLOCK = 44100, 4096, 1024, 1024, 512
@@ -60,8 +58,7 @@ _models = None
 def models():
     global _models
     if _models is None:
-        _models = [ort.InferenceSession(str(MODELS / f"{name}.onnx"), providers=["CPUExecutionProvider"])
-                   for name in ("spleeter_vocals", "spleeter_accompaniment", "fcpe")]
+        _models = [nets.load(name) for name in ("spleeter_vocals", "spleeter_accompaniment", "fcpe")]
     return _models
 
 

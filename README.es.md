@@ -64,6 +64,16 @@ La app está en español, inglés y chino simplificado, en claro y en oscuro.
 
 ## Cómo abrirlo
 
+No necesitas tarjeta gráfica ni una computadora potente. Los modelos son pequeños y funcionan con el procesador normal:
+
+| | Mínimo | Recomendado |
+|---|---|---|
+| Tarjeta gráfica | No hace falta | No hace falta |
+| Memoria (RAM) | 8 GB | 16 GB |
+| Procesador | Intel o AMD de 64 bits con 2 núcleos, o cualquier chip Apple | 4 núcleos o más |
+| Sistema | Windows 10 u 11, macOS 14 (chip Apple) o 13 (Intel), o Linux | El mismo |
+| Disco | 1 GB | 3.1 GB, para que la app también pueda escribir la letra |
+
 - **Windows 10 u 11:** descarga el proyecto en el botón verde **Code**, "Download ZIP", descomprímelo y haz doble clic en `Harmoscope.exe`. La primera vez dice qué va a descargar (unos 190 MB: Python y los paquetes que analizan el audio) y lo guarda dentro de esa misma carpeta, sin permisos de administrador. Cuando está listo, "Abrir en el navegador" abre la app. Harmoscope sigue encendido mientras esa ventana esté abierta.
 - **Mac:** descarga `Harmoscope.dmg` desde [Releases](https://github.com/EdgarConD/harmoscope/releases/latest), ábrelo y arrastra Harmoscope a Aplicaciones. Lleva dentro todo lo que necesita y sirve para Macs con chip Apple (macOS 14 o posterior) y con Intel (macOS 13 o posterior). La primera vez hay que darle permiso, como se explica abajo.
 - **Linux:** instala Python entre 3.10 y 3.14, descarga el proyecto como en Windows, abre una terminal en su carpeta y escribe `sh iniciar.sh`. La primera vez descarga los paquetes; después abre la app en el navegador.

@@ -1,9 +1,7 @@
 """Chord recognition with BTC, decided beat by beat."""
-from pathlib import Path
-
 import numpy as np
-import onnxruntime as ort
 
+from . import nets
 from .audio import C1, SAMPLE_RATE
 from .harmony import QUALITIES as SPELLING
 from .work import breathe
@@ -28,8 +26,7 @@ BASS_COSTS = {"third": (0.0, 1.0), "fifth": (0.5, 1.7), "seventh": (0.5, 1.2), "
 
 class ChordRecognizer:
     def __init__(self):
-        model = Path(__file__).parent / "models" / "btc_large.onnx"
-        self.net = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
+        self.net = nets.load("btc_large")
 
     def log_probs(self, samples: np.ndarray, tuning: float = 0.0, hop: int = WINDOW // 2) -> np.ndarray:
         features = log_cqt(samples, tuning)

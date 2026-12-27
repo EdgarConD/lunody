@@ -64,6 +64,16 @@ The app is in Spanish, English and Simplified Chinese, in light and in dark.
 
 ## How to open it
 
+You do not need a graphics card or a powerful computer. The models are small and run on the ordinary processor:
+
+| | Minimum | Recommended |
+|---|---|---|
+| Graphics card | Not needed | Not needed |
+| Memory (RAM) | 8 GB | 16 GB |
+| Processor | 64-bit Intel or AMD with 2 cores, or any Apple chip | 4 cores or more |
+| System | Windows 10 or 11, macOS 14 (Apple chip) or 13 (Intel), or Linux | The same |
+| Disk | 1 GB | 3.1 GB, so that the app can also write the lyrics |
+
 - **Windows 10 or 11:** download the project with the green **Code** button, "Download ZIP", unzip it and double-click `Harmoscope.exe`. The first time it tells you what it is going to download (about 190 MB: Python and the packages that analyse the audio) and keeps it inside that same folder, without administrator rights. When it is ready, "Open in the browser" opens the app. Harmoscope stays on as long as that window is open.
 - **Mac:** download `Harmoscope.dmg` from [Releases](https://github.com/EdgarConD/harmoscope/releases/latest), open it and drag Harmoscope to Applications. It has everything it needs inside, and works on Macs with Apple chips (macOS 14 or later) and with Intel (macOS 13 or later). The first time you have to allow it, as explained below.
 - **Linux:** install Python between 3.10 and 3.14, download the project as on Windows, open a terminal in its folder and type `sh iniciar.sh`. The first time it downloads the packages; then it opens the app in the browser.

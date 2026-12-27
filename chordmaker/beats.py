@@ -1,12 +1,9 @@
 """Beats and bars, with the small "Beat This!" model."""
-from pathlib import Path
-
 import numpy as np
-import onnxruntime as ort
 
+from . import nets
 from .work import breathe
 
-MODELS = Path(__file__).parent / "models"
 FPS = 50
 CHUNK = 1500
 BORDER = 6
@@ -15,8 +12,8 @@ STIFFNESS = 20.0
 
 class BeatTracker:
     def __init__(self):
-        self.mel = ort.InferenceSession(str(MODELS / "mel_spectrogram.onnx"), providers=["CPUExecutionProvider"])
-        self.net = ort.InferenceSession(str(MODELS / "beat_this_small.onnx"), providers=["CPUExecutionProvider"])
+        self.mel = nets.load("mel_spectrogram")
+        self.net = nets.load("beat_this_small")
 
     def logits(self, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         mel = self.mel.run(None, {"audio_pcm": samples[None]})[0][0]

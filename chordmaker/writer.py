@@ -5,6 +5,8 @@ from pathlib import Path
 import numpy as np
 import onnxruntime as ort
 
+from . import nets
+
 RATE = 16000
 FFT, STEP, MELS = 400, 160, 128
 LAYERS, HEADS, WIDTH = 28, 8, 128  # of its memory of what it has read
@@ -22,12 +24,6 @@ def letters_of_bytes() -> dict[str, int]:
     return {**{chr(b): b for b in plain}, **{chr(256 + i): b for i, b in enumerate(rest)}}
 
 
-def quiet(session_file: Path) -> ort.InferenceSession:
-    options = ort.SessionOptions()
-    options.log_severity_level = 3
-    return ort.InferenceSession(str(session_file), options, providers=["CPUExecutionProvider"])
-
-
 class Writer:
     """It takes over two gigabytes of memory, so it is made for each song and let go."""
 
@@ -37,8 +33,8 @@ class Writer:
         self.words = json.loads((folder / "tokenizer.json").read_text("utf-8"))["model"]["vocab"]
         self.pieces = {number: piece for piece, number in self.words.items()}
         self.bytes = letters_of_bytes()
-        self.ears = quiet(folder / "encoder.int4.onnx")
-        self.mind = quiet(folder / "decoder_gqa.int4.onnx")
+        self.ears = nets.at(folder / "encoder.int4.onnx", quiet=True)
+        self.mind = nets.at(folder / "decoder_gqa.int4.onnx", quiet=True)
         self.width = self.mind.get_inputs()[0].shape[2]
         self.meanings = np.memmap(folder / "embed_tokens.bin", np.float16, "r").reshape(-1, self.width)
         self.memory = {f"{i}.{part}": ort.OrtValue.ortvalue_from_numpy(np.zeros((1, HEADS, ROOM, WIDTH), np.float32))
