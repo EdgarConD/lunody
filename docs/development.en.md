@@ -1,6 +1,6 @@
 # Developing Harmoscope
 
-[Español](desarrollo.md) · **English** · [简体中文](development.zh-CN.md) · [Back to the start](../README.en.md)
+[Español](desarrollo.md) · **English** · [简体中文](development.zh-CN.md) · [Back to the start](../README.md)
 
 ```
 pip install -e ".[dev]"

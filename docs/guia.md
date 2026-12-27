@@ -1,6 +1,6 @@
 # Guía de Harmoscope
 
-**Español** · [English](guide.en.md) · [简体中文](guide.zh-CN.md) · [Volver al inicio](../README.md)
+**Español** · [English](guide.en.md) · [简体中文](guide.zh-CN.md) · [Volver al inicio](../README.es.md)
 
 ## Tus canciones
 

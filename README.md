@@ -1,158 +1,158 @@
 <p align="center"><img src="docs/images/banner.svg" alt="Harmoscope" width="100%"></p>
 
-<p align="center"><b>Los acordes de tus canciones, sincronizados con la grabación.</b><br>Corrígelos, toca encima, prueba una versión jazz y expórtalos en PDF.</p>
+<p align="center"><b>The chords of your songs, in time with the recording.</b><br>Correct them, play along, try a jazz version and export them as a PDF.</p>
 
-<p align="center"><b>Español</b> · <a href="README.en.md">English</a> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><b>English</b> · <a href="README.es.md">Español</a> · <a href="README.zh-CN.md">简体中文</a></p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Mac%20%C2%B7%20Linux-252c66" alt="Windows, Mac y Linux">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-5963b0?labelColor=252c66" alt="Licencia MIT"></a>
-  <a href="https://ko-fi.com/edgarcond"><img src="https://img.shields.io/badge/Ko--fi-apoyar-ff93a0?labelColor=252c66" alt="Apoyar en Ko-fi"></a>
+  <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Mac%20%C2%B7%20Linux-252c66" alt="Windows, Mac and Linux">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-5963b0?labelColor=252c66" alt="MIT license"></a>
+  <a href="https://ko-fi.com/edgarcond"><img src="https://img.shields.io/badge/Ko--fi-support-ff93a0?labelColor=252c66" alt="Support on Ko-fi"></a>
 </p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/chords-dark.es.png">
-  <img src="docs/images/chords-light.es.png" alt="Una canción en Harmoscope: el acorde que suena, su diagrama de piano, las notas de la voz y la hoja con la letra debajo de los acordes" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/chords-dark.en.png">
+  <img src="docs/images/chords-light.en.png" alt="A song in Harmoscope: the chord that sounds, its piano diagram, the voice notes and the sheet with the lyrics below the chords" width="100%">
 </picture>
 
-Todo se procesa en tu computadora, sin tarjeta gráfica y sin subir la música a internet. Solo se conecta si le pides una canción desde un enlace o cuando descarga algo que necesita, como los modelos de la letra, y antes te lo dice.
+Everything is processed on your computer, without a graphics card and without uploading your music to the internet. It only connects if you ask for a song from a link or when it downloads something it needs, such as the lyrics models, and it tells you first.
 
-## Qué hace
+## What it does
 
 <table>
   <tr>
     <td width="56"><img src="docs/images/icon-chords.svg" width="40" alt=""></td>
-    <td width="44%"><b>Encuentra los acordes</b><br>De un audio o un video, con sus bajos, sus compases y sus cambios de tonalidad.</td>
+    <td width="44%"><b>Finds the chords</b><br>Of an audio or video file, with their basses, their bars and the key changes.</td>
     <td width="56"><img src="docs/images/icon-correct.svg" width="40" alt=""></td>
-    <td width="44%"><b>Te deja corregirlos</b><br>Marca los dudosos y ofrece los más probables según lo que se oye.</td>
+    <td width="44%"><b>Lets you correct them</b><br>It marks the ones it is unsure about and offers the likeliest ones from what is heard.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icon-jazz.svg" width="40" alt=""></td>
-    <td><b>Propone una versión jazz</b><br>En tres niveles, con varias opciones por acorde y el porqué de cada una.</td>
+    <td><b>Suggests a jazz version</b><br>On three levels, with several options for a chord and the reason for each one.</td>
     <td><img src="docs/images/icon-diagrams.svg" width="40" alt=""></td>
-    <td><b>Enseña cómo se tocan</b><br>Con diagramas de piano y de guitarra que siguen la canción.</td>
+    <td><b>Shows how to play them</b><br>With piano and guitar diagrams that follow the song.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icon-voice.svg" width="40" alt=""></td>
-    <td><b>Escribe las notas de la voz</b><br>Y si cantas con el micrófono, dibuja tu línea encima de la del cantante.</td>
+    <td><b>Writes the notes of the voice</b><br>And if you sing into the microphone, it draws your line over the singer's.</td>
     <td><img src="docs/images/icon-lyrics.svg" width="40" alt=""></td>
-    <td><b>Sincroniza la letra</b><br>La escribe sola o usa la que pegues. Es opcional.</td>
+    <td><b>Times the lyrics</b><br>It writes them by itself or uses the ones you paste. This is optional.</td>
   </tr>
   <tr>
     <td><img src="docs/images/icon-key.svg" width="40" alt=""></td>
-    <td><b>Cambia el tono y la velocidad</b><br>De los acordes y también de la grabación. Repite los compases que elijas.</td>
+    <td><b>Changes the key and the speed</b><br>Of the chords and of the recording too. It repeats the bars you choose.</td>
     <td><img src="docs/images/icon-export.svg" width="40" alt=""></td>
-    <td><b>Exporta</b><br>En PDF, con letra o sin ella, en texto y en MIDI.</td>
+    <td><b>Exports</b><br>As a PDF, with or without lyrics, as text and as MIDI.</td>
   </tr>
 </table>
 
-La app está en español, inglés y chino simplificado, en claro y en oscuro.
+The app is in Spanish, English and Simplified Chinese, in light and in dark.
 
-### Versión jazz
+### Jazz version
 
-<img src="docs/images/jazz.es.png" alt="La misma canción en la versión jazz, con un diagrama de piano debajo de cada acorde" width="100%">
+<img src="docs/images/jazz.en.png" alt="The same song in the jazz version, with a piano diagram below each chord" width="100%">
 
-### Vista Voz
+### Voice view
 
-<img src="docs/images/voice.es.png" alt="La vista Voz: las notas que se cantan en grande, con la letra y los acordes debajo" width="100%">
+<img src="docs/images/voice.en.png" alt="The Voice view: the notes that are sung, large, with the lyrics and the chords below" width="100%">
 
-### Tus canciones
+### Your songs
 
-<img src="docs/images/home.es.png" alt="La biblioteca: cada canción lleva una portada dibujada con su armonía" width="100%">
+<img src="docs/images/home.en.png" alt="The library: each song has a cover drawn from its harmony" width="100%">
 
-<sub>La canción de las capturas se escribió para este README.</sub>
+<sub>The song in the screenshots was written for this README.</sub>
 
-## Cómo abrirlo
+## How to open it
 
-- **Windows 10 u 11:** descarga el proyecto en el botón verde **Code**, "Download ZIP", descomprímelo y haz doble clic en `Harmoscope.exe`. La primera vez dice qué va a descargar (unos 190 MB: Python y los paquetes que analizan el audio) y lo guarda dentro de esa misma carpeta, sin permisos de administrador. Cuando está listo, "Abrir en el navegador" abre la app. Harmoscope sigue encendido mientras esa ventana esté abierta.
-- **Mac:** descarga `Harmoscope.dmg` desde [Releases](https://github.com/EdgarConD/harmoscope/releases/latest), ábrelo y arrastra Harmoscope a Aplicaciones. Lleva dentro todo lo que necesita y sirve para Macs con chip Apple (macOS 14 o posterior) y con Intel (macOS 13 o posterior). La primera vez hay que darle permiso, como se explica abajo.
-- **Linux:** instala Python entre 3.10 y 3.14, descarga el proyecto como en Windows, abre una terminal en su carpeta y escribe `sh iniciar.sh`. La primera vez descarga los paquetes; después abre la app en el navegador.
+- **Windows 10 or 11:** download the project with the green **Code** button, "Download ZIP", unzip it and double-click `Harmoscope.exe`. The first time it tells you what it is going to download (about 190 MB: Python and the packages that analyse the audio) and keeps it inside that same folder, without administrator rights. When it is ready, "Open in the browser" opens the app. Harmoscope stays on as long as that window is open.
+- **Mac:** download `Harmoscope.dmg` from [Releases](https://github.com/EdgarConD/harmoscope/releases/latest), open it and drag Harmoscope to Applications. It has everything it needs inside, and works on Macs with Apple chips (macOS 14 or later) and with Intel (macOS 13 or later). The first time you have to allow it, as explained below.
+- **Linux:** install Python between 3.10 and 3.14, download the project as on Windows, open a terminal in its folder and type `sh iniciar.sh`. The first time it downloads the packages; then it opens the app in the browser.
 
-En la computadora la dirección es <http://127.0.0.1:8765>.
+On the computer the address is <http://127.0.0.1:8765>.
 
-`Harmoscope.exe` tiene que quedarse en su carpeta, porque abre los archivos que tiene al lado; para tenerlo en el escritorio, crea un acceso directo. No lleva firma digital, así que Windows puede avisar que no conoce al editor. Su código está en `launcher/`.
+`Harmoscope.exe` has to stay in its folder, because it opens the files next to it; to have it on the desktop, create a shortcut. It is not digitally signed, so Windows may warn that it does not know the publisher. Its code is in `launcher/`.
 
 <details>
-<summary><b>La primera vez en un Mac</b></summary>
+<summary><b>The first time on a Mac</b></summary>
 <br>
 
-La app no está registrada con Apple, porque eso cuesta 99 dólares al año, así que el Mac no la abre a la primera:
+The app is not registered with Apple, because that costs 99 dollars a year, so the Mac does not open it straight away:
 
-1. Haz doble clic en Harmoscope. Sale un aviso de que Apple no pudo comprobarla: ciérralo, sin moverla a la papelera.
-2. Abre Configuración (o Ajustes) del Sistema, Privacidad y seguridad, baja hasta el final y pulsa "Abrir igualmente".
-3. Confírmalo con tu contraseña. Ya no lo vuelve a preguntar.
+1. Double-click Harmoscope. A warning says that Apple could not verify it: close it, without moving the app to the Trash.
+2. Open System Settings, Privacy & Security, scroll to the end and press "Open Anyway".
+3. Confirm it with your password. It does not ask again.
 
-Su código está en `mac/`.
+Its code is in `mac/`.
 </details>
 
 <details>
-<summary><b>Dónde se guardan tus canciones</b></summary>
+<summary><b>Where your songs are kept</b></summary>
 <br>
 
-Tus canciones y correcciones se guardan aparte del programa:
+Your songs and corrections are kept apart from the program:
 
-| Sistema | Carpeta |
+| System | Folder |
 |---|---|
 | Windows | `%LOCALAPPDATA%\Harmoscope\library` |
 | Mac | `~/Library/Application Support/Harmoscope/library` |
 | Linux | `~/.local/share/harmoscope/library` |
 
-Para guardarlas en otra, pulsa "Cambiar carpeta" en la ventana de Harmoscope (en Linux, `./iniciar.sh --songs CARPETA`). Si eliges una de iCloud, Google Drive u OneDrive y luego la misma en tu otra computadora, las dos tienen las mismas canciones y correcciones. Las que ya tenías se copian y las de antes no se borran. Los modelos no van a la nube.
+To keep them in another one, press "Change folder" in the Harmoscope window (on Linux, `./iniciar.sh --songs FOLDER`). If you choose one of iCloud, Google Drive or OneDrive, and then the same one on your other computer, both have the same songs and corrections. The ones you already had are copied and the old ones are not deleted. The models do not go to the cloud.
 
 > [!TIP]
-> Antes de cambiar de computadora, espera a que tu nube termine de sincronizar. Si corriges la misma canción en las dos antes de eso, se queda la que llega al final y la otra pasa a "Versiones anteriores".
+> Before changing computers, wait for your cloud to finish syncing. If you correct the same song on both before that, the one that arrives last stays and the other goes to "Earlier versions".
 
-Hasta la 0.41 estaban en la carpeta `Chord Maker` de tu usuario; la app las mueve sola la primera vez que abre.
+Up to 0.41 they were in the `Chord Maker` folder of your user; the app moves them by itself the first time it opens.
 </details>
 
-### En el iPad o el teléfono
+### On the iPad or the phone
 
-En la ventana de Harmoscope, activa "Permitir otros dispositivos de mi wifi" y apunta la cámara del iPad al código, o escribe la dirección que sale al lado. En Linux, `./iniciar.sh --lan` la muestra. Si Windows pregunta por el firewall, permite las redes privadas; si el Mac pregunta si aceptas conexiones entrantes, permítelas.
+In the Harmoscope window, turn on "Allow other devices on my Wi-Fi" and point the camera of the iPad at the code, or type the address next to it. On Linux, `./iniciar.sh --lan` shows it. If Windows asks about the firewall, allow private networks; if the Mac asks whether to accept incoming connections, allow them.
 
 > [!NOTE]
-> Mientras esté activado, cualquiera en tu red puede ver y cambiar tus canciones.
+> While it is on, anyone on your network can see and change your songs.
 
 <details>
-<summary><b>Cantar con el micrófono del iPad o del teléfono</b></summary>
+<summary><b>Singing with the microphone of the iPad or the phone</b></summary>
 <br>
 
-Hace falta una conexión segura, porque los navegadores solo prestan el micrófono ahí. Al tocar el micrófono, la app te ofrece ir a ella. La primera vez Safari avisa que la conexión no es privada, porque el certificado lo hace tu propia computadora y nadie más responde por él: toca "Mostrar detalles" y luego "visitar este sitio web". Puede volver a avisar si tu computadora cambia de dirección en el wifi. Un teléfono administrado por una empresa puede no permitirlo; todo lo demás funciona igual.
+It needs a secure connection, because browsers only lend the microphone there. When you tap the microphone, the app offers to take you to it. The first time, Safari warns that the connection is not private, because the certificate is made by your own computer and nobody else vouches for it: tap "Show Details" and then "visit this website". It may warn again if your computer changes its address on the Wi-Fi. A phone managed by a company may not allow it; everything else works the same.
 </details>
 
-### Desinstalar
+### Uninstalling
 
-En Windows, pulsa "Desinstalar" en la ventana de Harmoscope, o búscalo en Configuración, Aplicaciones. Quita el programa, Python y todo lo que descargó. Tus canciones se conservan, a menos que elijas borrarlas también; las de una carpeta que elegiste tú no se tocan.
-En Mac, arrastra Harmoscope de Aplicaciones a la papelera; en Linux, borra la carpeta del programa. Tus canciones se quedan en su carpeta, por si quieres borrarla también.
+On Windows, press "Uninstall" in the Harmoscope window, or look for it in Settings, Apps. It removes the program, Python and everything it downloaded. Your songs are kept, unless you choose to delete them too; the ones in a folder you chose are not touched.
+On a Mac, drag Harmoscope from Applications to the Trash; on Linux, delete the folder of the program. Your songs stay in their folder, in case you want to delete it too.
 
 <details>
-<summary><b>Qué borra exactamente</b></summary>
+<summary><b>What exactly it deletes</b></summary>
 <br>
 
-Solo borra lo que es suyo: si guardaste algo más en la carpeta, se queda, y si la carpeta es un repositorio de git, también se queda el código. Una copia del programa de unos 100 KB hace el trabajo desde la carpeta temporal de Windows y ahí se queda hasta que Windows la limpie.
+It only deletes what is its own: if you kept something else in the folder, it stays, and if the folder is a git repository, the code stays too. A copy of the program of about 100 KB does the work from the temporary folder of Windows and stays there until Windows cleans it.
 </details>
 
-## Cómo se usa
+## How to use it
 
-1. **Añade** una canción: elige archivos, una carpeta entera o un enlace directo a un audio.
-2. **Toca** encima mientras la hoja sigue la música. Clic en un compás para ir ahí, barra espaciadora para reproducir o pausar.
-3. **Corrige** en pausa: clic en un pulso y escribe el acorde, o elige uno de los que ofrece la app.
-4. **Pasa a Jazz** para oír la rearmonización y **exporta** la versión que prefieras.
+1. **Add** a song: choose files, a whole folder or a direct link to an audio file.
+2. **Play along** while the sheet follows the music. Click a bar to go there, space bar to play or pause.
+3. **Correct** while paused: click a beat and type the chord, or choose one of those the app offers.
+4. **Switch to Jazz** to hear the reharmonization, and **export** the version you prefer.
 
-Todo lo demás está en la [guía completa](docs/guia.md).
+Everything else is in the [full guide](docs/guide.en.md).
 
-## Qué tan preciso es
+## How accurate it is
 
-Medido por pulso con 60 grabaciones de guitarra de [GuitarSet](https://zenodo.org/records/3371780), de tres guitarristas que no se usaron para entrenar:
+Measured by beat on 60 guitar recordings from [GuitarSet](https://zenodo.org/records/3371780), by three guitarists who were not used for training:
 
-| Acorde tocado | Mayor | Menor | 7 | m7b5 | maj7 | m7 | Todos |
+| Chord played | Major | Minor | 7 | m7b5 | maj7 | m7 | All |
 |---|---|---|---|---|---|---|---|
-| Escrito igual | 95 % | 91 % | 68 % | 61 % | 55 % | 44 % | 72 % |
+| Written the same | 95% | 91% | 68% | 61% | 55% | 44% | 72% |
 
-La nota raíz es correcta el 84 % del tiempo. Los bajos, los acordes de paso, las notas de la voz y la letra tienen sus propias medidas y límites, contados en la [guía](docs/guia.md#qué-tan-preciso-es).
+The root is right 84% of the time. Basses, passing chords, voice notes and lyrics have their own measurements and limits, told in the [guide](docs/guide.en.md#how-accurate-it-is).
 
-## Desarrollo
+## Development
 
-Harmoscope es el programa; chord-maker es el sistema de dentro, el que escucha la música y escribe los acordes (`chordmaker/`). El análisis y el servidor son Python, la interfaz es TypeScript con React (`frontend/`) y los programas que la abren son C# en Windows (`launcher/`) y Swift en Mac (`mac/`).
+Harmoscope is the program; chord-maker is the system inside, the one that listens to the music and writes the chords (`chordmaker/`). The analysis and the server are Python, the interface is TypeScript with React (`frontend/`) and the programs that open it are C# on Windows (`launcher/`) and Swift on the Mac (`mac/`).
 
 ```
 pip install -e ".[dev]"
@@ -160,19 +160,19 @@ pytest
 python -m chordmaker --no-browser
 ```
 
-Lo demás, desde la interfaz hasta los modelos, está en las [notas de desarrollo](docs/desarrollo.md).
+The rest, from the interface to the models, is in the [development notes](docs/development.en.md).
 
-## Créditos
+## Credits
 
-- Acordes: [BTC](https://github.com/jayg996/BTC-ISMIR19), Park et al., ISMIR 2019 (MIT).
-- Tipo de acorde (maj7, m7b5, dim, aug): red propia, entrenada con canciones generadas con el banco de sonidos FluidR3 (Frank Wen, MIT) y con [GuitarSet](https://zenodo.org/records/3371780), Xi et al., ISMIR 2018 (CC BY 4.0).
-- Pulso y compases: [Beat This!](https://github.com/CPJKU/beat_this), Foscarin et al., ISMIR 2024, convertido por [beat-this-rs](https://github.com/danigb/beat-this-rs) (MIT).
-- Voz separada de la música: [Spleeter](https://github.com/deezer/spleeter), Hennequin et al., [JOSS 2020](https://doi.org/10.21105/joss.02154) (MIT), convertido por [sherpa-onnx](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems).
-- Tono de la voz: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
-- Nota de quien canta en el micrófono: [SwiftF0](https://github.com/lars76/swift-f0), Lars Nieradzik (MIT).
-- Letra: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), convertido por [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Momento de cada palabra: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), convertido por [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). Se descargan aparte.
-- Lectura de audio y video: [FFmpeg](https://ffmpeg.org/) (GPL). No viene con el proyecto: lo descarga [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) al instalar. La app de Mac lleva el suyo, hecho de su código sin las partes GPL (LGPL).
-- Sonidos de los acordes: el piano de cola es [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), de Alexander Holm (CC BY 3.0); los demás salen del banco FluidR3, de Frank Wen (MIT).
-- Tipografías: Archivo (OFL), DejaVu y [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), recortada al peso normal y a los caracteres necesarios.
+- Chords: [BTC](https://github.com/jayg996/BTC-ISMIR19), Park et al., ISMIR 2019 (MIT).
+- Type of chord (maj7, m7b5, dim, aug): a network of its own, trained with songs generated with the FluidR3 sound bank (Frank Wen, MIT) and with [GuitarSet](https://zenodo.org/records/3371780), Xi et al., ISMIR 2018 (CC BY 4.0).
+- Beat and bars: [Beat This!](https://github.com/CPJKU/beat_this), Foscarin et al., ISMIR 2024, converted by [beat-this-rs](https://github.com/danigb/beat-this-rs) (MIT).
+- Voice separated from the music: [Spleeter](https://github.com/deezer/spleeter), Hennequin et al., [JOSS 2020](https://doi.org/10.21105/joss.02154) (MIT), converted by [sherpa-onnx](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems).
+- Pitch of the voice: [FCPE](https://github.com/CNChTu/FCPE) (MIT).
+- Note of whoever sings into the microphone: [SwiftF0](https://github.com/lars76/swift-f0), Lars Nieradzik (MIT).
+- Lyrics: [Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR) (Apache 2.0), converted by [craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged). Moment of each word: [Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M (Apache 2.0), converted by [OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx). They are downloaded separately.
+- Reading audio and video: [FFmpeg](https://ffmpeg.org/) (GPL). It does not come with the project: [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) downloads it during installation. The Mac app brings its own, made from its code without the GPL parts (LGPL).
+- Sounds of the chords: the grand piano is [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html), by Alexander Holm (CC BY 3.0); the others come from the FluidR3 bank, by Frank Wen (MIT).
+- Fonts: Archivo (OFL), DejaVu and [Noto Sans](https://github.com/notofonts/noto-cjk) (OFL), trimmed to the regular weight and the characters needed.
 
-El código de Harmoscope tiene licencia MIT. Las licencias de lo demás están en `licenses/`. Varios modelos aprendieron de música con derechos reservados o de datos que no permiten uso comercial; esa música no viene aquí, y el botón "Modelos" de la app cuenta lo que se sabe de cada uno.
+The code of Harmoscope is under the MIT license. The licenses of everything else are in `licenses/`. Several models learned from copyrighted music or from data that does not allow commercial use; that music is not included here, and the "Models" button of the app tells what is known about each one.

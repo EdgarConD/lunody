@@ -2,7 +2,7 @@
 
 <p align="center"><b>识别歌曲的和弦，并与录音同步显示。</b><br>可以修改、跟弹、试听爵士版，并导出为 PDF。</p>
 
-<p align="center"><a href="README.md">Español</a> · <a href="README.en.md">English</a> · <b>简体中文</b></p>
+<p align="center"><a href="README.md">English</a> · <a href="README.es.md">Español</a> · <b>简体中文</b></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Windows%20%C2%B7%20Mac%20%C2%B7%20Linux-252c66" alt="Windows、Mac 和 Linux">

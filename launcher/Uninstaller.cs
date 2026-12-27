@@ -16,7 +16,7 @@ sealed class Uninstaller
     const string Entry = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Harmoscope"; // in the list of apps of Windows
     static readonly string[] Fetched = [".venv", ".python", "chord_maker.egg-info"];
     // The last three are how the program knows its folder, so they go last: if something was open, this can be asked for again.
-    static readonly string[] Shipped = ["frontend", "launcher", "licenses", "tests", "tools", ".gitattributes", ".gitignore", "LICENSE", "README.md", "README.en.md", "README.zh-CN.md", "docs", "iniciar.sh", "chordmaker", "pyproject.toml", "Harmoscope.exe"];
+    static readonly string[] Shipped = ["frontend", "launcher", "licenses", "tests", "tools", ".gitattributes", ".gitignore", "LICENSE", "README.md", "README.es.md", "README.en.md", "README.zh-CN.md", "docs", "iniciar.sh", "chordmaker", "pyproject.toml", "Harmoscope.exe"];
     // Next to the songs. One by one, because until version 0.41 that folder could be one that the person already had.
     static readonly string[] Beside = [@"models\placer", @"models\writer", @"secure\certificate.pem", @"secure\key.pem", "other-devices", "written", "bands", "computer"];
 
