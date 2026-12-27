@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { Player as PlayerType } from "./player";
 import { Stretch, type Stereo } from "./stretch";
 
@@ -18,6 +18,8 @@ class Clock {
   pieces: { at: number; samples: Float32Array; out: { on: boolean } }[] = [];
   notes: { at: number; out: { on: boolean } }[] = [];
   resumed = 0;
+  state = "running";
+  close = () => { this.state = "closed"; return Promise.resolve(); };
   resume = () => { this.resumed++; return Promise.resolve(); };
   createGain() {
     const value = { value: 1, setTargetAtTime: () => { node.on = false; }, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} };
@@ -42,8 +44,8 @@ class Clock {
   }
   /** The second of the recording that sounds now, or null in silence. */
   heard(): number | null {
-    const piece = this.pieces.findLast((p) => p.out.on && p.at <= this.currentTime + 1e-9 && this.currentTime < p.at + p.samples.length / RATE);
-    return piece ? (piece.samples[Math.round((this.currentTime - piece.at) * RATE)] * 32768 * LENGTH) / 30000 : null;
+    const piece = this.pieces.findLast((p) => p.out.on && p.at <= this.currentTime + 1e-9 && this.currentTime < p.at + p.samples.length / this.sampleRate);
+    return piece ? (piece.samples[Math.min(piece.samples.length - 1, Math.round((this.currentTime - piece.at) * this.sampleRate))] * 32768 * LENGTH) / 30000 : null;
   }
 }
 
@@ -208,6 +210,76 @@ test.each([
   expect(waiting).toHaveBeenLastCalledWith(false);
   expect(clock.heard()).not.toBeNull();
   expect(player.currentTime - here).toBeGreaterThan(0.6);
+});
+
+describe("after the device was too busy to make sound, which leaves Safari late for good", () => {
+  const chords = Array.from({ length: LENGTH }, (_, i) => ({ chord: { root: 0, quality: "maj", bass: null }, start: i, end: i + 1 }));
+  let clicked: boolean;
+  let made: Clock[];
+
+  beforeEach(async () => {
+    clicked = false;
+    made = [clock];
+    vi.stubGlobal("navigator", { get userActivation() { return { isActive: clicked }; } });
+    vi.stubGlobal("AudioContext", function ({ sampleRate }: { sampleRate: number }) {
+      clock = Object.assign(new Clock(), { sampleRate });
+      made.push(clock);
+      return clock;
+    });
+    player.play();
+    await pass(2);
+    await vi.advanceTimersByTimeAsync(300); // the audio clock stands still and then makes up for it
+    clock.currentTime += 0.3;
+    await pass(1);
+  });
+
+  test.each([
+    ["pausing and playing", () => { player.pause(); player.play(); }],
+    ["a jump", () => { player.currentTime = 1; }],
+    ["another speed", () => { player.playbackRate = 0.999; }],
+  ])("%s changes the output, once, and all stays together to the end", async (_, change) => {
+    const stop = sound.follow(player, chords, 0);
+    clicked = true;
+    change();
+    expect(made.map((c) => [c.sampleRate, c.state])).toEqual([[RATE, "closed"], [RATE + 1, "running"]]); // with the same rate Safari would give the late one again
+    await pass(24, true, 0.015);
+    const { from, at, speed } = player.timing!;
+    const starts = [...new Set(clock.notes.map((n) => n.at))].map((t) => from + (t - at) * speed);
+    for (const start of starts.slice(1)) expect(Math.abs(start - Math.round(start))).toBeLessThan(0.001);
+    expect(starts.length).toBeGreaterThan(20);
+    player.currentTime = 3;
+    expect(made.length).toBe(2);
+    stop();
+  });
+
+  test("it waits for a click, because without one the new output would be silent", async () => {
+    player.currentTime = 1;
+    await pass(1);
+    expect(made.length).toBe(1);
+  });
+
+  test("it waits until the microphone, which is joined to the output, is off", async () => {
+    clicked = true;
+    sound.holdOutput(true);
+    player.currentTime = 1;
+    expect(made.length).toBe(1);
+    sound.holdOutput(false);
+    player.currentTime = 1;
+    expect(made.length).toBe(2);
+  });
+});
+
+test("when nothing stalls the output stays the same", async () => {
+  const context = sound.getOutput().context;
+  player.play();
+  await pass(5);
+  player.pause();
+  await vi.advanceTimersByTimeAsync(5000);
+  player.play();
+  await pass(2);
+  player.currentTime = 1;
+  expect(sound.getOutput().context).toBe(context);
+  expect(clock.state).toBe("running");
 });
 
 test("it goes on after leaving the page for a while and coming back", async () => {

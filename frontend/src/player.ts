@@ -1,5 +1,5 @@
 import { soundUrl } from "./api";
-import { getOutput, wake } from "./sound";
+import { catchUp, getOutput, stopWatching, wake, watchOutput } from "./sound";
 import { Stretch, type Stereo } from "./stretch";
 
 const BLOCK = 4; // seconds in each request
@@ -8,7 +8,7 @@ const LOADED_BEHIND = 20;
 const QUEUED = 2; // seconds handed over early, so a busy page or one in the background does not cut the sound
 const PIECE = 0.2; // seconds handed over at a time
 const SOON = 0.06; // seconds from asking for a sound to its start
-const TICK = 100; // milliseconds
+const TICK = 25; // milliseconds
 const TRIES = 3;
 const LIMIT = 15_000; // milliseconds for a request
 const MOVED_LIMIT = 60_000; // moving a song to another key, or taking its voice out, takes a while the first time
@@ -18,7 +18,7 @@ const REVIVED = 3500; // milliseconds it may stand still before giving up
 
 /**
  * A stretch without jumps, at one speed. Song second `from` sounds at second `at` of the audio clock, and what follows is handed over up to `until`, which is song second `reached`.
- * `frames` counts what was handed over; at 0 the first samples have not arrived and nothing sounds yet.
+ * `speed` is in seconds of the song for each one of that clock. `frames` counts what was handed over; at 0 the first samples have not arrived and nothing sounds yet.
  */
 interface Run { from: number; at: number; speed: number; until: number; reached: number; frames: number; out: GainNode; stretch: Stretch | null }
 
@@ -72,20 +72,15 @@ export class Player {
   set currentTime(to: number) {
     this.rest = Math.min(Math.max(0, to), this.duration);
     this.failures = 0;
-    if (this.run) {
-      this.wake();
-      this.start(this.rest);
-    } else this.load();
+    if (this.run) this.again(this.rest);
+    else this.load();
   }
 
   set playbackRate(rate: number) {
     if (rate === this.rate) return;
     const here = this.currentTime;
     this.rate = rate;
-    if (this.run) {
-      this.wake();
-      this.start(here);
-    }
+    if (this.run) this.again(here);
   }
 
   /** How far to move the recording from its own key. The samples come already moved, and last the same, so nothing else changes. */
@@ -107,10 +102,16 @@ export class Player {
     const here = this.currentTime;
     this.forget();
     this.failures = 0;
-    if (this.run) {
-      this.wake();
-      this.start(here);
-    } else this.load();
+    if (this.run) this.again(here);
+    else this.load();
+  }
+
+  /** Go on from another place, or with other samples. */
+  private again(from: number) {
+    this.hush();
+    catchUp();
+    this.wake();
+    this.start(from);
   }
 
   /** What is handed over to the output, to put something else on the same clock. It is another object after every jump or stall, and null while nothing sounds. */
@@ -121,12 +122,14 @@ export class Player {
   /** Call it from a click, because browsers only let sound start from one. */
   play() {
     if (this.run) return;
+    catchUp();
     wake();
     this.failures = 0;
     this.start(this.rest >= this.duration - 0.05 ? 0 : this.rest);
     const now = performance.now();
     this.clock = { at: getOutput().context.currentTime, moved: now, sounded: now, nudged: now };
     this.timer = window.setInterval(() => {
+      watchOutput();
       this.watch();
       this.fill();
     }, TICK);
@@ -139,6 +142,7 @@ export class Player {
     this.hush();
     this.run = null;
     clearInterval(this.timer);
+    stopWatching();
     this.wait(false);
     this.onPlaying(false);
   }
@@ -206,18 +210,18 @@ export class Player {
 
   private start(from: number) {
     this.hush();
-    const { context, recording } = getOutput();
+    const { context, rate, recording } = getOutput();
     const out = context.createGain();
     out.connect(recording);
-    const stretch = this.rate === 1 ? null : new Stretch(from * context.sampleRate, this.rate, context.sampleRate, this.read);
-    this.run = { from, at: Infinity, speed: this.rate, until: 0, reached: from, frames: 0, out, stretch };
+    const stretch = this.rate === 1 ? null : new Stretch(from * rate, this.rate, rate, this.read);
+    this.run = { from, at: Infinity, speed: (this.rate * context.sampleRate) / rate, until: 0, reached: from, frames: 0, out, stretch };
     this.fill();
   }
 
   private fill() {
     const run = this.run;
     if (!run) return;
-    const { context } = getOutput();
+    const { context, rate } = getOutput();
     const { sampleRate } = context;
     if (run.reached >= this.duration) {
       if (this.currentTime >= this.duration) this.pause();
@@ -225,7 +229,7 @@ export class Player {
     }
     if (run.frames && run.until < context.currentTime) return this.start(run.reached); // it ran out of samples
     while (run.until < context.currentTime + QUEUED && run.reached < this.duration) {
-      const piece = run.stretch ? run.stretch.next() : this.read(Math.round(run.from * sampleRate) + run.frames, Math.round(PIECE * sampleRate));
+      const piece = run.stretch ? run.stretch.next() : this.read(Math.round(run.from * rate) + run.frames, Math.round(PIECE * rate));
       if (!piece) {
         if (run.frames || this.failures < TRIES) break;
         this.pause();
@@ -248,7 +252,7 @@ export class Player {
 
   /** Samples from a frame on, with silence before and after the song, or null if they have not arrived. */
   private read = (start: number, frames: number): Stereo | null => {
-    const size = BLOCK * getOutput().context.sampleRate;
+    const size = BLOCK * getOutput().rate;
     const out: Stereo = [new Float32Array(frames), new Float32Array(frames)];
     for (let index = Math.max(0, Math.floor(start / size)); index < Math.min(this.count, Math.ceil((start + frames) / size)); index++) {
       const block = this.blocks.get(index);
@@ -285,14 +289,14 @@ export class Player {
   }
 
   private async fetch(index: number) {
-    const { sampleRate } = getOutput().context;
+    const { rate } = getOutput();
     const { blocks } = this;
     const request = new AbortController();
     const timeout = setTimeout(() => request.abort(), this.moved || !this.voice ? MOVED_LIMIT : LIMIT);
     this.requests.add(request);
     blocks.set(index, "coming");
     try {
-      const response = await fetch(soundUrl(this.songId, sampleRate, index * BLOCK * sampleRate, BLOCK * sampleRate, this.moved, this.voice), { signal: request.signal });
+      const response = await fetch(soundUrl(this.songId, rate, index * BLOCK * rate, BLOCK * rate, this.moved, this.voice), { signal: request.signal });
       if (!response.ok) throw new Error(response.statusText);
       const samples = new Int16Array(await response.arrayBuffer());
       if (blocks !== this.blocks) return; // the key changed meanwhile

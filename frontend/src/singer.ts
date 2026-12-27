@@ -3,7 +3,7 @@ import model from "../../chordmaker/models/swiftf0.bin?url";
 import type { SungNote } from "./music";
 import type { Start, Told } from "./listener";
 import type { Player } from "./player";
-import { getOutput, wake } from "./sound";
+import { catchUp, getOutput, holdOutput, wake } from "./sound";
 import tapUrl from "./tap.ts?worker&url";
 import { tr } from "./translate";
 
@@ -107,6 +107,8 @@ export class Singer {
     if (!navigator.mediaDevices?.getUserMedia) return this.fail(tr(isSecureContext ? "Este navegador no da acceso al micrófono." : "Aquí el navegador solo presta el micrófono con la conexión segura."), !isSecureContext);
     this.state = "asking";
     this.changed();
+    if (this.player?.paused) catchUp();
+    holdOutput(true);
     wake();
     try {
       session("play-and-record");
@@ -156,6 +158,7 @@ export class Singer {
   }
 
   stop() {
+    holdOutput(false);
     this.stream?.getTracks().forEach((track) => track.stop());
     this.source?.disconnect();
     if (this.tap) {

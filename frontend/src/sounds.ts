@@ -33,7 +33,7 @@ export interface Sampled {
   gain: number;
   release: number;
   /** A note from 36 to 73, sounding from a second of the audio clock on. */
-  voice(note: number, at: number): AudioBufferSourceNode;
+  voice(context: BaseAudioContext, note: number, at: number): AudioBufferSourceNode;
 }
 
 let last: { sound: Recorded; ready: Promise<Sampled> } | undefined;
@@ -59,7 +59,7 @@ async function fetchAll(context: BaseAudioContext, sound: Recorded): Promise<Sam
   }));
   return {
     ...SETTINGS[sound],
-    voice(note, at) {
+    voice(context, note, at) {
       const index = Math.min(samples.length - 1, Math.max(0, Math.round((note - LOWEST) / 3)));
       const { buffer, begin, loop } = samples[index];
       const source = context.createBufferSource();

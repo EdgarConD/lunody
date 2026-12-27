@@ -15,7 +15,7 @@ const { way, context } = vi.hoisted(() => {
   } };
 });
 const output = vi.hoisted(() => ({ recording: null as unknown, chords: null as unknown }));
-vi.mock("./sound", () => ({ wake: () => undefined, getOutput: () => ({ context, ...output }) }));
+vi.mock("./sound", () => ({ wake: () => undefined, catchUp: () => undefined, holdOutput: () => undefined, getOutput: () => ({ context, ...output }) }));
 
 afterEach(() => { vi.unstubAllGlobals(); });
 

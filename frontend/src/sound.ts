@@ -4,21 +4,31 @@ import { load, type Sampled, type Sound } from "./sounds";
 
 type Named = Pick<Chord, "root" | "quality" | "bass">;
 
-interface Output { context: AudioContext; recording: GainNode; chords: GainNode; /** The chords someone asks to hear, apart from the ones that go with the song. */ asked: GainNode }
+interface Output { context: AudioContext; /** Samples of the recording in each of its seconds. The context can go a little faster. */ rate: number; recording: GainNode; chords: GainNode; /** The chords someone asks to hear, apart from the ones that go with the song. */ asked: GainNode }
 
 let ready: Output | undefined;
 let output: GainNode | undefined;
 const LOUDEST = 1.6;
+let firstRate = 0;
 let chordLevel = 0;
 let recordingLevel = 1;
 let wanted: Sound = "simple";
 /** The recorded sound that plays the chords, or null for the simple one, which needs nothing loaded. */
 let sampled: Sampled | null = null;
 
+const STALL = 0.05; // seconds the audio clock can fall behind the one of the page before it counts as a stall; it always moves in small steps
+const DEAF = 0.15; // seconds without a look, because the page itself was stuck
+const DRIFT = 0.001; // two clocks never go at exactly the same pace
+let watched: { looked: number; least: number } | null = null;
+let late = false;
+let held = false;
+let renewed = 0;
+
 /** The recording and the chords go through the same output, each with its own volume. */
 export function getOutput(): Output {
   if (!ready) {
-    const context = new AudioContext();
+    const context = new AudioContext(renewed ? { sampleRate: firstRate + renewed } : undefined);
+    firstRate ||= context.sampleRate;
     const recording = context.createGain();
     const chords = context.createGain();
     const asked = context.createGain();
@@ -26,13 +36,52 @@ export function getOutput(): Output {
     recording.gain.value = recordingLevel;
     chords.gain.value = chordLevel * LOUDEST;
     asked.gain.value = askedLevel() * LOUDEST;
-    ready = { context, recording, chords, asked };
+    ready = { context, rate: firstRate, recording, chords, asked };
     // Otherwise the silent mode of an iPad silences everything.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = "playback";
   }
   return ready;
 }
+
+/**
+ * Look, many times a second while something sounds, whether the audio clock stalls. When the device is too busy to make sound in time, Safari plays the silence
+ * and then everything after it, late by as much as the stall lasted and for good, and nothing it tells the page shows it.
+ */
+export function watchOutput() {
+  const { context } = getOutput();
+  const now = performance.now() / 1000;
+  if (context.state !== "running" || !context.currentTime) {
+    watched = null;
+    return;
+  }
+  const behind = now - context.currentTime;
+  if (watched) {
+    if (now - watched.looked > DEAF || behind > watched.least + STALL) late = true;
+    watched.least = Math.min(behind, watched.least + (now - watched.looked) * DRIFT);
+    watched.looked = now;
+  } else watched = { looked: now, least: behind };
+}
+
+/** Nothing sounds, so there is nothing to watch. */
+export function stopWatching() { watched = null; }
+
+/**
+ * After a stall, change the output for another one, which is on time. Call it before something new sounds: what the old one was playing is cut.
+ * It has to come from a click, or the new one would stay silent.
+ */
+export function catchUp() {
+  if (!late || held || !ready || !(navigator.userActivation?.isActive ?? true)) return;
+  ready.context.close().catch(() => undefined);
+  // Safari gives an output with the same rate the late one again. One more sample each second is not heard, and the player counts it.
+  renewed++;
+  ready = output = undefined;
+  watched = null;
+  late = false;
+}
+
+/** While the microphone listens it is joined to this output, which cannot change then. */
+export function holdOutput(on: boolean) { held = on; }
 
 /** Let the output sound. It has to come from a click. */
 export function wake() {
@@ -107,7 +156,6 @@ const AHEAD = 1.5; // seconds; chords are handed over early, so a busy page does
 
 /** Play each chord on the beat of the recording, or `early` seconds before. Returns a function that stops. */
 export function follow(player: Pick<Player, "timing">, chords: Timed[], early: number): () => void {
-  const { context } = getOutput();
   let play: ReturnType<typeof newPlayer> | undefined;
   let next = 0;
   let before: Player["timing"] = null;
@@ -121,6 +169,7 @@ export function follow(player: Pick<Player, "timing">, chords: Timed[], early: n
       silence();
     }
     if (!timing) return;
+    const { context } = getOutput();
     const { speed } = timing;
     const soon = Math.max(context.currentTime + 0.01, timing.at);
     const here = timing.from + (soon - timing.at) * speed;
@@ -170,7 +219,7 @@ function schedule(audio: AudioContext, target: GainNode, { root, quality, bass }
     volume.gain.linearRampToValueAtTime(sampled?.gain ?? LOUD, at + 0.005);
     if (!sampled) volume.gain.setTargetAtTime(0, at + 0.005, 0.6);
     volume.gain.setTargetAtTime(0, end, release);
-    const voice = sampled ? sampled.voice(note, at) : simpleVoice(audio, note, at);
+    const voice = sampled ? sampled.voice(audio, note, at) : simpleVoice(audio, note, at);
     voice.connect(volume).connect(target);
     voice.stop(end + release * 7);
   }
