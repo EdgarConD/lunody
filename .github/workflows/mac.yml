@@ -1,9 +1,7 @@
-# Makes Harmoscope.dmg and tries it on a Mac with each processor.
+# Makes Harmoscope.dmg and tries it on a Mac with each processor. Only when asked: while the repository is private, the minutes of a Mac count ten times.
 name: Mac
 on:
   workflow_dispatch:
-  push:
-    branches: [mac-app]
 permissions:
   contents: read
 jobs:
