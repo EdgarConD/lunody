@@ -1,5 +1,5 @@
 import { soundUrl } from "./api";
-import { catchUp, getOutput, stopWatching, wake, watchOutput } from "./sound";
+import { catchUp, getOutput, wake, watchOutput } from "./sound";
 import { Stretch, type Stereo } from "./stretch";
 
 const BLOCK = 4; // seconds in each request
@@ -142,7 +142,6 @@ export class Player {
     this.hush();
     this.run = null;
     clearInterval(this.timer);
-    stopWatching();
     this.wait(false);
     this.onPlaying(false);
   }

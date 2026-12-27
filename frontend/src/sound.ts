@@ -18,11 +18,13 @@ let sampled: Sampled | null = null;
 
 const STALL = 0.05; // seconds the audio clock can fall behind the one of the page before it counts as a stall; it always moves in small steps
 const DEAF = 0.15; // seconds without a look, because the page itself was stuck
+const LOOK = 100; // milliseconds between looks, also while the song is paused; the player looks more often
 const DRIFT = 0.001; // two clocks never go at exactly the same pace
 let watched: { looked: number; least: number } | null = null;
 let late = false;
 let held = false;
 let renewed = 0;
+let looking = 0;
 
 /** The recording and the chords go through the same output, each with its own volume. */
 export function getOutput(): Output {
@@ -36,6 +38,7 @@ export function getOutput(): Output {
     recording.gain.value = recordingLevel;
     chords.gain.value = chordLevel * LOUDEST;
     asked.gain.value = askedLevel() * LOUDEST;
+    looking ||= window.setInterval(watchOutput, LOOK);
     ready = { context, rate: firstRate, recording, chords, asked };
     // Otherwise the silent mode of an iPad silences everything.
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
@@ -45,26 +48,24 @@ export function getOutput(): Output {
 }
 
 /**
- * Look, many times a second while something sounds, whether the audio clock stalls. When the device is too busy to make sound in time, Safari plays the silence
+ * Look, many times a second, whether the audio clock stalls. When the device is too busy to make sound in time, Safari plays the silence
  * and then everything after it, late by as much as the stall lasted and for good, and nothing it tells the page shows it.
  */
 export function watchOutput() {
   const { context } = getOutput();
   const now = performance.now() / 1000;
+  if (watched && now - watched.looked > DEAF) late = true;
   if (context.state !== "running" || !context.currentTime) {
     watched = null;
     return;
   }
   const behind = now - context.currentTime;
   if (watched) {
-    if (now - watched.looked > DEAF || behind > watched.least + STALL) late = true;
+    if (behind > watched.least + STALL) late = true;
     watched.least = Math.min(behind, watched.least + (now - watched.looked) * DRIFT);
     watched.looked = now;
   } else watched = { looked: now, least: behind };
 }
-
-/** Nothing sounds, so there is nothing to watch. */
-export function stopWatching() { watched = null; }
 
 /**
  * After a stall, change the output for another one, which is on time. Call it before something new sounds: what the old one was playing is cut.

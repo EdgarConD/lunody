@@ -228,9 +228,27 @@ describe("after the device was too busy to make sound, which leaves Safari late 
     });
     player.play();
     await pass(2);
-    await vi.advanceTimersByTimeAsync(300); // the audio clock stands still and then makes up for it
-    clock.currentTime += 0.3;
+    await stall();
     await pass(1);
+  });
+
+  /** The audio clock stands still and then makes up for it. */
+  async function stall() {
+    await vi.advanceTimersByTimeAsync(300);
+    clock.currentTime += 0.3;
+  }
+
+  test("a stall while the song is paused counts too", async () => {
+    clicked = true;
+    player.currentTime = 1; // this makes up for the first one
+    await pass(1);
+    player.pause();
+    await pass(1, false);
+    await stall();
+    await pass(1, false);
+    player.play();
+    expect(made.map((c) => c.state)).toEqual(["closed", "closed", "running"]);
+    await pass(2);
   });
 
   test.each([
@@ -274,7 +292,7 @@ test("when nothing stalls the output stays the same", async () => {
   player.play();
   await pass(5);
   player.pause();
-  await vi.advanceTimersByTimeAsync(5000);
+  await pass(5, false);
   player.play();
   await pass(2);
   player.currentTime = 1;
