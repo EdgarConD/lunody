@@ -35,9 +35,7 @@ const LEVELS: Levels = { song: 0.5, chords: 0.6 };
 
 function savedLevels(): Levels {
   try {
-    const read = (name: string) => JSON.parse(localStorage.getItem(name) ?? "null");
-    // Up to 0.11.2 each version had its own; those of the jazz version are where both could be heard.
-    return { ...LEVELS, ...(read("volume") ?? read("levels")?.jazz) };
+    return { ...LEVELS, ...JSON.parse(localStorage.getItem("volume") ?? "null") };
   } catch {
     return LEVELS;
   }

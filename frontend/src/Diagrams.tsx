@@ -11,9 +11,8 @@ export const INSTRUMENTS = { piano: "Piano", guitar: "Guitarra", none: "Ninguno"
 /** Kept on each device. */
 export function savedInstrument(): Instrument {
   try {
-    // Up to 0.31 it was called "diagrams" and started without any.
-    const [found, old] = [localStorage.getItem("diagram"), localStorage.getItem("diagrams")];
-    return found && Object.hasOwn(INSTRUMENTS, found) ? (found as Instrument) : old === "guitar" ? "guitar" : "piano";
+    const found = localStorage.getItem("diagram");
+    return found && Object.hasOwn(INSTRUMENTS, found) ? (found as Instrument) : "piano";
   } catch {
     return "piano";
   }

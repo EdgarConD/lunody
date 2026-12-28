@@ -133,7 +133,7 @@ export function choose(files: File[], songs: Origin[]): { fresh: File[]; known: 
   const { compare: byPath } = new Intl.Collator(tongue(), { numeric: true });
   const media = files.filter((f) => !f.name.startsWith(".") && (MEDIA.test(f.name) || /^(audio|video)\//.test(f.type)))
     .sort((a, b) => byPath(a.webkitRelativePath || a.name, b.webkitRelativePath || b.name));
-  // Songs from before version 0.18 did not keep the size of their file.
+  // Some songs did not keep the size of their file.
   const fresh = media.filter((f) => !songs.some((s) => s.file.normalize() === stem(f.name) && (s.size ?? f.size) === f.size));
   return { fresh, known: media.length - fresh.length };
 }

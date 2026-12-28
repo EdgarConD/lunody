@@ -5,7 +5,7 @@ import { keepFailure } from "./reporting";
 import { Report } from "./Report";
 import { tr } from "./translate";
 
-/** Whether the server is older than this page, newer, or the same. A server from before 0.14.1 has no version to give. */
+/** Whether the server is older than this page, newer, or the same. Null if it has no version to give. */
 export function compare(server: string | null, page: string): "older" | "newer" | "same" {
   if (server === null) return "older";
   const [a, b] = [server, page].map((v) => v.split(".").map(Number));

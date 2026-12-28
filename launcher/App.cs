@@ -52,14 +52,13 @@ sealed class App
         }
     }
 
-    /// <summary>Where the songs usually are, as place.py says: now, and until version 0.41.</summary>
-    public static string[] Libraries
+    /// <summary>Where the songs usually are, as place.py says.</summary>
+    public static string Library
     {
         get
         {
             var chosen = Environment.GetEnvironmentVariable("CHORD_MAKER_DATA");
-            return !string.IsNullOrEmpty(chosen) ? [chosen]
-                : [Path.Combine(Settings.Folder, "library"), Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Chord Maker")];
+            return !string.IsNullOrEmpty(chosen) ? chosen : Path.Combine(Settings.Folder, "library");
         }
     }
 

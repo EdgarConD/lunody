@@ -4,7 +4,7 @@ import { tongue, tr } from "./translate";
 
 export interface SongSummary {
   id: string; title: string; artist: string; duration: number; key: Key; tempo: number;
-  /** Changes with every new cover. 0 means there is none, and null that the song is older than the covers and nobody looked yet. */
+  /** Changes with every new cover. 0 means there is none, and null that nobody looked yet. */
   cover: number | null;
   /** The name of the file it came from, without its ending, and its size in bytes if it is known. */
   file: string; size: number | null;
@@ -84,7 +84,7 @@ export const getMelody = (id: string, signal?: AbortSignal): Promise<SungNote[]>
 export const askForMelody = (id: string, again = false) => call(`/${id}/melody${again ? "?again=true" : ""}`, { method: "POST" });
 /** The melody of the voice as a MIDI file. */
 export const getMidi = (id: string): Promise<Blob> => call(`/${id}/midi`).then((r) => r.blob());
-/** The likeliest chords between two beats, in the key of the recording. The first time, a song from before version 0.9 is heard again, which takes a while. */
+/** The likeliest chords between two beats, in the key of the recording. A song that kept only its chart is heard again the first time, which takes a while. */
 export const getOptions = (id: string, start: number, end: number): Promise<Named[]> => call(`/${id}/options?start=${start}&end=${end}`).then((r) => r.json());
 export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" });
 export const getAddresses = (): Promise<string[]> => fetch("/api/network").then((r) => r.json()).then((body) => body.addresses);
@@ -128,7 +128,7 @@ export function saveSong(id: string, { title, keys, beatsPerBar, bars, chords, j
   }).then((r) => r.json()).then((body) => body.revision);
 }
 
-/** Looks for the cover of the songs that are older than the covers, and lists all of them again. */
+/** Looks for the cover of the songs where nobody did, and lists all of them again. */
 export const lookForCovers = (): Promise<SongSummary[]> => call("/covers", { method: "POST" }).then((r) => r.json());
 export const coverUrl = (id: string, version: number) => `/api/songs/${id}/cover?v=${version}`;
 export const removeCover = (id: string) => call(`/${id}/cover`, { method: "DELETE" });

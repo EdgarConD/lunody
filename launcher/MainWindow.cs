@@ -183,7 +183,7 @@ sealed class MainWindow : Form
         {
             var kept = removal ??= new Uninstaller(app);
             await System.Threading.Tasks.Task.Run(() => kept.Remove(songs));
-            Gone(songs || kept.Songs == 0 ? null : kept.Libraries.First(Directory.Exists));
+            Gone(songs || kept.Songs == 0 ? null : App.Library);
         }
         catch (Exception problem) when (problem is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
@@ -647,7 +647,7 @@ sealed class MainWindow : Form
     {
         var small = new List<Control>();
         void add(string text, Action press) => small.Add(new Push(T(text), Kind.Mini, press) { Margin = new Padding(0, 0, Look.Px(4), Look.Px(6)) });
-        if (songs == null && (App.Chosen is { } chosen ? [chosen] : App.Libraries).FirstOrDefault(Directory.Exists) is { } folder) add("Canciones", () => Go(folder));
+        if (songs == null && (App.Chosen ?? App.Library) is var folder && Directory.Exists(folder)) add("Canciones", () => Go(folder));
         if (server?.Url is { } url) add("Modelos y créditos", () => Go(url + "/#models"));
         add("Licencias", () => Go(app.At("licenses")));
         add("Código", () => Go(app.Repository));

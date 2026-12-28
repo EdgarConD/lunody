@@ -85,7 +85,7 @@ def weigh(opinion: np.ndarray, loud: np.ndarray) -> tuple[np.ndarray, np.ndarray
 
 
 def hear_again(path: Path, song: dict, heard: Path) -> None:
-    """For songs analysed before version 0.9, which kept only the chart."""
+    """For songs that kept only the chart."""
     samples = decode(path)
     tuning = tuning_of(samples)
     with _lock:

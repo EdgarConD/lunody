@@ -42,7 +42,7 @@ def away(path: Path) -> bool:
 
 
 def upgrade(song: dict) -> dict:
-    """Songs saved before version 0.4 had a single key."""
+    """Some songs were saved with a single key."""
     if "key" in song:
         key = song.pop("key")
         found = detect_keys(song["chords"], len(song["beats"]))
@@ -82,7 +82,7 @@ def songs_in(folder: Path) -> list[Path]:
 
 
 def corrected(song: dict) -> int | None:
-    """How many chords a person wrote or took out. Not known for songs from before version 0.2."""
+    """How many chords a person wrote or took out. Not known if the song did not keep the detected ones."""
     if "detected" not in song:
         return None
     now, before = ({(c["beat"], c["root"], c["quality"], c["bass"]) for c in chart["chords"]} for chart in (song, song["detected"]))

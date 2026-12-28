@@ -38,7 +38,6 @@ for kind, ending in (("text/javascript", ".js"), ("text/css", ".css"), ("audio/m
                      ("audio/ogg", ".opus"), ("audio/mpeg", ".mp3"), ("video/mp4", ".mp4")):
     mimetypes.add_type(kind, ending)
 MELODY = "voice-3.json"  # the notes the voice sings, as they were heard
-OLD_MELODIES = ("melody.json", "voice.json", "voice-2.json")  # as older versions heard them: they are listened to again
 BAND = "band.flac"  # the recording without the voice, made when someone wants to sing over it. AAC would start a little late
 Pitch = Field(ge=0, le=11)
 Semitones = Annotated[int, Field(ge=-transpose.FURTHEST, le=transpose.FURTHEST)]
@@ -293,8 +292,6 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
                         notes = melody.listen(store.recording(song))
                     work.settle(task)
                     melody.keep(found, notes)
-                for old in OLD_MELODIES:
-                    found.with_name(old).unlink(missing_ok=True)
             except BaseException as error:
                 problem = error
                 if isinstance(error, Dropped):

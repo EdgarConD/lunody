@@ -15,7 +15,7 @@ namespace Lunody;
 static class Program
 {
     /// <summary>The second time someone opens the program, this asks the first one to come forward. It carries a 1 to also ask it about uninstalling.</summary>
-    public static readonly int ComeForward = RegisterWindowMessage("Harmoscope.ComeForward");
+    public static readonly int ComeForward = RegisterWindowMessage("Lunody.ComeForward");
 
     /// <summary>--uninstall is what the list of apps of Windows runs. --remove is for the copy that Uninstaller.Leave makes.</summary>
     [STAThread]
@@ -24,8 +24,8 @@ static class Program
         var program = Assembly.GetExecutingAssembly().Location;
         var (leaving, removing) = (asked.Length > 0 && asked[0] == "--uninstall", asked.Length == 5 && asked[0] == "--remove");
         if (removing) WaitFor(int.Parse(asked[2]));
-        // The name of the app until version 0.47: two copies, one of them older, must not use the same songs at once.
-        using var only = new Mutex(true, "Harmoscope.Window", out var first);
+        // Two copies must not use the same songs at once.
+        using var only = new Mutex(true, "Lunody.Window", out var first);
         if (!first)
         {
             PostMessage(new IntPtr(0xffff), ComeForward, new IntPtr(leaving ? 1 : 0), IntPtr.Zero);

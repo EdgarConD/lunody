@@ -13,12 +13,11 @@ namespace Lunody;
 /// <summary>Takes Lunody out of the computer. It only deletes what it knows is its own, in case the person keeps other things in the same folders.</summary>
 sealed class Uninstaller
 {
-    const string Entries = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\", Entry = Entries + "Lunody"; // in the list of apps of Windows
-    const string Former = "Harmoscope"; // its name until version 0.47
+    const string Entry = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Lunody"; // in the list of apps of Windows
     static readonly string[] Fetched = [".venv", ".python", "chord_maker.egg-info"];
     // The last three are how the program knows its folder, so they go last: if something was open, this can be asked for again.
-    static readonly string[] Shipped = ["frontend", "launcher", "licenses", "tests", "tools", "mac", ".github", ".gitattributes", ".gitignore", "LICENSE", "README.md", "README.es.md", "README.en.md", "README.zh-CN.md", "docs", "iniciar.sh", "chordmaker", "pyproject.toml", "Harmoscope.exe", "Lunody.exe"];
-    // Next to the songs. One by one, because until version 0.41 that folder could be one that the person already had.
+    static readonly string[] Shipped = ["frontend", "launcher", "licenses", "tests", "tools", "mac", ".github", ".gitattributes", ".gitignore", "LICENSE", "README.md", "README.es.md", "README.zh-CN.md", "docs", "iniciar.sh", "chordmaker", "pyproject.toml", "Lunody.exe"];
+    // Next to the songs. One by one, because CHORD_MAKER_DATA can be a folder that the person already had.
     static readonly string[] Beside = [@"models\placer", @"models\writer", @"secure\certificate.pem", @"secure\key.pem", "other-devices", "written", "bands", "computer"];
 
     readonly string folder;
@@ -28,22 +27,21 @@ sealed class Uninstaller
         if (!app.Exists) throw new InvalidOperationException(app.Folder);
         folder = app.Folder;
         Source = Directory.Exists(app.At(".git")) || File.Exists(app.At(".git"));
-        Libraries = App.Libraries.Where(Directory.Exists).ToArray();
-        Songs = Libraries.Concat(Libraries.SelectMany(Copies)).SelectMany(Directory.GetDirectories).Count(IsSong);
+        Songs = Copies.Append(App.Library).Where(Directory.Exists).SelectMany(Directory.GetDirectories).Count(IsSong);
     }
 
     /// <summary>Whether this is where someone works on the code. Then the code stays.</summary>
     public readonly bool Source;
-    public readonly string[] Libraries;
     public readonly int Songs;
 
     /// <summary>The ones that stayed when the person chose another folder. What is in that one is never touched: other computers may use it.</summary>
-    static string[] Copies(string library) => Directory.Exists(Path.Combine(library, "before")) ? Directory.GetDirectories(Path.Combine(library, "before")) : [];
+    static string[] Copies => Directory.Exists(Apart) ? Directory.GetDirectories(Apart) : [];
+    static string Apart => Path.Combine(App.Library, "before");
 
     static bool IsSong(string path) => File.Exists(Path.Combine(path, "song.json"));
 
     /// <summary>What this deletes besides the songs, in bytes.</summary>
-    public long Size() => Own.Concat(Libraries.SelectMany(one => Beside.Select(name => Path.Combine(one, name)))).Sum(Weigh);
+    public long Size() => Own.Concat(Beside.Select(name => Path.Combine(App.Library, name))).Sum(Weigh);
 
     IEnumerable<string> Own => (Source ? Fetched : Fetched.Concat(Shipped)).Select(name => Path.Combine(folder, name));
 
@@ -54,23 +52,21 @@ sealed class Uninstaller
     public void Remove(bool songs)
     {
         foreach (var path in Own) Delete(path);
-        foreach (var library in Libraries)
+        var library = App.Library;
+        foreach (var name in Beside) Delete(Path.Combine(library, name));
+        foreach (var name in new[] { "models", "secure" }) DeleteEmpty(Path.Combine(library, name));
+        // A song that was left halfway has no song.json, but its name is one that the app gives.
+        if (songs && Directory.Exists(library))
+            foreach (var song in Directory.GetDirectories(library))
+                if (IsSong(song) || Regex.IsMatch(Path.GetFileName(song), "^[0-9a-f]{12}$")) Delete(song);
+        foreach (var copy in Copies)
         {
-            foreach (var name in Beside) Delete(Path.Combine(library, name));
-            foreach (var name in new[] { "models", "secure" }) DeleteEmpty(Path.Combine(library, name));
-            // A song that was left halfway has no song.json, but its name is one that the app gives.
-            if (songs && Directory.Exists(library))
-                foreach (var song in Directory.GetDirectories(library))
-                    if (IsSong(song) || Regex.IsMatch(Path.GetFileName(song), "^[0-9a-f]{12}$")) Delete(song);
-            foreach (var copy in Copies(library))
-            {
-                if (songs)
-                    foreach (var song in Directory.GetDirectories(copy).Where(IsSong)) Delete(song);
-                DeleteEmpty(copy);
-            }
-            DeleteEmpty(Path.Combine(library, "before"));
-            DeleteEmpty(library);
+            if (songs)
+                foreach (var song in Directory.GetDirectories(copy).Where(IsSong)) Delete(song);
+            DeleteEmpty(copy);
         }
+        DeleteEmpty(Apart);
+        DeleteEmpty(library);
         Settings.Forget();
         DeleteEmpty(Settings.Folder);
         if (!Source) DeleteEmpty(folder);
@@ -112,9 +108,6 @@ sealed class Uninstaller
     {
         try
         {
-            string? where;
-            using (var former = Registry.CurrentUser.OpenSubKey(Entries + Former)) where = former?.GetValue("InstallLocation") as string;
-            if (where == app.Folder) Registry.CurrentUser.DeleteSubKeyTree(Entries + Former, false);
             using var entry = Registry.CurrentUser.CreateSubKey(Entry);
             if (entry.GetValue("InstallLocation") as string == app.Folder && entry.GetValue("DisplayVersion") as string == app.Version) return;
             var program = Assembly.GetExecutingAssembly().Location;

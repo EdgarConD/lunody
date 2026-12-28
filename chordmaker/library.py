@@ -58,7 +58,7 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
 
     @router.post("/covers")
     def look():
-        """Songs from before version 0.15 were saved without looking for a cover or an artist. This does it once."""
+        """For songs saved without looking for a cover or an artist. This does it once."""
         with looking:
             for song_id in [s["id"] for s in store.list() if s["cover"] is None]:
                 try:

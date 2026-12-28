@@ -1,12 +1,9 @@
 """The https address of the app, for the browsers of other devices: they only lend the microphone there."""
 import datetime
 import ipaddress
-import subprocess
-import sys
 from pathlib import Path
 
 from . import NAME
-from .translate import tr
 
 LASTS = datetime.timedelta(days=800)  # Safari refuses the ones that last over 825
 
@@ -14,7 +11,6 @@ LASTS = datetime.timedelta(days=800)  # Safari refuses the ones that last over 8
 def certificate(folder: Path, addresses: list[str]) -> tuple[Path, Path]:
     """The certificate of this computer and its key. They are made here and are the same ones until the address changes, so that each device only asks once.
     Nobody else vouches for them, and that is why browsers warn the first time."""
-    prepare()
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
@@ -47,12 +43,3 @@ def certificate(folder: Path, addresses: list[str]) -> tuple[Path, Path]:
     key.write_bytes(private.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     cert.write_bytes(made.public_bytes(serialization.Encoding.PEM))
     return cert, key
-
-
-def prepare():
-    """The launchers install what the app needs only once, and this is needed since 0.37."""
-    try:
-        import cryptography  # noqa: F401
-    except ImportError:
-        print("\n  " + tr("Preparando la conexión segura. Solo pasa la primera vez y necesita internet..."))
-        subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "-q", "cryptography"], check=True)

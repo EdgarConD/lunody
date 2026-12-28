@@ -15,7 +15,7 @@ FRESH = 24 * 3600  # seconds that an answer is good for
 
 
 def numbers(version: str) -> tuple[int, ...] | None:
-    """Of 0.44.1 or v0.44.1. Any other name is not a version of the app."""
+    """Of 1.2.3 or v1.2.3. Any other name is not a version of the app."""
     return tuple(map(int, version.removeprefix("v").split("."))) if re.fullmatch(r"v?\d+\.\d+\.\d+", version, re.ASCII) else None
 
 

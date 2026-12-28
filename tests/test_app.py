@@ -1093,10 +1093,8 @@ def test_a_song_nobody_sings_has_no_melody_and_its_chart_stays(client, song):
     folder = client.app.state.store.folder(song["id"])
     chart = (folder / "song.json").read_bytes()
     (folder / "voice-3.json").unlink(missing_ok=True)
-    for old in ("melody.json", "voice.json", "voice-2.json"):
-        (folder / old).write_text("[[0, 1, 58, 0]]")  # what an older version heard
     assert client.get(f"/api/songs/{song['id']}/melody").json() == []
-    assert (folder / "voice-3.json").is_file() and not (folder / "melody.json").exists() and not (folder / "voice.json").exists() and (folder / "song.json").read_bytes() == chart
+    assert (folder / "voice-3.json").is_file() and (folder / "song.json").read_bytes() == chart
     assert "No se oye a nadie" in client.get(f"/api/songs/{song['id']}/reharmony").json()["answers"][5]["answer"]
 
 
@@ -1555,8 +1553,6 @@ def test_each_song_tells_what_there_is_of_it(client, short):
     song = upload(client, short / "plain.mp3")
     folder = client.app.state.store.folder(song["id"])
     now = lambda: tuple(listed(client, song["id"])[k] for k in ("voice", "lyrics"))
-    assert now() == ("none", "none")
-    (folder / "voice.json").write_text("[[0, 1, 58, 0]]")  # from an older version, so it will be heard again
     assert now() == ("none", "none")
     (folder / "voice-3.json").write_text("[]")
     (folder / store.LYRICS).write_text('{"source": "heard", "lines": []}')
@@ -2184,67 +2180,28 @@ def test_the_window_opens_the_app_lets_devices_in_and_turns_it_off(tmp_path):
     assert app.wait(10) == 0
 
 
-def test_the_songs_move_to_the_folder_of_the_app_only_once_and_whole(tmp_path, monkeypatch):
-    old, new = tmp_path / "Chord Maker", tmp_path / "local" / "Lunody" / "library"
-    assert place.brought(old, new) == new and not new.exists()  # someone new
-    (old / "abc").mkdir(parents=True)
-    (old / "abc" / "song.json").write_text("mine")
-    with monkeypatch.context() as busy:
-        def refuse(*_):
-            raise PermissionError
-        busy.setattr(Path, "rename", refuse)
-        assert place.brought(old, new) == old and not new.exists()  # Windows, with a file open
-    assert place.brought(old, new) == new and not old.exists()
-    assert (new / "abc" / "song.json").read_text() == "mine"
-    for name in ("abc", "def"):  # what an older copy of the app added later comes too, but never over what is there now
-        (old / name).mkdir(parents=True)
-        (old / name / "song.json").write_text("later")
-    assert place.brought(old, new) == new and [(new / name / "song.json").read_text() for name in ("abc", "def")] == ["mine", "later"]
-    assert (old / "abc" / "song.json").is_file()
-    own, empty = tmp_path / "someone" / "Chord Maker", tmp_path / "local" / "library"
-    (own / "models").mkdir(parents=True)  # a folder of the person that is called the same
-    assert place.brought(own, empty) == empty and own.is_dir() and not empty.exists()
+def test_the_songs_are_in_the_folder_that_each_system_gives_or_where_who_starts_the_app_says(tmp_path, monkeypatch):
+    monkeypatch.delenv("CHORD_MAKER_DATA", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    for system, folder in (("win32", tmp_path / "local" / "Lunody"), ("darwin", tmp_path / "Library" / "Application Support" / "Lunody"), ("linux", tmp_path / "share" / "lunody")):
+        monkeypatch.setattr(sys, "platform", system)
+        assert place.home() == place.library(place.home()) == folder / "library" and not folder.exists()
+        folder.mkdir(parents=True)
+        (folder / "library.txt").write_text(str(tmp_path / "cloud"))
+        assert place.home() == folder / "library" and place.library(place.home()) == tmp_path / "cloud"
     monkeypatch.setenv("CHORD_MAKER_DATA", str(tmp_path / "chosen"))
     assert place.home() == place.library(place.home()) == tmp_path / "chosen"
 
 
-def test_the_folder_of_the_app_takes_its_new_name_with_all_that_it_has(tmp_path, monkeypatch):
-    monkeypatch.delenv("CHORD_MAKER_DATA", raising=False)
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "local"))
-    monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    monkeypatch.setattr(sys, "platform", "win32")
-    old, new = tmp_path / "local" / "Harmoscope", tmp_path / "local" / "Lunody"
-
-    def again():  # as when the app opens
-        place.renamed.cache_clear()
-        return place.home()
-    assert again() == new / "library" and not new.exists()  # someone new
-    (old / "library" / "abc").mkdir(parents=True)
-    (old / "library" / "abc" / "song.json").write_text("mine")
-    (old / "library" / "models" / "writer").mkdir(parents=True)
-    (old / "library.txt").write_text(str(tmp_path / "cloud"))
-    with monkeypatch.context() as busy:
-        def refuse(*_):
-            raise PermissionError
-        busy.setattr(Path, "rename", refuse)
-        assert again() == old / "library" and place.library(place.home()) == tmp_path / "cloud"
-    assert place.home() == old / "library", "it does not change while the app is open"
-    assert again() == new / "library" and not old.exists()
-    assert place.library(place.home()) == tmp_path / "cloud" and (new / "library" / "models" / "writer").is_dir()
-    (old / "library" / "def").mkdir(parents=True)  # the older app was opened again, and a song was added there
-    (old / "library" / "def" / "song.json").write_text("later")
-    assert again() == new / "library" and sorted(p.parent.name for p in (new / "library").glob("*/song.json")) == ["abc", "def"]
-    place.renamed.cache_clear()
-
-
-def test_the_folder_that_another_computer_made_with_the_former_name_is_found(tmp_path):
+def test_the_songs_go_to_a_folder_of_their_own_inside_the_chosen_one(tmp_path):
+    assert moving.destination(tmp_path) == tmp_path  # it is empty
     (tmp_path / "Fotos").mkdir()
     assert moving.destination(tmp_path) == tmp_path / "Lunody"
-    (tmp_path / "Harmoscope" / ("a" * 12)).mkdir(parents=True)
-    assert moving.destination(tmp_path) == tmp_path / "Lunody"
-    (tmp_path / "Harmoscope" / ("a" * 12) / "song.json").write_text("{}")
-    assert moving.destination(tmp_path) == tmp_path / "Harmoscope"
+    (tmp_path / ("a" * 12)).mkdir()
+    (tmp_path / ("a" * 12) / "song.json").write_text("{}")
+    assert moving.destination(tmp_path) == tmp_path  # the songs of another computer
 
 
 def shelf_song(name, title="Una", chord=0, **more):

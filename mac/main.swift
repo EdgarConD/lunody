@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 
 /// Opens Lunody on a Mac: starts it and says where it is. Everything it needs is inside Lunody.app, so nothing is installed.
-UserDefaults.standard.addSuite(named: "io.github.edgarcond.harmoscope") // what the person chose when the app had that name, until version 0.47
 let program = Program()
 NSApplication.shared.delegate = program
 NSApplication.shared.run()

@@ -28,7 +28,7 @@ sealed class Installer(App app, Action<string> log, Action<string, double> progr
     public async Task Install(CancellationToken stop)
     {
         if (!app.Installed && Free() is { } free && free < Room) throw new IOException(Texts.T("No hay espacio en el disco para preparar Lunody: hacen falta {0} GB libres y quedan {1}.", Room, Math.Round(free, 1)));
-        // What a person installed with the older launchers keeps its own Python.
+        // If there is already one that works, it stays.
         if (!File.Exists(app.Python) || await Run(app.Python, "-c \"import pip\"", stop) != 0)
         {
             await GetPython(stop);
@@ -52,7 +52,7 @@ sealed class Installer(App app, Action<string> log, Action<string, double> progr
         var folder = app.At(".python");
         var done = Path.Combine(folder, "listo");
         if (File.Exists(done) && File.ReadAllText(done) == PythonVersion) return;
-        if (Directory.Exists(folder)) Directory.Delete(folder, true); // one that was left halfway, or an older one
+        if (Directory.Exists(folder)) Directory.Delete(folder, true); // one that was left halfway, or of another version
         Directory.CreateDirectory(folder);
         var package = Path.Combine(folder, "python.zip");
         var doing = Texts.T("Descargando Python {0}", PythonVersion);

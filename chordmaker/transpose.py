@@ -5,7 +5,7 @@ FURTHEST = 6  # semitones either way, which reaches every key
 
 
 def distance(song: dict) -> int:
-    """How many semitones the person moved the song. Before version 0.16 it could not be moved."""
+    """How many semitones the person moved the song."""
     return song.get("transpose", 0)
 
 
