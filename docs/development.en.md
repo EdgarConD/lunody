@@ -13,7 +13,7 @@ bash mac/build.sh                     # build/Lunody.dmg, only from a Mac
 ```
 
 Python analyses the audio and serves the API (`chordmaker/`). The interface is TypeScript with React (`frontend/`). The program that opens it on Windows is C# (`launcher/`), on the .NET Framework that Windows already has; it talks to Python through its input and output (`chordmaker/window.py`). On the Mac it is one in Swift (`mac/`), which has Python, the packages and ffmpeg inside, for both processors. GitHub builds it and tries it on a Mac of each kind when you press "Run workflow" in Actions, Mac (`mac/try.sh`).
-The README and these guides are in Spanish, English and Chinese. When you change one, change the other two as well.
+The README and the documents in this folder are in Spanish, English and Chinese. When you change one, change the other two as well.
 
 ## Interface and texts
 

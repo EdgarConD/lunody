@@ -2303,7 +2303,7 @@ def test_nothing_is_lost_when_the_cloud_drops_one_of_two_corrections(tmp_path):
     assert roots(again) == roots(second) == (5, [8])
 
 
-@pytest.mark.parametrize("name", ["song-EDGARD-PC.json", "song (1).json", "song 2.json", "song (conflicted copy 2026-12-27).json"])
+@pytest.mark.parametrize("name", ["song-MY-PC.json", "song (1).json", "song 2.json", "song (conflicted copy 2026-12-27).json"])
 def test_the_copies_a_cloud_service_leaves_beside_become_earlier_versions(tmp_path, name):
     first, second, file = two_computers(tmp_path)
     before = file.read_text("utf-8")

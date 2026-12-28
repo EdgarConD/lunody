@@ -15,7 +15,7 @@
   <img src="docs/images/chords-light.zh.png" alt="Lunody 中的一首歌：正在响的和弦、它的钢琴图、人声音符，以及和弦下方带歌词的和弦谱" width="100%">
 </picture>
 
-所有处理都在你的电脑上完成，不需要显卡，也不会把音乐上传到网络。只有在你通过链接添加歌曲，或需要下载某些内容（例如歌词模型）时才会联网，而且会事先告诉你。打开时，它还会向 GitHub 查询是否有新版本，不会发送你的任何内容。
+你的音乐只留在自己的电脑上：Lunody 就在那里分析，不需要显卡，也不会上传。它只在检查新版本和下载你要求的内容时才联网。
 
 ## 功能
 
@@ -48,110 +48,34 @@
 
 应用提供西班牙语、英语和简体中文界面，以及浅色和深色外观。
 
-### 爵士版
-
-<img src="docs/images/jazz.zh.png" alt="同一首歌的爵士版，每个和弦下方都有钢琴图" width="100%">
-
-### 人声视图
-
-<img src="docs/images/voice.zh.png" alt="人声视图：放大显示演唱的音符，下方是歌词与和弦" width="100%">
-
-### 你的歌曲
-
-<img src="docs/images/home.zh.png" alt="歌曲库：每首歌都有一张根据和声绘制的封面" width="100%">
+<table>
+  <tr>
+    <td width="50%"><b>爵士版</b><br><img src="docs/images/jazz.zh.png" alt="同一首歌的爵士版，每个和弦下方都有钢琴图" width="100%"></td>
+    <td width="50%"><b>人声视图</b><br><img src="docs/images/voice.zh.png" alt="人声视图：放大显示演唱的音符，下方是歌词与和弦" width="100%"></td>
+  </tr>
+</table>
 
 <sub>截图中的歌曲是专为本说明创作的。</sub>
 
-## 如何打开
+## 安装
 
-不需要显卡，也不需要高性能电脑。模型很小，用普通处理器就能运行：
+**Windows 10 或 11**
 
-| | 最低配置 | 推荐配置 |
-|---|---|---|
-| 显卡 | 不需要 | 不需要 |
-| 内存（RAM） | 8 GB | 16 GB |
-| 处理器 | 双核 64 位 Intel 或 AMD，或任意 Apple 芯片 | 四核或更多 |
-| 系统 | Windows 10 或 11、macOS 14（Apple 芯片）或 13（Intel）、Linux | 相同 |
-| 磁盘空间 | 1 GB | 3.1 GB，这样应用还可以自动写歌词 |
+1. [下载 Lunody](https://github.com/EdgarConD/lunody/archive/refs/heads/main.zip) 并解压。
+2. 双击 `Lunody.exe`。第一次运行时会下载所需的内容（约 190 MB）。
 
-识别一首四分钟歌曲的和弦，在配备 Ryzen 5 8600G 的台式机上用了约 4 秒，在 8 GB 内存的 MacBook Air M1 上用了 7 秒，在配备 Ryzen 5 5500U 和 8 GB 内存的笔记本电脑上用了 11 秒。安装后的第一首歌需要更久，有时要几分钟，因为应用要先做准备。
+如果 Windows 提示发布者未知，请点击“更多信息”，再点击“仍要运行”。
 
-- **Windows 10 或 11：** 点击绿色的 **Code** 按钮，选择 "Download ZIP" 下载项目，解压后双击 `Lunody.exe`。第一次运行时，它会说明要下载什么（约 190 MB：Python 和分析音频所需的软件包），并保存在同一个文件夹里，不需要管理员权限。准备好后，点击“在浏览器中打开”即可使用。只要那个窗口开着，Lunody 就一直在运行。
-- **Mac：** 从 [Releases](https://github.com/EdgarConD/lunody/releases/latest) 下载 `Lunody.dmg`，打开后把 Lunody 拖到“应用程序”。所需的一切都在里面，支持 Apple 芯片（macOS 14 或更高版本）和 Intel（macOS 13 或更高版本）的 Mac。第一次打开时需要允许它运行，方法见下文。
-- **Linux：** 安装 3.10 到 3.14 之间的 Python，像在 Windows 上那样下载项目，在它的文件夹中打开终端，输入 `sh iniciar.sh`。第一次运行时会下载软件包，然后在浏览器中打开应用。
+**Mac**
 
-在电脑上，地址是 <http://127.0.0.1:8765>。
+1. 从 [Releases](https://github.com/EdgarConD/lunody/releases/latest) 下载 `Lunody.dmg`，打开后把 Lunody 拖到“应用程序”。
+2. 打开它。第一次打开时 macOS 会阻止：前往“系统设置”的“隐私与安全性”，点按“仍要打开”。
 
-`Lunody.exe` 必须留在原来的文件夹里，因为它要打开旁边的文件；想放到桌面，请创建快捷方式。它没有数字签名，所以 Windows 可能会提示发布者未知。它的源代码在 `launcher/` 中。
+**Linux**
 
-<details>
-<summary><b>第一次在 Mac 上打开</b></summary>
-<br>
+需要 3.10 到 3.14 之间的 Python。[下载 Lunody](https://github.com/EdgarConD/lunody/archive/refs/heads/main.zip) 并解压，在它的文件夹中运行 `sh iniciar.sh`。
 
-这个应用没有在 Apple 注册，因为每年需要 99 美元，所以 Mac 不会直接打开它：
-
-1. 双击 Lunody。系统会提示 Apple 无法验证它：关闭提示，不要移到废纸篓。
-2. 打开“系统设置”的“隐私与安全性”，滚动到底部，点按“仍要打开”。
-3. 输入密码确认。以后不会再询问。
-
-它的源代码在 `mac/` 中。
-</details>
-
-<details>
-<summary><b>歌曲保存在哪里</b></summary>
-<br>
-
-你的歌曲和修改与程序分开保存：
-
-| 系统 | 文件夹 |
-|---|---|
-| Windows | `%LOCALAPPDATA%\Lunody\library` |
-| Mac | `~/Library/Application Support/Lunody/library` |
-| Linux | `~/.local/share/lunody/library` |
-
-想保存到别处，请在 Lunody 窗口中点击“更改文件夹”（Linux 上使用 `./iniciar.sh --songs 文件夹`）。如果选择 iCloud、Google Drive 或 OneDrive 的文件夹，并在另一台电脑上选择同一个，两台电脑就会有相同的歌曲和修改。已有的歌曲会复制过去，原来的不会删除。模型不会上传到云端。
-
-> [!TIP]
-> 换电脑之前，请等云盘同步完成。如果在此之前两台电脑都修改了同一首歌，会保留最后到达的版本，另一个版本放在“以前的版本”中。
-
-0.47 及更早的版本名为 Harmoscope，该文件夹也用这个名字；0.41 及更早的版本把歌曲放在用户目录的 `Chord Maker` 文件夹中。应用第一次打开时会自动全部移过来。
-</details>
-
-<details>
-<summary><b>更换为新版本</b></summary>
-<br>
-
-有新版本时，应用会在歌曲上方提示，并附上下载链接。你的歌曲、修改和已下载的模型都会保留。更换前请先关闭 Lunody。
-
-- **Windows 和 Linux：** 在 [Releases](https://github.com/EdgarConD/lunody/releases/latest) 下载 "Source code (zip)"，解压后把里面的内容复制到你的 Lunody 文件夹，并同意替换。如果新版本需要其他软件包，打开时会自动下载。
-- **Mac：** 下载 `.dmg`，把 Lunody 拖到“应用程序”，并同意替换。
-</details>
-
-### 在 iPad 或手机上
-
-在 Lunody 窗口中打开“允许同一 Wi-Fi 中的其他设备”，用 iPad 的相机对准二维码，或输入旁边显示的地址。在 Linux 上，运行 `./iniciar.sh --lan` 会显示地址。如果 Windows 询问防火墙，请允许专用网络；如果 Mac 询问是否接受传入连接，请允许。
-
-> [!NOTE]
-> 打开期间，同一网络中的任何人都能查看和修改你的歌曲。
-
-<details>
-<summary><b>用 iPad 或手机的麦克风演唱</b></summary>
-<br>
-
-这需要安全连接，因为浏览器只在安全连接下提供麦克风。点击麦克风时，应用会带你前往。第一次打开时，Safari 会提示连接不是私密连接，因为证书由你自己的电脑生成，没有其他机构担保：点击“显示详细信息”，再点击“访问此网站”。如果电脑在 Wi-Fi 中的地址变了，可能会再次提示。公司管理的手机可能不允许这样做；其他功能不受影响。
-</details>
-
-### 卸载
-
-在 Windows 上，点击 Lunody 窗口中的“卸载”，或在“设置”的“应用”中找到它。它会删除程序、Python 和下载过的所有内容。除非你选择一并删除，否则歌曲会保留；你自己选择的文件夹不受影响。
-在 Mac 上，把 Lunody 从“应用程序”拖到废纸篓；在 Linux 上，删除程序所在的文件夹。歌曲会留在自己的文件夹里，如果愿意，也可以一并删除。
-
-<details>
-<summary><b>具体会删除什么</b></summary>
-<br>
-
-它只删除属于自己的内容：你放在文件夹里的其他东西会保留；如果文件夹是 git 仓库，代码也会保留。卸载由一个约 100 KB 的程序副本在 Windows 临时文件夹中完成，副本会留在那里，直到 Windows 清理。
-</details>
+8 GB 内存的电脑就够用。[安装指南](docs/install.zh-CN.md)介绍了配置要求，以及如何在 iPad 上使用、在多台电脑之间共享歌曲、更新和卸载。
 
 ## 如何使用
 
@@ -164,37 +88,12 @@
 
 ## 准确度
 
-以 [GuitarSet](https://zenodo.org/records/3371780) 中 60 段吉他录音逐拍测量，演奏者是三位未用于训练的吉他手：
-
-| 弹奏的和弦 | 大三和弦 | 小三和弦 | 7 | m7b5 | maj7 | m7 | 全部 |
-|---|---|---|---|---|---|---|---|
-| 写法一致 | 95% | 91% | 68% | 61% | 55% | 44% | 72% |
-
-根音有 84% 的时间是正确的。低音、经过和弦、人声音符和歌词各有自己的测量结果和局限，详见[指南](docs/guide.zh-CN.md#准确度)。
+对于未用于训练的吉他录音，根音有 84% 的时间正确，完整和弦有 72% 的时间正确。最难的是低音和短暂的经过和弦。全部测量结果见[指南](docs/guide.zh-CN.md#准确度)。
 
 ## 开发
 
-Lunody 是程序的名字；chord-maker 是内部的系统，负责听音乐并写出和弦（`chordmaker/`）。分析和服务器使用 Python，界面使用 TypeScript 和 React（`frontend/`），打开它的程序在 Windows 上使用 C#（`launcher/`），在 Mac 上使用 Swift（`mac/`）。
+分析部分使用 Python（`chordmaker/`），界面使用 TypeScript 和 React（`frontend/`），打开它的程序使用 C#（`launcher/`）和 Swift（`mac/`）。入门请看[开发说明](docs/development.zh-CN.md)。
 
-```
-pip install -e ".[dev]"
-pytest
-python -m chordmaker --no-browser
-```
+## 致谢与许可证
 
-其余内容，从界面到模型，请看[开发说明](docs/development.zh-CN.md)。
-
-## 致谢
-
-- 和弦：[BTC](https://github.com/jayg996/BTC-ISMIR19)，Park et al.，ISMIR 2019（MIT）。
-- 和弦类型（maj7、m7b5、dim、aug）：自有网络，用 FluidR3 音色库（Frank Wen，MIT）生成的歌曲和 [GuitarSet](https://zenodo.org/records/3371780)（Xi et al.，ISMIR 2018，CC BY 4.0）训练。
-- 节拍和小节：[Beat This!](https://github.com/CPJKU/beat_this)，Foscarin et al.，ISMIR 2024，转换者：[beat-this-rs](https://github.com/danigb/beat-this-rs)（MIT）。
-- 人声分离：[Spleeter](https://github.com/deezer/spleeter)，Hennequin et al.，[JOSS 2020](https://doi.org/10.21105/joss.02154)（MIT），转换者：[sherpa-onnx](https://huggingface.co/csukuangfj/sherpa-onnx-spleeter-2stems)。
-- 人声音高：[FCPE](https://github.com/CNChTu/FCPE)（MIT）。
-- 麦克风演唱的音高：[SwiftF0](https://github.com/lars76/swift-f0)，Lars Nieradzik（MIT）。
-- 歌词：[Qwen3-ASR 1.7B](https://github.com/QwenLM/Qwen3-ASR)（Apache 2.0），转换者：[craigandrews](https://huggingface.co/craigandrews/qwen3-asr-1.7b-onnx-int4-merged)。每个词的时间：[Omnilingual ASR](https://github.com/facebookresearch/omnilingual-asr) CTC 300M（Apache 2.0），转换者：[OpenVoiceOS](https://huggingface.co/OpenVoiceOS-Model-Exports/omnilingual-asr-ctc-300m-onnx)。两者需另行下载。
-- 读取音频和视频：[FFmpeg](https://ffmpeg.org/)（GPL）。它不包含在本项目中，安装时由 [imageio-ffmpeg](https://github.com/imageio/imageio-ffmpeg) 下载。Mac 应用自带一份，由其源代码编译，不含 GPL 部分（LGPL）。
-- 和弦音色：三角钢琴是 Alexander Holm 的 [Salamander Grand Piano](https://freepats.zenvoid.org/Piano/acoustic-grand-piano.html)（CC BY 3.0）；其余来自 Frank Wen 的 FluidR3 音色库（MIT）。
-- 字体：Archivo 和 Fredoka（OFL）、DejaVu 和 [Noto Sans](https://github.com/notofonts/noto-cjk)（OFL），后者裁剪为常规字重和所需字符。
-
-Lunody 的代码采用 MIT 许可证。其他部分的许可证在 `licenses/` 中。有几个模型是用受版权保护的音乐或不允许商业使用的数据训练的；这些音乐不包含在这里，应用中的“模型”按钮说明了每个模型的已知情况。
+Lunody 的代码采用 [MIT 许可证](LICENSE)。它使用了 BTC、Beat This!、Spleeter、FCPE、SwiftF0、Qwen3-ASR、Omnilingual ASR 和 FFmpeg，用 GuitarSet 训练，并采用 Salamander Grand Piano 和 FluidR3 的声音。其中一些模型是用受版权保护的音乐或不允许商用的数据训练的。作者和许可证见[致谢](docs/credits.zh-CN.md)。
