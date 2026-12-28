@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { getExport, type SongSummary } from "./api";
 import { Badge } from "./Badge";
+import { Bunny } from "./Bunny";
 import { Cover } from "./Cover";
 import { clock, shortTitle } from "./library";
 import { Menu } from "./Menu";
@@ -9,7 +10,10 @@ import { tr, type Text } from "./translate";
 import { singsWords, type Part } from "./work";
 
 export type Action = "details" | "redetect" | "earlier" | "delete";
-interface Props { song: SongSummary; parts: Part[]; fresh: boolean; ask: (action: Action) => void; fail: (message: string) => void }
+interface Props { song: SongSummary; parts: Part[]; fresh: boolean;
+  /** It has just been analysed, and the rabbit hops over its cover once. */
+  hops: boolean;
+  ask: (action: Action) => void; fail: (message: string) => void }
 
 type Export = "pdf" | "sung" | "text"; // `sung` is the PDF with the lyrics
 const NAMES: Record<Export, [name: Text, ending: string]> = { pdf: ["acordes", "pdf"], sung: ["acordes y letra", "pdf"], text: ["acordes", "txt"] };
@@ -59,13 +63,14 @@ function Ready({ title, parts }: { title: string; parts: Part[] }) {
   );
 }
 
-export function SongCard({ song, parts, fresh, ask, fail }: Props) {
+export function SongCard({ song, parts, fresh, hops, ask, fail }: Props) {
   const title = shortTitle(song);
   return (
     <li className={`card${song.listening ? " listening" : ""}`} data-song={song.id}>
       <div className="frame">
         <Cover song={song} />
         {song.listening && <div className="staff" aria-hidden="true"><i /><i /><i /><i /></div>}
+        {hops && <Bunny mood="hops" />}
       </div>
       <h3 title={song.title}>{song.listening ? title : <a href={`#${song.id}`}>{title}</a>}</h3>
       {!song.listening && (

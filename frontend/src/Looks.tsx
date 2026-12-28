@@ -29,6 +29,6 @@ export const Option = ({ name, children }: { name: Text; children: ReactNode }) 
 );
 
 /** What a view shows in place of something the song does not have yet. */
-export const Missing = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div className="missing"><h2>{title}</h2>{children}</div>
+export const Missing = ({ title, drawing, children }: { title: string; drawing?: ReactNode; children: ReactNode }) => (
+  <div className="missing">{drawing}<h2>{title}</h2>{children}</div>
 );

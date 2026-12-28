@@ -315,6 +315,24 @@ export function chosen(change: Change, picks: Choice[]): Option | null {
   return change.options.find((o) => o.id === picked) ?? (change.optional ? null : change.options[0]);
 }
 
+const PHRASE = 4; // bars
+/**
+ * The ideas that carry a star on the sheet. Most bars have some, and a star in each would say nothing, so it is one in each four bars at most:
+ * the one with more to choose from among those that move the harmony, in a bar the jazz version leaves as it was. One that is used, or where the person wrote, loses its star and no other takes it.
+ */
+export function starred(plan: Plan, bars: Bar[], picks: Choice[], edits: JazzEdit[]): number[] {
+  const barOf = (beat: number) => lastAtOrBefore(bars, beat, (b) => b.first);
+  const taken = new Set(plan.changes.filter((c) => !c.optional).map((c) => barOf(c.beat)));
+  const best = new Map<number, Change>();
+  for (const change of plan.changes) {
+    const bar = barOf(change.beat);
+    if (!change.optional || change.kind === "seventh" || taken.has(bar) || change.options.every((o) => o.clash)) continue;
+    const phrase = Math.floor(bar / PHRASE);
+    if (change.options.length > (best.get(phrase)?.options.length ?? 0)) best.set(phrase, change);
+  }
+  return [...best.values()].filter((c) => !chosen(c, picks) && !edits.some((e) => e.beat >= c.beat && e.beat < c.end)).map((c) => c.beat);
+}
+
 /** The jazz version with what the person picked, the original where they kept it, and over all that what they wrote. chordmaker/reharmony.py repeats this for the PDF and the text. */
 export function jazzChords(plan: Plan, kept: number[], picks: Choice[], edits: JazzEdit[] = []): Chord[] {
   const at = new Map(plan.base.map((c) => [c.beat, c]));

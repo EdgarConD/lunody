@@ -67,9 +67,9 @@ function greet(card: HTMLElement) {
 
 /**
  * The songs of the library go to their new places instead of jumping there, and the ones that are ready since the last look are greeted.
- * `ready` are all the songs that can be opened, also the ones a search leaves out, or null while they are not known.
+ * `ready` are all the songs that can be opened, also the ones a search leaves out, or null while they are not known. `onReady` gets the ones that are greeted.
  */
-export function useShelf(list: RefObject<HTMLElement | null>, ready: string[] | null, view: string) {
+export function useShelf(list: RefObject<HTMLElement | null>, ready: string[] | null, view: string, onReady: (songs: string[]) => void) {
   const last = useRef<{ spots: Map<string, Spot>; ready: Set<string>; view: string } | null>(null);
   useLayoutEffect(() => {
     if (!ready) return;
@@ -83,13 +83,18 @@ export function useShelf(list: RefObject<HTMLElement | null>, ready: string[] | 
       if (!travelling) inSight(cards).forEach((card, i) => play(card, { opacity: 0, transform: "translateY(0.8rem)" }, Math.min(i, 14) * 30));
       return;
     }
+    const greeted: string[] = [];
     for (const card of cards) {
       const id = card.dataset.song!;
       const [was, is] = [before.spots.get(id), spots.get(id)!];
-      if (!before.ready.has(id) && last.current.ready.has(id)) greet(card);
+      if (!before.ready.has(id) && last.current.ready.has(id)) {
+        greet(card);
+        greeted.push(id);
+      }
       else if (!was) play(card, { opacity: 0 });
       else if (was.width === is.width && (was.left !== is.left || was.top !== is.top)) play(card, { transform: `translate(${was.left - is.left}px, ${was.top - is.top}px)` });
     }
+    if (greeted.length) onReady(greeted);
   });
 }
 
@@ -123,7 +128,7 @@ export function useFold(box: RefObject<HTMLElement | null>, away: boolean) {
 /** The panel to correct a chord comes up from the edge, only when it was not there: from one chord to another it stays. */
 export function useRise(page: RefObject<HTMLElement | null>, open: boolean) {
   useLayoutEffect(() => {
-    if (open && !calm()) play(page.current?.querySelector(".editor"), { transform: "translateY(100%)" }, 0, 260);
+    if (open && !calm()) play(page.current?.querySelector(".desk"), { transform: "translateY(100%)" }, 0, 260);
   }, [page, open]);
 }
 

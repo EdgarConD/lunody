@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { getSecurePage } from "./api";
+import { Bunny } from "./Bunny";
 import { Diagram, type Instrument } from "./Diagrams";
 import { Missing, type LyricSize } from "./Looks";
 import { LyricsState } from "./LyricsRow";
@@ -10,7 +11,7 @@ import { Singer } from "./singer";
 import { joined, tr } from "./translate";
 import type { LyricsDesk } from "./useLyrics";
 import { Verses } from "./Verses";
-import { HEARING, Lane, Sung, type Hearing, type NamedNote } from "./Voice";
+import { HEARING, Lane, Listener, Sung, type Hearing, type NamedNote } from "./Voice";
 
 const PACE = 9; // rem that one second takes
 const LETTER = 0.74; // rem that a letter of the words takes, and of the chords
@@ -43,7 +44,7 @@ export function VoiceView({ player, notes, hearing, hear, time, duration, speed,
       {ready ? (
         <Lane notes={notes} time={time} beats={beats} keys={keys} onSeek={onSeek} pace={PACE} span={16} widest={32} line={singer.line}
           foot={!large && <Words lines={lines} changes={changes} now={now} sounding={changes.findLast((c) => c.start <= time + 0.02)?.start} />} />
-      ) : <p className="unheard" role="status">{tr(HEARING[hearing])}{hearing !== "listening" && hearing !== "silent" && <button onClick={hear}>{tr(hearing === "later" ? "Sacarlas" : "Reintentar")}</button>}</p>}
+      ) : <p className="unheard" role="status"><Listener hearing={hearing} />{tr(HEARING[hearing])}{hearing !== "listening" && hearing !== "silent" && <button onClick={hear}>{tr(hearing === "later" ? "Sacarlas" : "Reintentar")}</button>}</p>}
       {large && (lines.length && desk.lyrics?.status !== "working"
         ? <Verses lines={lines} time={time} duration={duration} speed={speed} beats={beats} changes={changes} onSeek={onSeek} /> : <NoLyrics desk={desk} />)}
       {singer.problem && <Problem singer={singer} />}
@@ -94,7 +95,7 @@ function Problem({ singer: { problem, insecure } }: { singer: Singer }) {
 }
 
 const NoVoice = ({ hearing, hear }: { hearing: Exclude<Hearing, "ready">; hear: () => void }) => (
-  <Missing title={tr(hearing === "listening" ? "Escuchando la voz" : hearing === "later" ? "Faltan las notas de la voz" : "Sin notas de la voz")}>
+  <Missing title={tr(hearing === "listening" ? "Escuchando la voz" : hearing === "later" ? "Faltan las notas de la voz" : "Sin notas de la voz")} drawing={<Listener hearing={hearing} />}>
     <p role="status">{joined(tr(HEARING[hearing]), hearing === "later" && tr("Tarda unos segundos."))}</p>
     {(hearing === "later" || hearing === "failed") && <button className="primary" onClick={hear}>{tr(hearing === "later" ? "Sacar las notas" : "Volver a intentarlo")}</button>}
   </Missing>
@@ -103,10 +104,15 @@ const NoVoice = ({ hearing, hear }: { hearing: Exclude<Hearing, "ready">; hear: 
 /** In the place of the large lyrics, how they are coming or the way to have them. */
 function NoLyrics({ desk }: { desk: LyricsDesk }) {
   const { lyrics, error, setDialog } = desk;
-  if (error || !lyrics || lyrics.status === "working" || lyrics.status === "failed") return <div className="missing"><LyricsState desk={desk} /></div>;
+  if (error || !lyrics || lyrics.status === "working" || lyrics.status === "failed") return (
+    <div className="missing">
+      {!error && lyrics?.status === "working" && <Bunny mood={lyrics.step === "download" ? "fills" : "listens"} part={lyrics.step === "download" ? lyrics.part ?? 0 : 1} />}
+      <LyricsState desk={desk} />
+    </div>
+  );
   const heard = lyrics.source === "heard";
   return (
-    <Missing title={tr(heard ? "No se oye letra en esta canción" : "Esta canción todavía no tiene letra")}>
+    <Missing title={tr(heard ? "No se oye letra en esta canción" : "Esta canción todavía no tiene letra")} drawing={heard && <Bunny mood="droops" />}>
       <p>{tr(heard ? "Si la tiene, puedes pegarla tú." : "La app puede escribirla al escuchar la voz, o puedes pegar la tuya.")}</p>
       <button className="primary" onClick={() => setDialog(heard ? "write" : "choose")}>{tr(heard ? "Pegar la letra" : "Obtener la letra")}</button>
     </Missing>

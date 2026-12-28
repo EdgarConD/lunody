@@ -1,6 +1,6 @@
 import { Dialog } from "./Dialog";
 import { chordName, chosen, jazzChords, keyAt, lastAtOrBefore, pulseName, secondsAt, type Answer, type Bar, type Chord, type KeyChange, type Level, type Option, type Choice, type JazzEdit, type Plan } from "./music";
-import { Sign } from "./Sign";
+import { Sign, Star } from "./Sign";
 import { playChords } from "./sound";
 import { joined, plural, tr, type Text } from "./translate";
 
@@ -42,11 +42,12 @@ function Reply({ question, answer, places = [], level, onGo }: Answer & { level:
 }
 
 /** What the marks on the sheet mean and how many there are. */
-export function Legend({ changed, clashing }: { changed: number; clashing: number }) {
+export function Legend({ changed, clashing, ideas }: { changed: number; clashing: number; ideas: number }) {
   return (
     <p className="legend">
       <span><b className="changed">{tr("Subrayado")}</b> {tr("cambia el original ({n})", { n: changed })}</span>
       {clashing > 0 && <span><Sign of="!" /> {tr("puede chocar con la voz ({n})", { n: clashing })}</span>}
+      {ideas > 0 && <span><Star /> {tr("una idea para probar ({n})", { n: ideas })}</span>}
     </p>
   );
 }

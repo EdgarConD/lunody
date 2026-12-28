@@ -4,6 +4,7 @@ import { choose, dropped, fromFile, fromLink, queue, savedWants, saveWants, type
 import { dropTask, getAddresses, getPlace, getWork, listSongs, lookForCovers, redetect, stopLyrics, type Place, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { Brand } from "./Brand";
+import { Bunny } from "./Bunny";
 import { Language } from "./Language";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { Models } from "./Models";
@@ -48,6 +49,7 @@ export function Home({ notice }: { notice: string }) {
   const [fresh, setFresh] = useState<string[]>([]);
   /** The song that was added on its own and opens in a moment. */
   const [opening, setOpening] = useState<string | null>(null);
+  const [arrived, setArrived] = useState<string[]>([]);
   const list = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const folder = useRef<HTMLInputElement>(null);
@@ -57,7 +59,7 @@ export function Home({ notice }: { notice: string }) {
   const refresh = useCallback(() => listSongs().then(setSongs, fail), [fail]);
 
   useEffect(() => { seen = songs; }, [songs]);
-  useShelf(list, songs && songs.filter((s) => !s.listening).map((s) => s.id), view);
+  useShelf(list, songs && songs.filter((s) => !s.listening).map((s) => s.id), view, setArrived);
   useEffect(() => {
     getAddresses().then(setAddresses, () => undefined);
     getPlace().then(setPlace, () => undefined);
@@ -201,12 +203,13 @@ export function Home({ notice }: { notice: string }) {
   const kept = place && here && (
     <p className="network">{tr("Tus canciones están en {folder}. Puedes cambiarlo en la ventana de Lunody.", { folder: place.folder })}</p>
   );
+  const items = queued(adding, tasks, songs ?? []);
   const problem = (
     <>
       {here && <NewVersion />}
       {(error || notice) && <Failed text={error || notice} report={setReport} />}
       {!opening && <Added result={adding} close={queue.clear} report={setReport} />}
-      <WorkList items={queued(adding, tasks, songs ?? [])} cancel={cancel} cancelFiles={queue.stop} />
+      <WorkList items={items} cancel={cancel} cancelFiles={queue.stop} />
     </>
   );
   const corner = <div className="corner"><button onClick={() => setListing(true)}>{tr("Modelos")}</button><Language /><Appearance /></div>;
@@ -234,6 +237,7 @@ export function Home({ notice }: { notice: string }) {
           <div className="brand"><Brand />{corner}</div>
           <h1>{tr("Abre una canción y toca sus acordes")}</h1>
           {(songs || error) && drop}
+          {songs && !items.length && <div className="hello"><Bunny mood="greets" /><p>{tr("Del oído a las manos.")}</p></div>}
           {network}
           {answered}
           {problem}
@@ -288,7 +292,7 @@ export function Home({ notice }: { notice: string }) {
             </li>
           )}
           {shown.map((s) => (
-            <SongCard key={s.id} song={s} parts={partsOf(s, tasks)} fresh={fresh.includes(s.id)} ask={(action) => { setError(""); setAsked({ id: s.id, action }); }} fail={setError} />
+            <SongCard key={s.id} song={s} parts={partsOf(s, tasks)} fresh={fresh.includes(s.id)} hops={arrived.includes(s.id)} ask={(action) => { setError(""); setAsked({ id: s.id, action }); }} fail={setError} />
           ))}
         </ul>
         {shown.length === 0 && <p className="none">{tr("Ninguna canción coincide con \"{search}\".", { search: search.trim() })} <button onClick={() => setSearch("")}>{tr("Ver todas")}</button></p>}

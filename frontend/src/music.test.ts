@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, shotsOf, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, rulerOf, secondsAt, sungName, shortlist, type Change, type Chord, type Choice, type Plan, type Shot } from "./music";
+import { barsFrom, barsOf, chordName, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, moveChords, moveEdits, moveKeys, movePlan, noteNames, noteNear, shotsOf, otherNames, parseBeat, parseChord, placesIn, putChord, putKey, QUALITIES, QUALITY_ORDER, replaceAll, rulerOf, secondsAt, starred, sungName, shortlist, type Change, type Chord, type Choice, type Plan, type Shot } from "./music";
 import { upperNotes } from "./sound";
 
 const chord = (beat: number, root: number, quality = "maj", bass: number | null = null): Chord => ({ beat, root, quality, bass, doubtful: true });
@@ -249,4 +249,18 @@ test("the view never goes further back than its limit, and keeps what sounds", (
 test("the lines behind the voice are the first and the fifth note of the key", () => {
   const lines = rulerOf({ tonic: 10, mode: "major" }); // Bb
   expect(lines.filter(({ note }) => note >= 58 && note < 72)).toEqual([{ note: 58, name: "Bb3" }, { note: 65, name: "F4" }, { note: 70, name: "Bb4" }]);
+});
+
+test("at most one idea in each four bars carries a star, and using it takes the star away", () => {
+  const option = (id: string, clash = false) => ({ id, level: 1 as const, end: 0, chords: [chord(0, 0)], why: "", effect: "", limits: null, ...(clash && { clash: { text: "", beats: [] } }) });
+  const idea = (beat: number, options: string[], more: Partial<Change> = {}): Change => ({ beat, end: beat + 2, kind: "passing", optional: true, options: options.map((id) => option(id)), ...more });
+  const bars = barsOf({ bars: [0, 4, 8, 12, 16, 20, 24, 28], beats: Array.from({ length: 32 }, (_, i) => i), beatsPerBar: 4 } as never);
+  const song: Plan = { transpose: 0, answers: [], base: [chord(0, 0)], changes: [
+    idea(2, ["a"]), idea(6, ["a", "b"]), idea(8, ["a", "b", "c"], { kind: "seventh" }),
+    idea(12, ["a"], { optional: undefined }), idea(14, ["a", "b", "c"]), // its bar already changes
+    idea(18, [], { options: [option("a", true)] }), idea(22, ["a"]),
+  ] };
+  expect(starred(song, bars, [], [])).toEqual([6, 22]);
+  expect(starred(song, bars, [{ beat: 6, option: "b" }], [])).toEqual([22]);
+  expect(starred(song, bars, [], [{ beat: 23, chord: chord(23, 0) }])).toEqual([6]);
 });

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppearanceChoice } from "./Appearance";
 import { Conflict, getExport, getMelody, getMidi, getOptions, mediaUrl } from "./api";
+import { Bunny } from "./Bunny";
 import { Diagrams, InstrumentChoice, savedInstrument, type Instrument } from "./Diagrams";
 import { Editor } from "./Editor";
 import { clock } from "./Home";
-import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, type Chord, type Song, type SungNote } from "./music";
+import { barsFrom, barsOf, chordName, chosen, editsFor, jazzChords, keyAt, keyName, lastAtOrBefore, movePlan, placesIn, putChord, putKey, same, secondsAt, starred, type Chord, type Song, type SungNote } from "./music";
 import { savedChoice } from "./library";
 import { BARS, LOOKS, LYRIC_SIZES, Option, PLACES, Segments, type Bars, type Look, type LyricSize, type Place } from "./Looks";
 import { lineAt, wordAt, type Line } from "./lyrics";
@@ -138,6 +139,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }, [jazz, plan, used, edits]);
   // How a chord the person wrote sits with the voice is for them to judge.
   const clashing = useMemo(() => new Set(used.flatMap((c) => c.clash?.beats ?? []).filter((b) => !edits.some((e) => e.beat === b))), [used, edits]);
+  const ideas = useMemo(() => (jazz && plan ? starred(plan, bars, picks, edits) : []), [jazz, plan, bars, picks, edits]);
   const onset = useCallback((b: number) => secondsAt(beats, b, duration), [beats, duration]);
   const halves = useMemo(() => new Set(shown.map((c) => c.beat).filter((b) => b % 1 !== 0)), [shown]);
   const whole = lastAtOrBefore(beats, time + 0.02, (t) => t);
@@ -397,6 +399,8 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     }
   }
 
+  /** The place with proposals that is open. The rabbit looks out once in each. */
+  const idea = selected !== null && jazz && plan ? plan.changes.findLast((c) => c.beat <= selected && selected < c.end) : undefined;
   const preparing = jazz && !plan && !noPlan && (status === "saved" || status === "saving");
   const sheet = look === "chords";
   // With the drawings in the bars, there is no need for another one above.
@@ -519,7 +523,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
                       <h3>{tr("Versión jazz")}</h3>
                       <Option name="Nivel"><LevelChoice level={chart.jazzLevel} onChange={(jazzLevel) => edit({ jazzLevel })} /></Option>
                       <Option name="Cambios"><button disabled={!plan} onClick={() => { close(); setAnalysing(true); }}>{tr("Análisis")}</button></Option>
-                      <Option name="Marcas"><Legend changed={changed.size} clashing={clashing.size} /></Option>
+                      <Option name="Marcas"><Legend changed={changed.size} clashing={clashing.size} ideas={ideas.length} /></Option>
                     </section>
                   ) : (
                     <section>
@@ -577,34 +581,39 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
         <VoiceView player={player} notes={named} hearing={hearing} hear={hear} time={time} duration={duration} speed={speed} beats={beats} keys={chart.keys}
           desk={lyrics} lines={lines} now={word} size={size} changes={changes} current={current} instrument={instrument} onSeek={visit} />
       ) : (
-        <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} doubts={!jazz} changed={changed} clashing={clashing}
+        <Sheet bars={bars} chords={shown} keys={chart.keys} beatsPerBar={chart.beatsPerBar} beat={beat} doubts={!jazz} changed={changed} clashing={clashing} ideas={ideas}
           selected={selected} loop={loop} playing={playing} onSelect={select} show={show} lines={place === "bars" ? lines : NO_LINES} beats={beats} word={word} onSeek={visit} />
       )}
       <LyricsDialogs desk={lyrics} />
       {report !== null && <Report about={report} close={() => setReport(null)} />}
 
-      {selected !== null && jazz && plan && (
-        <Editor key={`jazz ${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={shown} keys={chart.keys}
-          onChange={writeJazz} onPut={(...added) => writeJazz(added.reduce(putChord, shown))} onSplit={() => select(selected + 0.5)} onClose={() => setSelected(null)}>
-          <Proposal beat={selected} plan={plan} chords={shown} keys={chart.keys} beats={beats} bars={bars} kept={kept} picks={picks} edits={edits}
-            onGo={select} onChoose={(jazzKept, jazzPicks, jazzEdits) => edit({ jazzKept, jazzPicks, jazzEdits })} />
-        </Editor>
-      )}
-      {selected !== null && !jazz && (
-        <Editor key={`${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={chart.chords} keys={chart.keys}
-          song={{
-            opensBar: bars.some((b) => b.first === selected),
-            onKey: (changed) => edit({ keys: putKey(chart.keys, selected, changed) }),
-            onConfirm: () => {
-              edit({ chords: chart.chords.map((c) => (c.beat === selected ? { ...c, doubtful: false } : c)) });
-              nextDoubt();
-            },
-            onOpenBar: () => edit({ bars: barsFrom(chart.bars, selected, chart.beatsPerBar, beats.length) }),
-          }}
-          onChange={(chords) => edit({ chords })}
-          onPut={(...added) => edit({ chords: added.reduce(putChord, chart.chords) })}
-          onSplit={() => select(selected + 0.5)}
-          onClose={() => setSelected(null)} />
+      {selected !== null && (
+        <div className="desk">
+          {idea && <div className="idea" key={idea.beat}><Bunny mood="peeks" /></div>}
+          {jazz && plan && (
+            <Editor key={`jazz ${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={shown} keys={chart.keys}
+              onChange={writeJazz} onPut={(...added) => writeJazz(added.reduce(putChord, shown))} onSplit={() => select(selected + 0.5)} onClose={() => setSelected(null)}>
+              <Proposal beat={selected} plan={plan} chords={shown} keys={chart.keys} beats={beats} bars={bars} kept={kept} picks={picks} edits={edits}
+                onGo={select} onChoose={(jazzKept, jazzPicks, jazzEdits) => edit({ jazzKept, jazzPicks, jazzEdits })} />
+            </Editor>
+          )}
+          {!jazz && (
+            <Editor key={`${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={chart.chords} keys={chart.keys}
+              song={{
+                opensBar: bars.some((b) => b.first === selected),
+                onKey: (changed) => edit({ keys: putKey(chart.keys, selected, changed) }),
+                onConfirm: () => {
+                  edit({ chords: chart.chords.map((c) => (c.beat === selected ? { ...c, doubtful: false } : c)) });
+                  nextDoubt();
+                },
+                onOpenBar: () => edit({ bars: barsFrom(chart.bars, selected, chart.beatsPerBar, beats.length) }),
+              }}
+              onChange={(chords) => edit({ chords })}
+              onPut={(...added) => edit({ chords: added.reduce(putChord, chart.chords) })}
+              onSplit={() => select(selected + 0.5)}
+              onClose={() => setSelected(null)} />
+          )}
+        </div>
       )}
       {analysing && plan && <Analysis plan={plan} level={chart.jazzLevel} onGo={open} close={() => setAnalysing(false)} />}
     </div>

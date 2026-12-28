@@ -485,5 +485,9 @@
   "Tus últimos cambios no se han guardado.": "Your last changes have not been saved.",
   "No cierres esta página: la app sigue intentándolo.": "Do not close this page: the app keeps trying.",
   "No se pudo escribir la letra de esta canción. Vuelve a intentarlo.": "The lyrics of this song could not be written. Try again.",
-  "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.": "This song could not be listened to again. Its chords are as they were."
+  "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.": "This song could not be listened to again. Its chords are as they were.",
+  "Del oído a las manos.": "From your ears to your hands.",
+  "Ver una idea para el compás {bar}": "See an idea for bar {bar}",
+  "Una idea para probar": "An idea to try",
+  "una idea para probar ({n})": "an idea to try ({n})"
 }

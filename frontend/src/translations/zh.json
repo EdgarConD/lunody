@@ -485,5 +485,9 @@
   "Tus últimos cambios no se han guardado.": "你最近的修改尚未保存。",
   "No cierres esta página: la app sigue intentándolo.": "请不要关闭此页面：应用会继续尝试保存。",
   "No se pudo escribir la letra de esta canción. Vuelve a intentarlo.": "无法写出这首歌的歌词。请重试。",
-  "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.": "无法重新识别这首歌。和弦保持原样。"
+  "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.": "无法重新识别这首歌。和弦保持原样。",
+  "Del oído a las manos.": "从耳朵到指尖。",
+  "Ver una idea para el compás {bar}": "查看第 {bar} 小节的一个想法",
+  "Una idea para probar": "可以试试的想法",
+  "una idea para probar ({n})": "可以试试的想法（{n}）"
 }

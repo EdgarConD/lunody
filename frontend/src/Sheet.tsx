@@ -4,13 +4,15 @@ import type { Bars } from "./Looks";
 import { wordsUnder, type Line, type Word } from "./lyrics";
 import { useTurns } from "./motion";
 import { chordName, keyAt, keyName, lastAtOrBefore, placesIn, pulseName, type Bar, type Chord, type KeyChange } from "./music";
-import { Sign } from "./Sign";
+import { Sign, Star } from "./Sign";
 import { LEAST, placeOf, shares, smallest, spans, type Stretch } from "./spacing";
 import { tr, useTongue } from "./translate";
 
 interface Props {
   bars: Bar[]; chords: Chord[]; keys: KeyChange[]; beatsPerBar: number; beat: number; selected: number | null;
-  loop: { from: number; to: number } | null; playing: boolean; doubts: boolean; changed: Set<number>; clashing: Set<number>; onSelect: (beat: number) => void;
+  loop: { from: number; to: number } | null; playing: boolean; doubts: boolean; changed: Set<number>; clashing: Set<number>;
+  /** The beats of the ideas that carry a star. */
+  ideas: number[]; onSelect: (beat: number) => void;
   /** Only the names of the chords, or how to play them too. */
   show: Bars;
   /** The words to write under the bars, if any, and the start of the one that is sung. */
@@ -19,7 +21,7 @@ interface Props {
 
 const NONE = { from: 0, words: [] };
 
-export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, playing, doubts, changed, clashing, onSelect, show, lines, beats, word, onSeek }: Props) {
+export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, playing, doubts, changed, clashing, ideas, onSelect, show, lines, beats, word, onSeek }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const byBeat = useMemo(() => new Map(chords.map((c) => [c.beat, c])), [chords]);
   const names = useMemo(() => new Map(chords.map((c) => [c.beat, chordName(c, keyAt(keys, c.beat))])), [chords, keys]);
@@ -60,7 +62,7 @@ export function Sheet({ bars, chords, keys, beatsPerBar, beat, selected, loop, p
   return (
     <ol className={`sheet shows-${show}`} ref={list}>
       {bars.map((bar, i) => (
-        <BarView key={bar.first} span={wide[i]} ends={(i % line + 1) * wide[i] % line === 0} bar={bar} byBeat={byBeat} doubts={doubts} changed={changed} clashing={clashing} keys={keys} slots={Math.max(beatsPerBar, bar.last - bar.first)}
+        <BarView key={bar.first} span={wide[i]} ends={(i % line + 1) * wide[i] % line === 0} bar={bar} byBeat={byBeat} doubts={doubts} changed={changed} clashing={clashing} idea={ideas.find((b) => b >= bar.first && b < bar.last)} keys={keys} slots={Math.max(beatsPerBar, bar.last - bar.first)}
           beat={i === here ? beat : null}
           selected={selected !== null && selected >= bar.first && selected < bar.last ? selected : null}
           looped={loop !== null && i >= Math.min(loop.from, loop.to) && i <= Math.max(loop.from, loop.to)}
@@ -92,16 +94,16 @@ interface BarProps {
   /** How many places of the line it takes, and whether it is the last one of the line. */
   span: number; ends: boolean;
   bar: Bar; byBeat: Map<number, Chord>; keys: KeyChange[]; slots: number; beat: number | null; selected: number | null;
-  looped: boolean; doubts: boolean; changed: Set<number>; clashing: Set<number>; onSelect: (beat: number) => void;
+  looped: boolean; doubts: boolean; changed: Set<number>; clashing: Set<number>; idea: number | undefined; onSelect: (beat: number) => void;
   show: Bars; held: Chord | undefined; under: { from: number; words: Word[] } | null; word: number | null; onSeek: (time: number) => void;
 }
 
 const sameBar = (a: BarProps, b: BarProps) =>
   a.span === b.span && a.ends === b.ends && a.bar.first === b.bar.first && a.bar.last === b.bar.last && a.bar.number === b.bar.number && a.byBeat === b.byBeat &&
-  a.keys === b.keys && a.slots === b.slots && a.beat === b.beat && a.selected === b.selected && a.looped === b.looped && a.doubts === b.doubts && a.changed === b.changed && a.clashing === b.clashing &&
+  a.keys === b.keys && a.slots === b.slots && a.beat === b.beat && a.selected === b.selected && a.looped === b.looped && a.doubts === b.doubts && a.changed === b.changed && a.clashing === b.clashing && a.idea === b.idea &&
   a.onSelect === b.onSelect && a.show === b.show && a.held === b.held && a.under === b.under && a.word === b.word && a.onSeek === b.onSeek;
 
-const BarView = memo(function BarView({ span, ends, bar, byBeat, keys, slots, beat, selected, looped, doubts, changed, clashing, onSelect, show, held, under, word, onSeek }: BarProps) {
+const BarView = memo(function BarView({ span, ends, bar, byBeat, keys, slots, beat, selected, looped, doubts, changed, clashing, idea, onSelect, show, held, under, word, onSeek }: BarProps) {
   useTongue();
   const { places, columns, written, stretches } = columnsOf(bar, byBeat, slots, selected);
   const room = shares(columns, show === "name" ? [] : stretches);
@@ -114,6 +116,7 @@ const BarView = memo(function BarView({ span, ends, bar, byBeat, keys, slots, be
     <li className={`measure${ends ? " ends" : ""}`} style={{ gridColumn: `span ${span}` }}>
       <div className={`bar${beat !== null ? " sounding" : ""}${looped ? " looped" : ""}`} style={{ gridTemplateColumns: room.map((share) => `minmax(0, ${share * 100}fr)`).join(" ") }}>
         <span className="number" aria-hidden="true">{bar.number || ""}</span>
+        {idea !== undefined && <button className="try" onClick={() => onSelect(idea)} aria-label={tr("Ver una idea para el compás {bar}", { bar: bar.number })} title={tr("Una idea para probar")}><Star /></button>}
         {change && <span className="modulation">{keyName(change)}</span>}
         {places.map((b, i) => {
           const chord = byBeat.get(b);

@@ -1,4 +1,5 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { Bunny } from "./Bunny";
 import { clock } from "./Home";
 import { keyAt, lastAtOrBefore, noteNear, rulerOf, shotsOf, sungName, type Chord, type KeyChange, type SungNote } from "./music";
 import { strokes, type Point } from "./singer";
@@ -31,6 +32,10 @@ export const HEARING: Record<Exclude<Hearing, "ready">, Text> = {
   silent: "No se oye a nadie cantar en esta canción.",
   later: "Las notas de la voz de esta canción no se han sacado.",
 };
+
+/** The rabbit listens too, and lets its ears fall if nobody sings. What went wrong is told without it. */
+export const Listener = ({ hearing }: { hearing: Hearing }) =>
+  hearing === "listening" ? <Bunny mood="listens" /> : hearing === "silent" ? <Bunny mood="droops" /> : null;
 
 /** The note the voice sings now. In the rests it stays a moment, softer. */
 export function Sung({ notes, time }: { notes: NamedNote[]; time: number }) {
@@ -159,7 +164,7 @@ interface Props { notes: NamedNote[]; hearing: Hearing; hear: () => void; time: 
 
 /** The strip of the voice in the header of the sheet. */
 export function Voice({ notes, hearing, hear, time, beats, keys, onSeek }: Props) {
-  if (hearing !== "ready") return <p className="voice empty" role="status">{tr(HEARING[hearing])}{(hearing === "later" || hearing === "failed") && <button onClick={hear}>{tr(hearing === "later" ? "Sacarlas" : "Reintentar")}</button>}</p>;
+  if (hearing !== "ready") return <p className="voice empty" role="status"><Listener hearing={hearing} />{tr(HEARING[hearing])}{(hearing === "later" || hearing === "failed") && <button onClick={hear}>{tr(hearing === "later" ? "Sacarlas" : "Reintentar")}</button>}</p>;
   return (
     <div className="voice">
       <Sung notes={notes} time={time} />
