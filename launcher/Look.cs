@@ -14,7 +14,7 @@ static class Look
 {
     public static readonly bool Dark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
     public static readonly Color
-        Paper = Pick(0xffffff, 0x191918), Ink = Pick(0x161616, 0xfdfcfa), Soft = Pick(0x595856, 0xb0afad), Accent = Pick(0x161616, 0xd8f53a),
+        Paper = Pick(0xffffff, 0x191918), Ink = Pick(0x161616, 0xfdfcfa), Soft = Pick(0x595856, 0xb0afad), Accent = Pick(0x161616, 0xf4f2ea),
         Line = Pick(0xc8c6c0, 0x434241), Edge = Pick(0xadaca6, 0x676765), Hover = Pick(0xe4e3db, 0x2d2d2c), Berry = Pick(0xb3223a, 0xff8d97),
         Header = Pick(0x161616, 0x1d1d1c), HeaderSoft = Pick(0xb3b1a8, 0xaeaca3),
         Lime = Pick(0xd8f53a, 0xd8f53a), LimeHover = Pick(0xc6e026, 0xe6ff63), OnLime = Pick(0x161a00, 0x161a00), Give = Pick(0x161616, 0x3a3a38), GiveHover = Pick(0x3a3a38, 0x4c4c49);

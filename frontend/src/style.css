@@ -45,8 +45,8 @@
   --raised: #282827;
   --ink: #fdfcfa;
   --soft: #b0afad;
-  --accent: #d8f53a;
-  --on-accent: #0b0b0a;
+  --accent: #f4f2ea; /* not lime: that is only for the main action and what sounds */
+  --on-accent: #161616;
   --berry: #ff8d97;
   --line: #434241;
   --barline: #9c9c9a;

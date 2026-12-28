@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The colors of frontend/src/style.css, light or dark as the Mac is, and the pieces the window is made of.
 enum Look {
-    static let paper = pick(0xffffff, 0x191918), ink = pick(0x161616, 0xfdfcfa), soft = pick(0x595856, 0xb0afad), accent = pick(0x161616, 0xd8f53a)
+    static let paper = pick(0xffffff, 0x191918), ink = pick(0x161616, 0xfdfcfa), soft = pick(0x595856, 0xb0afad), accent = pick(0x161616, 0xf4f2ea)
     static let line = pick(0xc8c6c0, 0x434241), edge = pick(0xadaca6, 0x676765), hover = pick(0xe4e3db, 0x2d2d2c), berry = pick(0xb3223a, 0xff8d97)
     static let header = pick(0x161616, 0x1d1d1c), headerSoft = pick(0xb3b1a8, 0xaeaca3)
     static let lime = pick(0xd8f53a, 0xd8f53a), limeHover = pick(0xc6e026, 0xe6ff63), onLime = pick(0x161a00, 0x161a00)
