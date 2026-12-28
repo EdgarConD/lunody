@@ -3,4 +3,4 @@ NAME = "Lunody"
 BEFORE = "Harmoscope"  # its name until version 0.47
 REPOSITORY = "github.com/EdgarConD/lunody"
 DONATIONS = "ko-fi.com/edgarcond"
-__version__ = "0.49.0"
+__version__ = "0.50.0"

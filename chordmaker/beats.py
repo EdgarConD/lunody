@@ -7,6 +7,7 @@ from .work import side_by_side
 FPS = 50
 CHUNK = 1500
 BORDER = 6
+HOP, NEAR = 441, 3  # samples between two frames, and the frames around one that share its sound
 STIFFNESS = 20.0
 
 
@@ -16,7 +17,7 @@ class BeatTracker:
         self.net = nets.Net(nets.MODELS / "beat_this_pieces.onnx", nets.MODELS)  # made by tools/faster.py, only for whole pieces
 
     def logits(self, samples: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        mel = self.mel.hear(audio_pcm=samples[None])[0][0]
+        mel = self.spectrum(samples)
         size = len(mel)
         starts = list(range(-BORDER, size - BORDER, CHUNK - 2 * BORDER))
         if size > CHUNK - 2 * BORDER:
@@ -36,6 +37,16 @@ class BeatTracker:
             n = min(len(b), size - at)
             beat[at: at + n], down[at: at + n] = b[:n], d[:n]
         return beat, down
+
+    def spectrum(self, samples: np.ndarray) -> np.ndarray:
+        def listen(start: int) -> np.ndarray:
+            first, end = max(0, start - NEAR), start + CHUNK + NEAR
+            last = end * HOP >= len(samples)
+            found = self.mel.hear(audio_pcm=samples[None, first * HOP: None if last else end * HOP])[0][0]
+            return found[start - first: None if last else start - first + CHUNK]
+
+        frames = len(samples) // HOP + 1
+        return np.concatenate(list(side_by_side(listen, range(0, max(1, frames - 2 * NEAR), CHUNK))))
 
     def track(self, samples: np.ndarray) -> tuple[list[float], list[int], int]:
         """Return beat times, the index of the beat that opens each bar, and beats per bar."""
@@ -78,14 +89,17 @@ def follow(strength: np.ndarray, period: int, stiffness: float = STIFFNESS) -> l
     near, far = max(1, round(period * 0.7)), round(period * 1.4)
     steps = np.arange(near, far + 1)
     cost = stiffness * np.log(steps / period) ** 2
-    total, back = strength.astype(float).copy(), np.full(size, -1)
-    for i in range(near, size):
-        reach = min(len(steps), i - near + 1)
-        options = total[i - steps[:reach]] - cost[:reach]
-        k = int(np.argmax(options))
-        if i >= far or options[k] > 0:
-            total[i] += options[k]
-            back[i] = i - steps[k]
+    total = np.concatenate([np.full(far, -np.inf), strength])  # nothing comes from before the song
+    back = np.full(size, -1)
+    for first in range(near, size, near):  # these do not depend on each other
+        frames = np.arange(first, min(first + near, size))
+        options = total[far + frames[:, None] - steps] - cost
+        chosen = options.argmax(1)
+        gain = options[np.arange(len(frames)), chosen]
+        worth = (frames >= far) | (gain > 0)
+        total[far + frames[worth]] += gain[worth]
+        back[frames[worth]] = (frames - steps[chosen])[worth]
+    total = total[far:]
     i = size - far + int(np.argmax(total[-far:]))
     path = [i]
     while back[i] >= 0:

@@ -74,7 +74,7 @@ You do not need a graphics card or a powerful computer. The models are small and
 | System | Windows 10 or 11, macOS 14 (Apple chip) or 13 (Intel), or Linux | The same |
 | Disk | 1 GB | 3.1 GB, so that the app can also write the lyrics |
 
-Finding the chords of a four-minute song took 7 seconds on a MacBook Air M1 with 8 GB, 8 to 10 on a desktop PC with a Ryzen 5 8600G, and about 20 on a laptop with a Ryzen 5 5500U and 8 GB. The first song after installing takes longer, sometimes a couple of minutes, because the app gets ready.
+Finding the chords of a four-minute song took about 4 seconds on a desktop PC with a Ryzen 5 8600G, 7 on a MacBook Air M1 with 8 GB, and 11 on a laptop with a Ryzen 5 5500U and 8 GB. The first song after installing takes longer, sometimes a couple of minutes, because the app gets ready.
 
 - **Windows 10 or 11:** download the project with the green **Code** button, "Download ZIP", unzip it and double-click `Lunody.exe`. The first time it tells you what it is going to download (about 190 MB: Python and the packages that analyse the audio) and keeps it inside that same folder, without administrator rights. When it is ready, "Open in the browser" opens the app. Lunody stays on as long as that window is open.
 - **Mac:** download `Lunody.dmg` from [Releases](https://github.com/EdgarConD/lunody/releases/latest), open it and drag Lunody to Applications. It has everything it needs inside, and works on Macs with Apple chips (macOS 14 or later) and with Intel (macOS 13 or later). The first time you have to allow it, as explained below.

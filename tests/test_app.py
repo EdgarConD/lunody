@@ -1388,7 +1388,7 @@ def test_songs_find_their_chords_one_at_a_time_and_any_can_be_cancelled():
     for name in "abcd":
         threads.append(Thread(target=hear, args=(name,)))
         threads[-1].start()
-        until(lambda: len(desk.lines["chords"]) == len(threads))
+        until(lambda: len(desk.lines.get("chords", [])) == len(threads))  # the first one may not have started yet
     first, second, *_ = desk.now()
     assert [t["status"] for t in desk.now()] == ["working", "waiting", "waiting", "waiting"] and desk.rehearing() == set("abcd")
     assert desk.drop(second["id"]) and not desk.drop(second["id"])
@@ -1867,9 +1867,10 @@ def test_lyrics_are_written_corrected_and_kept(client, song, monkeypatch):
         def __init__(self, folder):
             pass
 
-        def write(self, voice, language):
+        def write(self, voices, language, tell):
             assert language == "Spanish"
-            return "sol y mar."
+            tell(len(voices))
+            return ["sol y mar." for _ in voices]
 
     monkeypatch.setattr(weights, "fetch", lambda *_: None)
     monkeypatch.setattr(placer, "listen", lambda *_: heard)
@@ -1893,6 +1894,43 @@ def test_lyrics_are_written_corrected_and_kept(client, song, monkeypatch):
     client.put(url, json={"text": " "})
     assert finished(client, url)["lines"] == []
     assert client.get("/api/songs/000000000000/lyrics").status_code == 404
+
+
+def test_the_writer_fills_each_place_as_soon_as_it_is_free():
+    lengths, busy, told = [3, 1, 40, 2, 5, 1, 0], [], []
+
+    class Quiet(writer.Writer):
+        def __init__(self):
+            self.pieces, self.bytes = {n: chr(65 + n) for n in range(len(lengths))}, {chr(65 + n): 65 + n for n in range(len(lengths))}
+
+        def read(self, number, voice, language, place):
+            return writer.Piece(number, 10, 30, number if lengths[number] else writer.END)
+
+        def step(self, going):
+            busy.append(len(going))
+            for piece in going.values():
+                piece.said.append(piece.token)
+                piece.token = piece.token if len(piece.said) < lengths[piece.number] else writer.END
+
+    texts = Quiet().write([None] * len(lengths), "Spanish", told.append)
+    assert texts == [chr(65 + n) * min(30, length) for n, length in enumerate(lengths)]  # the third one had no room for more
+    assert max(busy) == writer.AT_ONCE and len(busy) == 30 and told == sorted(told) and told[-1] == len(lengths)
+    assert Quiet().write([], "Spanish") == []
+
+
+def test_the_voice_is_taken_apart_once_for_the_notes_and_the_lyrics(tmp_path, monkeypatch):
+    path, asked = tmp_path / "song.wav", []
+    encode(song_samples([C, G]), str(path))
+    voices = melody.voices
+    monkeypatch.setattr(melody, "voices", lambda stereo: asked.append(1) or voices(stereo))
+    melody.listen(path)
+    kept = melody.alone(path)
+    assert len(asked) == 1
+    monkeypatch.setattr(melody, "_alone", None)
+    assert np.abs(kept - melody.alone(path)).max() < 1e-6 and len(asked) == 2
+    os.utime(path, (1, 1))  # another recording in its place
+    melody.alone(path)
+    assert len(asked) == 3
 
 
 def test_lyrics_can_be_stopped(tmp_path):

@@ -53,6 +53,7 @@ ORNAMENT, LEANING = 0.22, 0.25
 HARDLY_SINGS = 0.05  # share of the song with notes; in instrumental music only scraps are left
 
 _models = None
+_alone: tuple[tuple[Path, int], np.ndarray] | None = None  # the last voice that was taken apart, and the recording it came from
 
 
 def models():
@@ -68,6 +69,7 @@ def listen(path: Path) -> list[list[float]]:
 
     stereo = decode(path, STEREO_RATE, 2)
     left, right, mix = (librosa.resample(y, orig_sr=STEREO_RATE, target_sr=RATE) for y in (*voices(stereo), stereo.mean(0)))
+    keep_alone(path, (left + right) / 2)
     breathe()
     voice = lead(left, right)
     raw, sure = follow(voice)
@@ -86,9 +88,21 @@ def listen(path: Path) -> list[list[float]]:
     return notes if sung >= HARDLY_SINGS * stereo.shape[1] / STEREO_RATE else []
 
 
-def separate(stereo: np.ndarray) -> np.ndarray:
-    """The voice alone, mono."""
-    return voices(stereo).mean(0)
+def alone(path: Path) -> np.ndarray:
+    """The voice of a recording, mono at `RATE`. The lyrics are usually written just after the notes of the same song, so the last one is kept."""
+    import librosa
+
+    kept = _alone
+    if kept and kept[0] == (path, path.stat().st_mtime_ns):
+        return kept[1]
+    voice = voices(decode(path, STEREO_RATE, 2)).mean(0)
+    return keep_alone(path, librosa.resample(voice, orig_sr=STEREO_RATE, target_sr=RATE).astype(np.float32))
+
+
+def keep_alone(path: Path, voice: np.ndarray) -> np.ndarray:
+    global _alone
+    _alone = (path, path.stat().st_mtime_ns), voice
+    return voice
 
 
 def band(path: Path) -> np.ndarray:

@@ -38,11 +38,11 @@ class Refiner:
 
     def fits(self, log_probs: np.ndarray, loud: np.ndarray) -> np.ndarray:
         x = features(log_probs, loud)
-        w = self.weights
-        hidden = np.maximum(np.einsum("brf,nfh->nbrh", x, w["w0"]) + w["b0"][:, None, None], 0)
-        hidden = np.maximum(np.einsum("nbrh,nhk->nbrk", hidden, w["w1"]) + w["b1"][:, None, None], 0)
-        fits = np.einsum("nbrh,nhk->nbrk", hidden, w["w2"]) + w["b2"][:, None, None]
-        fits = (fits + w["trust"][:, None, None, None] * x[..., :KINDS]).reshape(len(fits), len(x), UNKNOWN)
+        w = {name: value[:, None] for name, value in self.weights.items()}  # several small networks: each one hears every beat
+        hidden = np.maximum(x @ w["w0"] + w["b0"][:, None], 0)
+        hidden = np.maximum(hidden @ w["w1"] + w["b1"][:, None], 0)
+        fits = hidden @ w["w2"] + w["b2"][:, None]
+        fits = (fits + w["trust"][:, None, None] * x[..., :KINDS]).reshape(len(fits), len(x), UNKNOWN)
         return (fits - np.logaddexp.reduce(fits, axis=2, keepdims=True)).mean(0)
 
 

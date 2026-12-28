@@ -74,7 +74,7 @@
 | 系统 | Windows 10 或 11、macOS 14（Apple 芯片）或 13（Intel）、Linux | 相同 |
 | 磁盘空间 | 1 GB | 3.1 GB，这样应用还可以自动写歌词 |
 
-识别一首四分钟歌曲的和弦，在 8 GB 内存的 MacBook Air M1 上用了 7 秒，在配备 Ryzen 5 8600G 的台式机上用了 8 到 10 秒，在配备 Ryzen 5 5500U 和 8 GB 内存的笔记本电脑上用了约 20 秒。安装后的第一首歌需要更久，有时要几分钟，因为应用要先做准备。
+识别一首四分钟歌曲的和弦，在配备 Ryzen 5 8600G 的台式机上用了约 4 秒，在 8 GB 内存的 MacBook Air M1 上用了 7 秒，在配备 Ryzen 5 5500U 和 8 GB 内存的笔记本电脑上用了 11 秒。安装后的第一首歌需要更久，有时要几分钟，因为应用要先做准备。
 
 - **Windows 10 或 11：** 点击绿色的 **Code** 按钮，选择 "Download ZIP" 下载项目，解压后双击 `Lunody.exe`。第一次运行时，它会说明要下载什么（约 190 MB：Python 和分析音频所需的软件包），并保存在同一个文件夹里，不需要管理员权限。准备好后，点击“在浏览器中打开”即可使用。只要那个窗口开着，Lunody 就一直在运行。
 - **Mac：** 从 [Releases](https://github.com/EdgarConD/lunody/releases/latest) 下载 `Lunody.dmg`，打开后把 Lunody 拖到“应用程序”。所需的一切都在里面，支持 Apple 芯片（macOS 14 或更高版本）和 Intel（macOS 13 或更高版本）的 Mac。第一次打开时需要允许它运行，方法见下文。

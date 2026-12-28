@@ -12,7 +12,6 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import melody, placer, trouble, weights
-from .audio import decode
 from .languages import NAMES, guess
 from .placer import FRAME
 from .store import Away, Store, swap
@@ -226,12 +225,8 @@ class Desk:
         weights.fetch(self.weights, names, lambda part: self.tell(song_id, "download", part, size=size))
 
     def voice(self, song_id: str) -> np.ndarray:
-        import librosa  # slow to import
-
         self.tell(song_id, "voice")
-        media = self.store.recording(self.store.load(song_id))
-        alone = melody.separate(decode(media, melody.STEREO_RATE, 2))
-        return librosa.resample(alone, orig_sr=melody.STEREO_RATE, target_sr=RATE).astype(np.float32)
+        return melody.alone(self.store.recording(self.store.load(song_id)))
 
     def letters(self, song_id: str, voice: np.ndarray | None = None) -> dict[str, np.ndarray]:
         kept = self.store.folder(song_id) / LETTERS
@@ -249,20 +244,20 @@ class Desk:
     def hear(self, song_id: str, language: str | None) -> dict:
         """Writes the lyrics down from the voice."""
         self.fetch(song_id, "placer", "writer")
+        self.tell(song_id, "voice")
+        notes = self.sung(self.store.load(song_id))  # before the voice, because hearing them also takes it apart
         voice = self.voice(song_id)
         heard = self.letters(song_id, voice)
         letters = placer.alphabet(self.weights / "placer")
         code = language or guess(placer.spelled(heard, letters)) or "en"
-        notes = self.sung(self.store.load(song_id))
         parts = [(start, end) for start, end in pieces(voice)
                  if sum(max(0, min(n["end"], end / RATE) - max(n["start"], start / RATE)) for n in notes) >= SUNG]
         self.tell(song_id, "words")
-        writer = Writer(self.weights / "writer") if parts else None
+        texts = Writer(self.weights / "writer").write([voice[start:end] for start, end in parts], NAMES[code][0],
+                                                      lambda done: self.tell(song_id, "words", done / len(parts))) if parts else []
         words = []
-        for i, (start, end) in enumerate(parts):
-            said = without_echo(units(writer.write(voice[start:end], NAMES[code][0])))
-            words += timed(said, heard, letters, start // placer.HOP, end // placer.HOP)
-            self.tell(song_id, "words", (i + 1) / len(parts))
+        for (start, end), text in zip(parts, texts):
+            words += timed(without_echo(units(text)), heard, letters, start // placer.HOP, end // placer.HOP)
         return {"source": "heard", "language": code, "lines": lit(verses(words))}
 
     def lay(self, song_id: str, text: str) -> dict:

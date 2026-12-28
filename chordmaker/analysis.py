@@ -1,4 +1,5 @@
 """From a media file to an editable chord chart."""
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
 
@@ -33,12 +34,12 @@ def analyse(path: Path, heard: Path | None = None, longest: float | None = None)
     """The chart of a song. `heard` is a file to keep what was heard, for `options`. One of more than `longest` seconds is refused."""
     samples = decode(path, longest=longest)
     breathe()
-    tuning = tuning_of(samples)
-    breathe()
     with _lock:  # one song at a time keeps memory and processor use low
         tracker, recognizer, _ = models()
-        (beats, bars, per_bar), opinion, levels = side_by_side(lambda listen: listen(), (
-            lambda: tracker.track(samples), lambda: recognizer.log_probs(samples, tuning), lambda: notes.levels(samples, tuning)))
+        with ThreadPoolExecutor(1) as other:  # the beats take longer than all the rest, which they do not need
+            tuning = other.submit(tuning_of, samples)
+            (beats, bars, per_bar), opinion, levels = side_by_side(lambda listen: listen(), (
+                lambda: tracker.track(samples), lambda: recognizer.log_probs(samples, tuning.result()), lambda: notes.levels(samples, tuning.result())))
     breathe()
     scores, low, loud = hear(opinion, levels, beats, bars, per_bar, len(samples) / SAMPLE_RATE)
     if heard:
