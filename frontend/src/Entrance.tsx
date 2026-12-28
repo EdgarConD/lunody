@@ -26,10 +26,10 @@ const MOP = "M12.8 48Q10.5 27.5 32 26.8Q53.5 27.5 51.2 48Q49.6 43.6 46.6 40.2Q39
 const LONG_HAIR = "M10.6 58.5Q8 27.5 32 26.8Q56 27.5 53.4 58.5Q49.4 58 48.4 54Q50 44 45.6 38.4Q38 38.6 32 33.4Q26 38.6 18.4 38.4Q14 44 15.6 54Q14.6 58 10.6 58.5Z";
 const BEARD = "M15.2 48Q18.5 53 24.6 52.4Q27 47.4 32 47.4Q37 47.4 39.4 52.4Q45.5 53 48.8 48Q48 62 32 62.6Q16 62 15.2 48ZM29.2 50.6Q32 53.6 34.8 50.6Z";
 
-/** Who goes over the crossing, from the last one to the first: the third from the front has no shoes. */
-const FOUR: { hair: string; color: string; beard?: boolean; round?: boolean; barefoot?: boolean }[] = [
+/** Who goes over the crossing, from the last one to the first. */
+const FOUR: { hair: string; color: string; beard?: boolean; round?: boolean }[] = [
   { hair: LONG_HAIR, color: "dark", beard: true },
-  { hair: MOP, color: "dark", barefoot: true },
+  { hair: MOP, color: "dark" },
   { hair: MOP, color: "brown", beard: true },
   { hair: LONG_HAIR, color: "brown", beard: true, round: true },
 ];
@@ -92,16 +92,9 @@ const STAGE: Record<Act, ReactNode> = {
         {Array.from({ length: 60 }, (_, i) => <path key={i} className="pale" d={`M${-560 + i * 20} 60H${-549 + i * 20}L${-553 + i * 20} 400H${-564 + i * 20}Z`} />)}
       </g>
       <g className="line-of-four">
-        {FOUR.map(({ hair, color, beard, round, barefoot }, i) => (
+        {FOUR.map(({ hair, color, beard, round }, i) => (
           <g key={i} transform={`translate(${-14 + i * 24} 27) scale(0.62)`}>
-            {barefoot
-              ? [24, 40].map((x) => (
-                <g key={x} className={`footprint pink edged${x > 30 ? " other" : ""}`}>
-                  <ellipse cx={x} cy={x > 30 ? 72 : 78} rx="5" ry="2.7" />
-                  {[0, 1, 2].map((toe) => <circle key={toe} cx={x + 6.6 - toe * 0.5} cy={(x > 30 ? 72 : 78) - 2.4 + toe * 2.4} r="1.2" />)}
-                </g>
-              ))
-              : <ellipse className="dark" cx="32" cy="75" rx="13" ry="2.6" opacity="0.35" />}
+            <ellipse className="dark" cx="32" cy="75" rx="13" ry="2.6" opacity="0.35" />
             <g className={`walker${i % 2 ? " other" : ""}`}>
               <Head>
                 {beard && <path className={`${color} edged`} fillRule="evenodd" d={BEARD} />}

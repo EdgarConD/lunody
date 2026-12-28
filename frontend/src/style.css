@@ -931,8 +931,6 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .walker { transform-origin: 32px 60px; animation: step 0.23s infinite alternate ease-in-out; }
 .walker.other { animation-delay: -0.23s; }
 .beatles .front { transform: translate(5px, 0.5px) scaleX(0.95); }
-.footprint { animation: appear 0.12s 0.3s backwards; }
-.footprint.other { animation-delay: 0.53s; }
 .submarine { animation: sail 1.75s 0.1s linear both; }
 /* It slides backwards over the floor, which lights up where it goes. */
 .jackson .head { transform: rotate(-7deg); }
