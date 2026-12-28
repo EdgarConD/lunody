@@ -58,7 +58,7 @@ The README and the documents in this folder are in Spanish, English and Chinese.
 ## Publishing a version
 
 - The app tells people about the last release on GitHub (`chordmaker/updates.py`), so only what is published in Releases is announced. Drafts and the ones marked as "pre-release" are not.
-- The tag has to be the number in `chordmaker/__init__.py`, such as `0.46.0` or `v0.46.0`. With any other name there is no notice.
+- The tag has to be the number in `chordmaker/__init__.py`, such as `0.53.1` or `v0.53.1`. With any other name there is no notice.
 - While the repository is private, GitHub does not answer and the app says nothing.
 
 ## Tools

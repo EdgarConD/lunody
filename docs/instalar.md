@@ -53,8 +53,6 @@ Para guardarlas en otra, pulsa "Cambiar carpeta" en la ventana de Lunody (en Lin
 > [!TIP]
 > Antes de cambiar de computadora, espera a que tu nube termine de sincronizar. Si corriges la misma canción en las dos antes de eso, se queda la que llega al final y la otra pasa a "Versiones anteriores".
 
-Hasta la 0.47 la app se llamaba Harmoscope, y esa carpeta también. Hasta la 0.41 las canciones estaban en la carpeta `Chord Maker` de tu usuario. La app lo pasa todo sola la primera vez que abre.
-
 ## Cambiar a una versión nueva
 
 Cuando hay una, la app lo dice encima de tus canciones, con el enlace para descargarla. Tus canciones, correcciones y modelos descargados se conservan. Cierra Lunody antes de cambiarla.

@@ -53,8 +53,6 @@ To keep them in another one, press "Change folder" in the Lunody window (on Linu
 > [!TIP]
 > Before changing computers, wait for your cloud to finish syncing. If you correct the same song on both before that, the one that arrives last stays and the other goes to "Earlier versions".
 
-Up to 0.47 the app was called Harmoscope, and so was that folder. Up to 0.41 the songs were in the `Chord Maker` folder of your user. The app moves it all by itself the first time it opens.
-
 ## Changing to a new version
 
 When there is one, the app says so above your songs, with the link to download it. Your songs, corrections and downloaded models are kept. Close Lunody before changing it.

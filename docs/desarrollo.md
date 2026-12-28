@@ -58,7 +58,7 @@ El README y los documentos de esta carpeta están en español, inglés y chino. 
 ## Publicar una versión
 
 - La app avisa de la última publicación de GitHub (`chordmaker/updates.py`), así que solo se anuncia lo que se publica en Releases. Los borradores y las marcadas como "pre-release" no se anuncian.
-- La etiqueta tiene que ser el número de `chordmaker/__init__.py`, como `0.46.0` o `v0.46.0`. Con otro nombre no hay aviso.
+- La etiqueta tiene que ser el número de `chordmaker/__init__.py`, como `0.53.1` o `v0.53.1`. Con otro nombre no hay aviso.
 - Mientras el repositorio sea privado, GitHub no responde y la app no avisa.
 
 ## Herramientas
