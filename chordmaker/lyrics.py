@@ -45,6 +45,7 @@ class Given(BaseModel):
 
 class Wish(BaseModel):
     language: str | None = None
+    afresh: bool = False  # without what was heard in the voice another time
 
 
 def units(text: str) -> list[str]:
@@ -195,6 +196,8 @@ class Desk:
     def run(self, song_id: str, work: Callable[[str], dict]) -> None:
         try:
             found = work(song_id)
+            if found.get("source") == "heard" and found["lines"] != self.saved(song_id).get("lines"):
+                self.store.set_lyrics_aside(song_id)  # a person may have corrected them
             self.store.save_lyrics(song_id, found)
             self.jobs.pop(song_id, None)
         except (Stopped, Dropped):
@@ -228,9 +231,9 @@ class Desk:
         self.tell(song_id, "voice")
         return melody.alone(self.store.recording(self.store.load(song_id)))
 
-    def letters(self, song_id: str, voice: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    def letters(self, song_id: str, voice: np.ndarray | None = None, afresh: bool = False) -> dict[str, np.ndarray]:
         kept = self.store.folder(song_id) / LETTERS
-        if not kept.is_file():
+        if afresh or not kept.is_file():
             voice = self.voice(song_id) if voice is None else voice
             self.tell(song_id, "letters")
             heard = placer.listen(self.weights / "placer", voice, lambda part: self.tell(song_id, "letters", part))
@@ -241,13 +244,13 @@ class Desk:
         with np.load(kept) as file:
             return {name: file[name] for name in ("letters", "scores")}
 
-    def hear(self, song_id: str, language: str | None) -> dict:
+    def hear(self, song_id: str, language: str | None, afresh: bool = False) -> dict:
         """Writes the lyrics down from the voice."""
         self.fetch(song_id, "placer", "writer")
         self.tell(song_id, "voice")
         notes = self.sung(self.store.load(song_id))  # before the voice, because hearing them also takes it apart
         voice = self.voice(song_id)
-        heard = self.letters(song_id, voice)
+        heard = self.letters(song_id, voice, afresh)
         letters = placer.alphabet(self.weights / "placer")
         code = language or guess(placer.spelled(heard, letters)) or "en"
         parts = [(start, end) for start, end in pieces(voice)
@@ -301,7 +304,7 @@ def routes(desk: Desk) -> APIRouter:
         store.load(song_id)
         if wish.language is not None and wish.language not in NAMES:
             raise HTTPException(422, tr("Ese idioma no está en la lista."))
-        desk.begin(song_id, lambda song: desk.hear(song, wish.language))
+        desk.begin(song_id, lambda song: desk.hear(song, wish.language, wish.afresh))
         return desk.state(song_id)
 
     @router.put("/{song_id}/lyrics")

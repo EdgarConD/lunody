@@ -1,28 +1,23 @@
 import { memo } from "react";
 import { guitarShape, pitches } from "./guitar";
 import { chordName, keyAt, noteName, type Chord, type Key, type KeyChange } from "./music";
-import { Segments } from "./Looks";
 import { KEYS, pianoHands } from "./piano";
-import { tr, useTongue, type Text } from "./translate";
+import { tr, useTongue } from "./translate";
 
 export type Instrument = "none" | "piano" | "guitar";
 
-const CHOICES: Record<Instrument, Text> = { piano: "Piano", guitar: "Guitarra", none: "Ninguno" };
+export const INSTRUMENTS = { piano: "Piano", guitar: "Guitarra", none: "Ninguno" } as const;
 
 /** Kept on each device. */
 export function savedInstrument(): Instrument {
   try {
     // Up to 0.31 it was called "diagrams" and started without any.
     const [found, old] = [localStorage.getItem("diagram"), localStorage.getItem("diagrams")];
-    return found && Object.hasOwn(CHOICES, found) ? (found as Instrument) : old === "guitar" ? "guitar" : "piano";
+    return found && Object.hasOwn(INSTRUMENTS, found) ? (found as Instrument) : old === "guitar" ? "guitar" : "piano";
   } catch {
     return "piano";
   }
 }
-
-export const InstrumentChoice = ({ instrument, disabled, onChange }: { instrument: Instrument; disabled?: boolean; onChange: (instrument: Instrument) => void }) => (
-  <Segments label="Diagrama del acorde" options={CHOICES} value={instrument} disabled={disabled} onChange={onChange} />
-);
 
 interface Props { instrument: "piano" | "guitar"; current: Chord | undefined; next: Chord | undefined; keys: KeyChange[] }
 

@@ -1494,6 +1494,63 @@ def test_the_voice_of_the_song_on_screen_goes_before_the_rest(client, short, mon
     assert heard == [songs[0], songs[3], songs[1], songs[2]]
 
 
+def test_the_voice_can_be_listened_to_again(client, short, monkeypatch):
+    song = upload(client, short / "plain.mp3")
+    url, kept = f"/api/songs/{song['id']}", client.app.state.store.folder(song["id"]) / "voice-3.json"
+    going, now = (lambda: client.get("/api/work").json()), (lambda: listed(client, song["id"]))
+    kept.write_text("[[0, 1, 58, 0]]")
+    monkeypatch.setattr(melody, "listen", lambda media: [[0, 1, 60, 0]])
+    client.post(url + "/melody")
+    until(lambda: not going())
+    assert json.loads(kept.read_text())[0][2] == 58  # it was there already
+    client.post(url + "/melody?again=true")
+    until(lambda: not going())
+    assert json.loads(kept.read_text())[0][2] == 60
+
+    started, free = Event(), Event()
+    monkeypatch.setattr(melody, "listen", lambda media: started.set() or free.wait(10) and work.breathe() or [[0, 1, 62, 0]])
+    client.post(url + "/melody?again=true")
+    assert started.wait(10) and client.get(url + "/melody").json()[0]["note"] == 60  # nobody waits for the new ones
+    client.delete(f"/api/work/{going()[0]['id']}")
+    free.set()
+    until(lambda: not client.app.state.work.tasks)
+    assert json.loads(kept.read_text())[0][2] == 60 and now()["voice"] == "ready" and not client.get(url).json()["voiceLater"]
+    assert now()["voiceProblem"] is None
+
+    monkeypatch.setattr(melody, "listen", lambda media: 1 / 0)
+    client.post(url + "/melody?again=true", headers={"Accept-Language": "en"})
+    until(lambda: now()["voiceProblem"])
+    assert now()["voiceProblem"].startswith("The voice of this song") and json.loads(kept.read_text())[0][2] == 60
+
+
+def test_lyrics_that_are_replaced_can_come_back_alone(tmp_path):
+    first, _, _ = two_computers(tmp_path)
+    song_id, page = "a" * 12, TestClient(create_app(first.root, home=first.home), base_url="http://localhost")
+    shelf, url = page.app.state.store, f"/api/songs/{'a' * 12}"
+    mine, other = ({"source": source, "language": "es", "lines": [[[0, 1, word]]]} for source, word in (("written", "mía"), ("heard", "suya")))
+    desk = lyrics.Desk(shelf, lambda song: [])
+    word = lambda: shelf.lyrics(song_id)["lines"][0][0][2]
+
+    def hear(found):
+        desk.begin(song_id, lambda _: found)
+        until(lambda: not desk.jobs)
+
+    hear(mine)
+    assert shelf.earlier(song_id) == []
+    hear(other)
+    hear(other)  # the same again is not worth keeping
+    kept = page.get(url + "/earlier").json()
+    assert word() == "suya" and [version["words"] for version in kept] == [True]
+    assert (page.get("/api/songs").json()[0]["earlier"], page.get("/api/songs").json()[0]["reworded"]) == (1, 1)
+    correct(shelf, 9)  # chords corrected later stay when the lyrics come back
+    assert page.post(f"{url}/earlier/{kept[0]['moment']}").status_code == 200
+    assert word() == "mía" and shelf.load(song_id)["chords"][0]["root"] == 9
+    kept = shelf.earlier(song_id)
+    assert len(kept) == 1 and shelf.reworded(song_id) == kept
+    shelf.bring_back(song_id, kept[0])
+    assert word() == "suya" and len(shelf.earlier(song_id)) == 1
+
+
 def test_each_song_tells_what_there_is_of_it(client, short):
     song = upload(client, short / "plain.mp3")
     folder = client.app.state.store.folder(song["id"])
@@ -1882,6 +1939,13 @@ def test_lyrics_are_written_corrected_and_kept(client, song, monkeypatch):
     found = finished(client, url)
     assert (found["status"], found["source"], found["language"]) == ("ready", "heard", "es"), found
     assert [[text for *_, text in line] for line in found["lines"]] == [["Sol ", "y ", "mar"]] and found["lines"][0][0][0] == pytest.approx(0.32)
+    listened = []
+    monkeypatch.setattr(placer, "listen", lambda *_: listened.append(1) or heard)
+    client.post(url, json={"language": "es"})
+    finished(client, url)
+    assert not listened  # what was heard another time is enough
+    client.post(url, json={"language": "es", "afresh": True})
+    assert finished(client, url)["status"] == "ready" and listened
     client.put(url, json={"text": "Sol\nmar"})
     found = finished(client, url)
     assert found["source"] == "written" and [line[0][2] for line in found["lines"]] == ["Sol", "mar"]

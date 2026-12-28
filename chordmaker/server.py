@@ -6,7 +6,8 @@ import shutil
 import subprocess
 import time
 from collections.abc import Callable
-from concurrent.futures import Future
+from concurrent.futures import Future, wait
+from contextvars import copy_context
 from pathlib import Path
 from threading import Lock, Thread
 from typing import Annotated, Literal
@@ -28,7 +29,7 @@ from .library import new_chart
 from .moving import Mover
 from .network import allowed_host, lan_addresses
 from .store import HALF, HEARD, Away, Store, swap
-from .translate import closest, language, tr
+from .translate import closest, joined, language, tr
 from .work import Dropped, Work, breathe
 
 PLAYABLE = {".mp3", ".wav", ".m4a", ".ogg", ".opus", ".flac", ".aac", ".mp4", ".webm"}
@@ -116,6 +117,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
     writing, hearing, parting, asking, work = Lock(), Lock(), Lock(), Lock(), Work()
     app.state.work = work
     voices: dict[str, Future] = {}  # the songs whose voice is being listened to, or waits for it
+    unvoiced: dict[str, str] = {}  # why the voice of a song could not be listened to again the last time
     recordings, news = Sound(), updates.Updates()
 
     @app.middleware("http")
@@ -266,15 +268,19 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
                     hear_again(store.recording(song), song, heard)
         return options(heard, first, last)
 
-    def sung(song: dict) -> list[dict]:
-        """The melody, written for the chords the song has now. The first time a song needs it, it listens to the voice."""
+    def sung(song: dict, latest: bool = False) -> list[dict]:
+        """The melody, written for the chords the song has now. The first time a song needs it, it listens to the voice.
+        While it is listened to again the one there was is good, unless what is wanted is the `latest`."""
         found = store.folder(song["id"]) / MELODY
         if not found.is_file():
             listen_to(song, soon=True).result()
+        elif latest and (going := voices.get(song["id"])):
+            wait([going])
         return melody.tidy(melody.load(found), song)
 
-    def listen_to(song: dict, soon: bool = False) -> Future:
-        """Has the voice of a song listened to when its turn comes, or before the others if someone waits for it. All who need it wait for the same time, so it is cancelled for all of them at once."""
+    def listen_to(song: dict, soon: bool = False, again: bool = False) -> Future:
+        """Has the voice of a song listened to when its turn comes, or before the others if someone waits for it. All who need it wait for the same time, so it is cancelled for all of them at once.
+        If it already was, that is enough, unless it has to be done `again`."""
         song_id = song["id"]
         found = store.folder(song_id) / MELODY
 
@@ -292,9 +298,12 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
             except BaseException as error:
                 problem = error
                 if isinstance(error, Dropped):
-                    leave_for_later(song_id)
+                    if not found.is_file():
+                        leave_for_later(song_id)
                 elif not isinstance(error, (Away, KeyError)):
                     trouble.keep(error)
+                if again and not isinstance(error, (Dropped, KeyError)):
+                    unvoiced[song_id] = joined(tr("No se pudo volver a escuchar la voz de esta canción."), str(error) if isinstance(error, Away) else trouble.reason(error))
             with asking:
                 del voices[song_id]
             future.set_exception(problem) if problem else future.set_result(None)
@@ -305,11 +314,12 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
                     work.hurry(song_id, "voice")
                 return voices[song_id]
             future = Future()
-            if found.is_file():
+            if found.is_file() and not again:
                 future.set_result(None)
                 return future
             voices[song_id] = future
-        Thread(target=listen, name="voice", daemon=True).start()
+            unvoiced.pop(song_id, None)
+        Thread(target=copy_context().run, args=(listen,), name="voice", daemon=True).start()  # what goes wrong is told in the language of whoever asked
         return future
 
     def leave_for_later(song_id: str) -> None:
@@ -320,12 +330,13 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         except (KeyError, FileNotFoundError):
             pass  # deleted meanwhile
 
-    desk = lyrics.Desk(store, sung)
+    desk = lyrics.Desk(store, lambda song: sung(song, latest=True))
 
     def heard_so_far(song_id: str) -> dict:
         """What there is of a song besides its chords."""
         voice, words = store.folder(song_id) / MELODY, desk.saved(song_id)
         return {"voice": "none" if not voice.is_file() else "ready" if melody.load(voice) else "silent",
+                "voiceProblem": unvoiced.get(song_id),
                 "lyrics": "failed" if desk.jobs.get(song_id, {}).get("status") == "failed" else words.get("source", "written") if words.get("lines")
                 else "silent" if words.get("source") == "heard" else "none"}
 
@@ -348,9 +359,9 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         return sung(store.load(song_id))
 
     @app.post("/api/songs/{song_id}/melody")
-    def ask_for_melody(song_id: str):
-        """Listens to the voice when its turn comes, without making anyone wait for the answer."""
-        listen_to(store.load(song_id))
+    def ask_for_melody(song_id: str, again: bool = False):
+        """Listens to the voice when its turn comes, without making anyone wait for the answer. What there was stays until then."""
+        listen_to(store.load(song_id), again=again)
         return {"asked": True}
 
     def in_new_key(song_id: str) -> tuple[dict, list[dict]]:

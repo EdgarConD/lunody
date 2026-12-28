@@ -55,14 +55,14 @@ export interface Part { kind: Kind; name: string; state: State; says: string }
 export function partsOf(song: SongSummary, tasks: Task[]): Part[] {
   const task = (kind: Kind) => tasks.find((one) => one.song === song.id && one.kind === kind);
   const chords = song.corrected ? plural(song.corrected, "Listos, con {n} corregido a mano", "Listos, con {n} corregidos a mano") : tr("Listos");
-  const voice = tr(song.voice === "ready" ? "Listas" : song.voice === "silent" ? "No se oye a nadie cantar" : song.voiceLater ? "Sin sacar. Se piden dentro de la canción" : "Se buscan al abrir la canción");
+  const voice = song.voiceProblem ?? tr(song.voice === "ready" ? "Listas" : song.voice === "silent" ? "No se oye a nadie cantar" : song.voiceLater ? "Sin sacar. Se piden dentro de la canción" : "Se buscan al abrir la canción");
   const lyrics = tr(({
     heard: "La escribió la app", written: "La pusiste tú", silent: "No se oye letra", failed: "No se pudo escribir. Abre la canción para ver por qué", none: "Sin letra. Se obtiene dentro de la canción, en Opciones",
   } as const)[song.lyrics]);
   const state = (kind: Kind, now: string): State => (task(kind) ? "working" : now === "none" || now === "failed" ? now : "ready");
   return [
     { kind: "chords", name: tr("Acordes"), state: state("chords", "ready"), says: task("chords") ? tr((task("chords")?.status === "waiting" ? WAITING : LISTENING).chords) : chords },
-    { kind: "voice", name: tr("Notas de la voz"), state: state("voice", song.voice), says: task("voice") ? tr(task("voice")?.status === "waiting" ? WAITING.voice : "Buscándolas ahora") : voice },
+    { kind: "voice", name: tr("Notas de la voz"), state: state("voice", song.voiceProblem ? "failed" : song.voice), says: task("voice") ? tr(task("voice")?.status === "waiting" ? WAITING.voice : "Buscándolas ahora") : voice },
     { kind: "lyrics", name: tr("Letra"), state: state("lyrics", song.lyrics), says: task("lyrics") ? tr("En proceso") : lyrics },
   ];
 }

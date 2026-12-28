@@ -14,6 +14,8 @@ export interface SongSummary {
   corrected: number | null;
   /** How many earlier versions can be brought back. */
   earlier: number;
+  /** How many of them keep only the lyrics. */
+  reworded: number;
   /** How many of them were corrected on another computer at the same time as the current one, and nobody has looked at them yet. */
   crossed: number;
   /** The recording is in the cloud, and comes to the computer when someone opens the song. */
@@ -26,6 +28,8 @@ export interface SongSummary {
   problem: string | null;
   /** The notes of the voice. `silent` is when nobody sings. */
   voice: "ready" | "silent" | "none";
+  /** Why the voice could not be listened to again, the last time. */
+  voiceProblem: string | null;
   /** Nobody asked for them when the song was added, so they are not looked for on opening it. */
   voiceLater: boolean;
   /** Who wrote the lyrics, or why there are none. */
@@ -37,7 +41,7 @@ export interface Task {
   name?: string; asked?: string; step?: Step; part?: number; size?: number;
 }
 /** A version from before the chords were detected again. `moment` is when it was set aside, in milliseconds, and names it. */
-export interface Earlier { moment: number; corrected: number | null; /** Two computers corrected the song at once, and the other version stayed. */ crossed: boolean }
+export interface Earlier { moment: number; corrected: number | null; /** Two computers corrected the song at once, and the other version stayed. */ crossed: boolean; /** Only the lyrics were replaced. */ words: boolean }
 
 export class Conflict extends Error {}
 /** The program writes its answers in the language of the page, which can be another than the one of the browser. */
@@ -76,8 +80,8 @@ export const getPlan = (id: string, signal?: AbortSignal): Promise<Plan> => call
  * `signal`: a browser has only six requests going at once, and if all of them wait for voices nothing else arrives, not even the sound.
  */
 export const getMelody = (id: string, signal?: AbortSignal): Promise<SungNote[]> => call(`/${id}/melody`, { signal }).then((r) => r.json());
-/** Has the program listen to the voice when it can. It answers at once. */
-export const askForMelody = (id: string) => call(`/${id}/melody`, { method: "POST" });
+/** Has the program listen to the voice when it can. It answers at once. If it already did, that is enough, unless it has to be done `again`. */
+export const askForMelody = (id: string, again = false) => call(`/${id}/melody${again ? "?again=true" : ""}`, { method: "POST" });
 /** The melody of the voice as a MIDI file. */
 export const getMidi = (id: string): Promise<Blob> => call(`/${id}/midi`).then((r) => r.blob());
 /** The likeliest chords between two beats, in the key of the recording. The first time, a song from before version 0.9 is heard again, which takes a while. */
@@ -151,8 +155,8 @@ export const dropTask = (id: string) => fetch(`/api/work/${id}`, { method: "DELE
 
 const json = (method: string, body: object): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 export const getLyrics = (id: string): Promise<Lyrics> => call(`/${id}/lyrics`).then((r) => r.json());
-/** Has the app write the lyrics from the voice. It answers at once and works on; without a language it finds out by itself. */
-export const hearLyrics = (id: string, language: string | null): Promise<Lyrics> => call(`/${id}/lyrics`, json("POST", { language })).then((r) => r.json());
+/** Has the app write the lyrics from the voice. It answers at once and works on; without a language it finds out by itself. `afresh` is without what it heard another time. */
+export const hearLyrics = (id: string, language: string | null, afresh = false): Promise<Lyrics> => call(`/${id}/lyrics`, json("POST", { language, afresh })).then((r) => r.json());
 /** Leaves the work half done, or forgets why it failed. The lyrics there were stay. */
 export const stopLyrics = (id: string): Promise<Lyrics> => call(`/${id}/lyrics/work`, { method: "DELETE" }).then((r) => r.json());
 /** Gives the lyrics written by a person, to find when each word is sung. */

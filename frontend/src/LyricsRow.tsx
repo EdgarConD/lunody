@@ -1,8 +1,8 @@
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { Dialog } from "./Dialog";
-import { Option } from "./Looks";
+import { Icon, Option } from "./Looks";
 import { chordsOver, counted, LANGUAGES, TRIED, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, type Change, type Line, type Lyrics } from "./lyrics";
-import { joined, tongue, tr, useTongue } from "./translate";
+import { joined, tongue, tr, useTongue, type Text } from "./translate";
 import type { LyricsDesk } from "./useLyrics";
 
 /** How the lyrics are coming, while there is something to tell. Once they are there, each view writes them in its own way. */
@@ -80,28 +80,34 @@ export const Wave = ({ beats, time, count }: { beats: number[]; time: number; co
   </span>
 );
 
-/** The part of the menu of the song about its lyrics. */
-export function LyricsOptions({ desk, close }: { desk: LyricsDesk; close: () => void }) {
-  const { lyrics, always, setAlways, setDialog } = desk;
+/** The line of the options about the lyrics: `children` is how they are seen, once there are some. */
+export function LyricsOption({ desk, close, now, children }: { desk: LyricsDesk; close: () => void; now: Text; children: ReactNode }) {
+  const { lyrics, setDialog } = desk;
   const some = Boolean(lyrics?.lines.length);
-  const able = lyrics && !lyrics.models.placer.missing && !lyrics.models.writer.missing;
+  const busy = !lyrics || lyrics.status === "working";
+  const ask = (dialog: "write" | "choose") => { close(); setDialog(dialog); };
+  if (!some) return <Option name="Letra"><button disabled={busy} onClick={() => ask("choose")}>{tr("Obtener la letra")}</button></Option>;
   return (
-    <section>
-      <h3>{tr("Letra")}</h3>
-      <Option name="Texto">
-        <button disabled={!lyrics || lyrics.status === "working"} onClick={() => { close(); setDialog(some ? "write" : "choose"); }}>{tr(some ? "Corregir la letra" : "Obtener la letra")}</button>
-      </Option>
-      <Option name="Automática">
-        <label className="check" title={able || always ? undefined : tr("Primero obtén la letra de una canción: ahí se descarga lo que necesita")}>
-          <input type="checkbox" checked={always} disabled={!able && !always} onChange={(e) => setAlways(e.target.checked)} />
-          {tr("Escribirla al abrir cada canción (usa unos 3 GB de memoria)")}
-        </label>
-      </Option>
-    </section>
+    <Option name="Letra" now={now}>
+      {children}
+      <button className="only" disabled={busy} aria-label={tr("Corregir la letra")} title={tr("Corregir la letra")} onClick={() => ask("write")}><Icon name="edit" /></button>
+    </Option>
   );
 }
 
-function SongLanguage({ chosen, choose }: { chosen: string; choose: (code: string) => void }) {
+export function LyricsAlways({ desk: { lyrics, always, setAlways } }: { desk: LyricsDesk }) {
+  const able = lyrics && !lyrics.models.placer.missing && !lyrics.models.writer.missing;
+  return (
+    <Option name="Letra automática">
+      <label className="check" title={able || always ? undefined : tr("Primero obtén la letra de una canción: ahí se descarga lo que necesita")}>
+        <input type="checkbox" checked={always} disabled={!able && !always} onChange={(e) => setAlways(e.target.checked)} />
+        {tr("Escribirla al abrir cada canción (usa unos 3 GB de memoria)")}
+      </label>
+    </Option>
+  );
+}
+
+export function SongLanguage({ chosen, choose }: { chosen: string; choose: (code: string) => void }) {
   const { compare } = new Intl.Collator(tongue());
   const named = LANGUAGES.map(([code, name]) => [code, tr(name)]);
   const offered = [...named.slice(0, TRIED), ...named.slice(TRIED).sort((a, b) => compare(a[1], b[1]))];

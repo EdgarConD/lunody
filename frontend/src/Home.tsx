@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from "react";
 import { AddLinks, Added } from "./AddLinks";
 import { choose, dropped, fromFile, fromLink, queue, savedWants, saveWants, type Wants } from "./adding";
-import { dropTask, getAddresses, getPlace, getWork, listSongs, lookForCovers, redetect, stopLyrics, type Place, type SongSummary } from "./api";
+import { askForMelody, dropTask, getAddresses, getPlace, getWork, hearLyrics, listSongs, lookForCovers, redetect, stopLyrics, type Place, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { Brand } from "./Brand";
 import { Bunny } from "./Bunny";
@@ -11,7 +11,7 @@ import { Models } from "./Models";
 import { calm, GREETING, useShelf } from "./motion";
 import { NewVersion } from "./NewVersion";
 import { Failed, Report } from "./Report";
-import { ConfirmDelete, ConfirmRedetect, EarlierVersions, EditDetails } from "./SongActions";
+import { ChooseRedetect, ConfirmDelete, EarlierVersions, EditDetails, type Again } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
 import { tr, type Text } from "./translate";
 import { useWork } from "./useWork";
@@ -83,8 +83,9 @@ export function Home({ notice }: { notice: string }) {
   // How it went with the songs whose chords were being detected again. Each one keeps how many versions it had, because a new one means that it went well.
   const again = useRef(new Map<string, number>());
   useEffect(() => {
-    for (const { id, listening, earlier, problem } of songs ?? []) {
+    for (const { id, listening, problem, ...song } of songs ?? []) {
       const had = again.current.get(id);
+      const earlier = song.earlier - song.reworded;
       if (listening) again.current.set(id, had ?? earlier);
       else if (had !== undefined) {
         again.current.delete(id);
@@ -156,11 +157,18 @@ export function Home({ notice }: { notice: string }) {
     saveChoice("view", next);
   }
 
-  function hearAgain(id: string) {
+  function hearAgain(id: string, { parts, language }: Again) {
     setAsked(null);
     setError("");
-    setSongs((all) => all && all.map((s) => (s.id === id ? { ...s, listening: true } : s)));
-    redetect(id).then(look, fail).finally(() => void refresh());
+    if (parts.includes("chords")) setSongs((all) => all && all.map((s) => (s.id === id ? { ...s, listening: true } : s)));
+    void Promise.all([
+      parts.includes("chords") && redetect(id).catch(fail),
+      // The lyrics lean on the notes of the voice, so they are asked for once those are in line.
+      (async () => {
+        if (parts.includes("voice")) await askForMelody(id, true);
+        if (parts.includes("lyrics")) await hearLyrics(id, language, true);
+      })().catch(fail),
+    ]).then(look).finally(() => void refresh());
   }
 
   function cancel({ file, task, lyrics, sending }: Item) {
@@ -306,7 +314,7 @@ export function Home({ notice }: { notice: string }) {
       {models}
       {reporting}
       {answer && asked.action === "details" && <EditDetails {...answer} />}
-      {answer && asked.action === "redetect" && <ConfirmRedetect {...answer} start={() => hearAgain(chosen.id)} />}
+      {answer && asked.action === "redetect" && <ChooseRedetect {...answer} parts={partsOf(chosen, tasks)} start={(again) => hearAgain(chosen.id, again)} />}
       {answer && asked.action === "earlier" && <EarlierVersions {...answer} />}
       {answer && asked.action === "delete" && <ConfirmDelete {...answer} shared={place?.shared ?? false} />}
     </main>

@@ -3,7 +3,6 @@ import { Menu } from "./Menu";
 import { tr } from "./translate";
 
 const CHOICES = { system: "Como el dispositivo", light: "Claro", dark: "Oscuro" } as const;
-const SHORT = { ...CHOICES, system: "Automática" } as const;
 type Choice = keyof typeof CHOICES;
 
 const night = matchMedia("(prefers-color-scheme: dark)");
@@ -39,16 +38,6 @@ function useAppearance() {
     paint();
   };
   return { choice, choose };
-}
-
-/** The same choice in one line, inside another menu. */
-export function AppearanceChoice() {
-  const { choice, choose } = useAppearance();
-  return (
-    <div className="segments" role="group" aria-label={tr("Apariencia")}>
-      {(Object.keys(SHORT) as Choice[]).map((one) => <button key={one} aria-pressed={one === choice} onClick={() => choose(one)}>{tr(SHORT[one])}</button>)}
-    </div>
-  );
 }
 
 export function Appearance() {

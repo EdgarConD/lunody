@@ -158,8 +158,8 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
     @router.get("/{song_id}/earlier")
     def earlier(song_id: str):
         store.load(song_id)
-        crossed = store.crossed(song_id)
-        return [{"moment": moment, "corrected": corrected(store.load_earlier(song_id, moment)), "crossed": moment in crossed} for moment in store.earlier(song_id)]
+        crossed, reworded = store.crossed(song_id), store.reworded(song_id)
+        return [{"moment": moment, "corrected": corrected(store.load_earlier(song_id, moment)), "crossed": moment in crossed, "words": moment in reworded} for moment in store.earlier(song_id)]
 
     @router.delete("/{song_id}/crossed")
     def looked(song_id: str):

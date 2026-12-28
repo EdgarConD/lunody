@@ -29,7 +29,7 @@ The README and these guides are in Spanish, English and Chinese. When you change
 
 ## Songs, queue and links
 
-- Each song is a folder with `song.json`, the recording, its cover (`cover.jpg`) and, if it was detected again, the earlier sheets in `earlier/`. The routes of the library are in `chordmaker/library.py`.
+- Each song is a folder with `song.json`, the recording, its cover (`cover.jpg`) and, if it was detected again, the earlier versions in `earlier/`; the ones with the mark `words` keep only the lyrics. The routes of the library are in `chordmaker/library.py`.
 - The folder of the songs is chosen in the window; `chordmaker/place.py` remembers which one it is and `moving.py` copies them. What is only of this computer stays in the usual one: the models, the certificate and `written/`, with the last thing it wrote of each song.
 - Clouds keep the version that arrives last and can drop the other without a word. That is why `song.json` and `lyrics.json` say in `hands` how many times each computer wrote them. If the version in the folder did not count with the last one from here, `store.py` keeps the one from here in `earlier/` with the mark `crossed` (`chordmaker/memory.py`). Always read and write those two files with `Store`.
 - The queue is in `chordmaker/work.py`, and `GET /api/work` tells it together with the lyrics under way. Files the page has not sent yet are known only to the page (`frontend/src/adding.ts`); `frontend/src/work.ts` joins the two lists.

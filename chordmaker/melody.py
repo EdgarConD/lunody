@@ -7,6 +7,7 @@ import numpy as np
 from . import nets
 from .audio import decode
 from .harmony import QUALITIES, in_key, key_at
+from .store import swap
 from .work import breathe, side_by_side
 
 # Spleeter's own numbers.
@@ -455,7 +456,7 @@ def tidy(notes: list[list[float]], song: dict) -> list[dict]:
 def keep(path: Path, notes: list[list[float]]) -> None:
     draft = path.with_suffix(".tmp")
     draft.write_text(json.dumps(notes), "utf-8")
-    draft.replace(path)
+    swap(draft, path)  # another request may be reading the ones there were
 
 
 def load(path: Path) -> list[list[float]]:

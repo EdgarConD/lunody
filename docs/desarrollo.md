@@ -29,7 +29,7 @@ El README y estas guías están en español, inglés y chino. Al cambiar uno, ca
 
 ## Canciones, cola y enlaces
 
-- Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las hojas anteriores en `earlier/`. Las rutas de la biblioteca están en `chordmaker/library.py`.
+- Cada canción es una carpeta con `song.json`, la grabación, su portada (`cover.jpg`) y, si se volvió a detectar, las versiones anteriores en `earlier/`; las que llevan la marca `words` guardan solo la letra. Las rutas de la biblioteca están en `chordmaker/library.py`.
 - La carpeta de las canciones se elige en la ventana; `chordmaker/place.py` recuerda cuál es y `moving.py` las copia. Lo que es solo de esta computadora se queda en la de siempre: los modelos, el certificado y `written/`, con lo último que escribió aquí de cada canción.
 - Las nubes se quedan con la versión que llega al final y pueden descartar la otra sin avisar. Por eso `song.json` y `lyrics.json` llevan en `hands` cuántas veces los escribió cada computadora. Si la versión de la carpeta no contaba con la última de aquí, `store.py` guarda la de aquí en `earlier/` con la marca `crossed` (`chordmaker/memory.py`). Lee y escribe esos dos archivos siempre con `Store`.
 - La cola está en `chordmaker/work.py`, y `GET /api/work` la cuenta junto con las letras en curso. Los archivos que la página aún no envía solo los conoce ella (`frontend/src/adding.ts`); `frontend/src/work.ts` junta las dos listas.

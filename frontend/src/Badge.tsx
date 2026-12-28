@@ -6,9 +6,13 @@ const DRAWINGS: Record<Kind, string> = {
   lyrics: "M4 4h16v12h-9l-4 4v-4H4zM8 8.2h8M8 11.8h5",
 };
 
+export const Drawing = ({ kind }: { kind: Kind }) => (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d={DRAWINGS[kind]} />{kind === "chords" && <>{[6, 12.5, 19].map((y) => <ellipse key={y} cx="11.6" cy={y} rx="4" ry="2.2" />)}</>}</svg>
+);
+
 /** The mark of what the app gets out of a song. Filled when it is there. */
 export const Badge = ({ kind, state }: { kind: Kind; state: State }) => (
   <span className={`badge ${state}`} aria-hidden="true">
-    <svg viewBox="0 0 24 24"><path d={DRAWINGS[kind]} />{kind === "chords" && <>{[6, 12.5, 19].map((y) => <ellipse key={y} cx="11.6" cy={y} rx="4" ry="2.2" />)}</>}</svg>
+    <Drawing kind={kind} />
   </span>
 );

@@ -148,6 +148,7 @@
   "Esta canción no tiene portada.": "这首歌没有封面。",
   "No se pudo abrir esa imagen. Prueba con un JPG o un PNG.": "无法打开这张图片。请换成 JPG 或 PNG。",
   "Ya se están buscando los acordes de esta canción.": "已经在识别这首歌的和弦了。",
+  "No se pudo volver a escuchar la voz de esta canción.": "无法重新识别这首歌的人声。",
   "No se pudo volver a escuchar esta canción. Sus acordes siguen como estaban.": "无法重新识别这首歌。和弦保持原样。",
   "Si ya tienes el archivo, añádelo con \"Elegir archivos\".": "如果你已有这个文件，请用“选择文件”添加。",
   "Ese enlace lleva de una dirección a otra sin llegar a un archivo.": "这个链接不断跳转，始终没有到达文件。",

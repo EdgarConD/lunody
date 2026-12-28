@@ -3,7 +3,7 @@ import type { SongSummary } from "./api";
 import { matches, ordered, savedChoice, shortTitle, steps, VIEWS } from "./library";
 
 const song = (title: string, artist = "", tonic = 0, tempo = 90, mode: "major" | "minor" = "major"): SongSummary =>
-  ({ id: title, title, artist, duration: 200, key: { tonic, mode }, tempo, cover: 0, file: title, size: null, shape: [], corrected: 0, earlier: 0, crossed: 0, lacks: 0, away: false, listening: false, problem: null, voice: "none", voiceLater: false, lyrics: "none" });
+  ({ id: title, title, artist, duration: 200, key: { tonic, mode }, tempo, cover: 0, file: title, size: null, shape: [], corrected: 0, earlier: 0, reworded: 0, crossed: 0, lacks: 0, away: false, listening: false, problem: null, voice: "none", voiceProblem: null, voiceLater: false, lyrics: "none" });
 
 test.each([
   ["Imagine (Remastered 2010) - John Lennon", "John Lennon", "Imagine (Remastered 2010)"],

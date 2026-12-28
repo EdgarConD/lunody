@@ -21,6 +21,7 @@ from .translate import tr
 SONG, LYRICS = "song.json", "lyrics.json"  # what a person can correct
 HEARD = "heard.npz"  # how well every chord fits every beat, to offer other options
 CROSSED = "crossed"  # in a version that was set aside because two computers corrected the song without knowing of each other
+WORDS = "words"  # in a version of which only the lyrics count, because they were written again and the chords stayed
 HALF = "half"  # in the folder of a song that is not whole: one that is being added or that was deleted. It counts only without a song.json
 ADDING = "adding "  # inside that file while it is being added, before the name of the computer
 STALE = 24 * 3600  # seconds after which nobody is working on it any more
@@ -294,7 +295,7 @@ class Store:
         songs.sort(key=lambda s: s["created"], reverse=True)
         return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": moved(s)["keys"][0],
                  "artist": s.get("artist", ""), "cover": s.get("cover"), "file": s.get("file", s["title"]), "size": s.get("size"), "shape": shape(s), "corrected": corrected(s),
-                 "earlier": len(self.earlier(s["id"])), "crossed": len(self.crossed(s["id"])), "away": away(self.folder(s["id"]) / s.get("media", "")), "voiceLater": s.get("voiceLater", False), "lacks": s.get("lacks", 0)} for s in songs]
+                 "earlier": len(self.earlier(s["id"])), "reworded": len(self.reworded(s["id"])), "crossed": len(self.crossed(s["id"])), "away": away(self.folder(s["id"]) / s.get("media", "")), "voiceLater": s.get("voiceLater", False), "lacks": s.get("lacks", 0)} for s in songs]
 
     def delete(self, song_id: str) -> None:
         """In one step for everybody else. Windows does not delete a file that is open, as when another device plays the song, so some can stay until the app opens another day."""
@@ -325,6 +326,10 @@ class Store:
         """The ones that another computer did not know of, until someone looks at them."""
         return self._moments(song_id, CROSSED)
 
+    def reworded(self, song_id: str) -> list[int]:
+        """The ones that keep only the lyrics."""
+        return self._moments(song_id, WORDS)
+
     def looked(self, song_id: str) -> None:
         for moment in self.crossed(song_id):
             (self._aside(song_id) / str(moment) / CROSSED).unlink(missing_ok=True)
@@ -335,12 +340,15 @@ class Store:
             raise KeyError(song_id)
         return upgrade(json.loads(path.read_text("utf-8")))
 
-    def set_aside(self, song: dict, *companions: str) -> None:
+    def set_aside(self, song: dict, *companions: str, mark: str | None = None) -> None:
         """Keeps the song as it is now, with the files that go with its chords."""
         folder = self.folder(song["id"])
-        moment = max([round(time.time() * 1000), *(m + 1 for m in self.earlier(song["id"]))])
-        place = self._aside(song["id"]) / str(moment)
-        place.mkdir(parents=True)
+        with self.lock:  # the chords and the lyrics can be ready at the same moment
+            moment = max([round(time.time() * 1000), *(m + 1 for m in self.earlier(song["id"]))])
+            place = self._aside(song["id"]) / str(moment)
+            place.mkdir(parents=True)
+        if mark:
+            (place / mark).touch()
         for name in companions:
             if (folder / name).is_file():
                 shutil.copyfile(folder / name, place / name)
@@ -348,11 +356,21 @@ class Store:
         write(draft, song)
         swap(draft, place / SONG)  # last, because a version without it does not count
 
+    def set_lyrics_aside(self, song_id: str) -> None:
+        """Keeps the lyrics as they are now, if there are any."""
+        if self.lyrics(song_id).get("lines"):
+            self.set_aside(self.load(song_id), LYRICS, mark=WORDS)
+
     def bring_back(self, song_id: str, moment: int, *companions: str) -> None:
         """Puts a version set aside in place of the current one, which is set aside in turn. The song keeps its name and its cover, and its lyrics unless that version has its own."""
         now, then = self.load(song_id), self.load_earlier(song_id, moment)
         folder, place = self.folder(song_id), self._aside(song_id) / str(moment)
         lyrics = place / LYRICS
+        if (place / WORDS).is_file():
+            self.set_lyrics_aside(song_id)
+            self.save_lyrics(song_id, json.loads(lyrics.read_text("utf-8")))
+            shutil.rmtree(place)
+            return
         self.set_aside(now, *companions, *([LYRICS] if lyrics.is_file() else []))
         for name in companions:
             if (place / name).is_file():

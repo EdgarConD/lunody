@@ -515,19 +515,28 @@ dialog .note { margin: 0; color: var(--soft); font-size: 0.95rem; }
 .options .panel button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .option { display: grid; grid-template-columns: 7.6rem minmax(0, 1fr); align-items: center; gap: 0.8rem; min-height: 2.75rem; }
 .option > span { color: var(--soft); line-height: 1.15; }
-.option > div > :is(button, select, input) { width: 100%; margin: 0; }
+.option > span small { display: block; font-size: 0.85rem; }
+.option > div { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.option > div > :is(button, select, input, .segments, .legend, .check) { flex: 1 1 0; width: 100%; min-width: 0; margin: 0; }
+.option > div > .only { flex: none; width: 2.8rem; padding-inline: 0; }
+.icon { display: block; width: 1.5rem; margin: 0 auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon .solid { fill: currentColor; fill-rule: evenodd; }
 .option input[type="range"] { display: block; height: 2rem; }
 .option .legend { gap: 0; font-size: 0.95rem; line-height: 1.3; }
-.option .check { align-items: flex-start; gap: 0.6rem; font-size: 0.95rem; line-height: 1.3; }
-.option .check input { flex: none; margin: 0.1rem 0 0; }
+.option .check { align-items: center; gap: 0.6rem; font-size: 0.95rem; line-height: 1.3; }
+.option .check input { flex: none; margin: 0; }
 .option select:disabled { opacity: 0.45; }
 .options .note { display: grid; align-content: center; height: 2.75rem; margin: 0; color: var(--soft); font-size: 0.95rem; line-height: 1.25; }
-.options .export { grid-column: 1 / -1; }
-.help { margin-top: 0.6rem; }
+.more-options { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+.more-options summary { width: max-content; padding: 0.7rem 0 0; font-weight: 650; cursor: pointer; }
+.more-options > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 0.3rem 2.4rem; padding-top: 0.5rem; }
+.more-options > div > button { justify-self: start; }
 .formats { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-top: 0.3rem; }
 .formats button { min-width: 6rem; }
 .formats .check { margin-inline: 0.2rem; }
 .segments { display: flex; }
+.segments button svg:not(.icon) { width: 1.4rem; margin-right: 0.4rem; vertical-align: -0.32rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.segments ellipse { fill: currentColor; stroke: none; }
 .segments button { flex: 1 1 auto; min-width: 0; padding-inline: 0.5rem; white-space: nowrap; border-radius: 0; margin-left: -1px; }
 .segments button:first-child { margin-left: 0; border-radius: 4px 0 0 4px; }
 .segments button:last-child { border-radius: 0 4px 4px 0; }
@@ -639,6 +648,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .wants input { width: 1.2rem; height: 1.2rem; margin: 0; accent-color: var(--accent); }
 .wants span, .wants small { color: var(--soft); }
 .wants small { grid-column: 2 / -1; font-size: 0.95rem; line-height: 1.35; }
+.wants + select { margin-bottom: 1rem; }
 
 .legend { display: grid; gap: 0.2rem; margin: 0; }
 .legend b { font-weight: 650; }

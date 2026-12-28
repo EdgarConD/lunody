@@ -3,16 +3,6 @@ import { chooseTongue, tagOf, TONGUES, tr, useTongue, type Tongue } from "./tran
 
 const names = Object.entries(TONGUES) as [Tongue, string][];
 
-/** The same choice in one line, inside another menu. */
-export function LanguageChoice() {
-  const now = useTongue();
-  return (
-    <div className="segments" role="group" aria-label={tr("Idioma")}>
-      {names.map(([one, name]) => <button key={one} lang={tagOf(one)} aria-pressed={one === now} onClick={() => chooseTongue(one)}>{name}</button>)}
-    </div>
-  );
-}
-
 export function Language() {
   const now = useTongue();
   return (

@@ -29,7 +29,7 @@ README 和这些指南有西班牙语、英语和中文三个版本。修改其�
 
 ## 歌曲、队列和链接
 
-- 每首歌是一个文件夹，包含 `song.json`、录音、封面（`cover.jpg`）；如果重新识别过，以前的和弦谱在 `earlier/` 中。歌曲库的路由在 `chordmaker/library.py`。
+- 每首歌是一个文件夹，包含 `song.json`、录音、封面（`cover.jpg`）；如果重新识别过，以前的版本在 `earlier/` 中；带有 `words` 标记的只保存歌词。歌曲库的路由在 `chordmaker/library.py`。
 - 歌曲文件夹在窗口中选择；`chordmaker/place.py` 记住它的位置，`moving.py` 负责复制。只属于这台电脑的内容留在默认文件夹：模型、证书，以及 `written/`（这台电脑最后写入的每首歌）。
 - 云盘会保留最后到达的版本，并可能悄悄丢弃另一个。因此 `song.json` 和 `lyrics.json` 在 `hands` 中记录每台电脑写过多少次。如果文件夹中的版本没有包含这台电脑最后的修改，`store.py` 会把这台电脑的版本存入 `earlier/`，并加上 `crossed` 标记（`chordmaker/memory.py`）。请始终通过 `Store` 读写这两个文件。
 - 队列在 `chordmaker/work.py`，`GET /api/work` 会把它和正在处理的歌词一起返回。页面尚未发送的文件只有页面自己知道（`frontend/src/adding.ts`）；`frontend/src/work.ts` 把两个列表合在一起。

@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { bringBack, changeCover, deleteSong, describeSong, getEarlier, lookedAt, removeCover, type Earlier, type SongSummary } from "./api";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { bringBack, changeCover, deleteSong, describeSong, getEarlier, getLyrics, lookedAt, removeCover, type Earlier, type SongSummary } from "./api";
 import { Cover } from "./Cover";
 import { Dialog } from "./Dialog";
 import { shortTitle } from "./library";
-import { joined, plural, tongue, tr } from "./translate";
+import { sizeOf, type Lyrics } from "./lyrics";
+import { SongLanguage } from "./LyricsRow";
+import { joined, plural, tongue, tr, type Text } from "./translate";
+import type { Kind, Part } from "./work";
 
 interface Props { song: SongSummary; close: () => void }
 /** `done` runs after the change is saved, to show it. */
@@ -77,20 +80,52 @@ export function EditDetails({ song, close, done }: Changing) {
   );
 }
 
-export function ConfirmRedetect({ song, close, start }: Props & { start: () => void }) {
+/** What to find again in a song, and in what language it is sung if it is known. */
+export interface Again { parts: Kind[]; language: string | null }
+
+/** Each part can be found again on its own, because each one replaces something else. */
+export function ChooseRedetect({ song, parts, close, start }: Props & { parts: Part[]; start: (again: Again) => void }) {
+  const [chosen, setChosen] = useState<Kind[]>([]);
+  const [lyrics, setLyrics] = useState<Lyrics | null>(null);
+  const [language, setLanguage] = useState("");
+  useEffect(() => {
+    getLyrics(song.id).then((found) => { setLyrics(found); setLanguage(found.language ?? ""); }, () => undefined);
+  }, [song.id]);
+  const missing = lyrics ? lyrics.models.placer.missing + lyrics.models.writer.missing : 0;
+  const replaced = tr(song.corrected ? "La hoja nueva los reemplaza, junto con tus cambios de compases, de tonalidad y de la versión jazz."
+    : song.corrected === 0 ? "La hoja nueva reemplaza a la actual, junto con tus cambios de compases, de tonalidad y de la versión jazz."
+      : "Si corregiste acordes, la hoja nueva los reemplaza, junto con tus cambios de compases, de tonalidad y de la versión jazz.");
+  const about: Record<Kind, [name: Text, time: Text, what: ReactNode]> = {
+    chords: ["Acordes", "alrededor de 1 minuto", <>{song.corrected ? <><strong>{handMade(song.corrected)}</strong>{tr(" ")}</> : null}{replaced}</>],
+    voice: ["Voz", "unos segundos", tr(song.voice === "none" ? "Todavía no se ha sacado qué nota canta en cada momento." : "Vuelve a escuchar qué nota canta en cada momento.")],
+    lyrics: ["Letra", "de 1 a 3 minutos", joined(
+      tr(song.lyrics === "written" ? "La app la escribe otra vez y reemplaza la que pusiste o corregiste." : song.lyrics === "heard" ? "La app la escribe otra vez." : "La app la escribe al escuchar la voz."),
+      missing > 0 ? tr("Usa unos 3 GB de memoria mientras trabaja y antes descarga {size}, una sola vez.", { size: sizeOf(missing) }) : tr("Usa unos 3 GB de memoria mientras trabaja."),
+    )],
+  };
   return (
-    <Dialog title={tr("Volver a detectar los acordes")} close={close}>
+    <Dialog title={tr("¿Qué quieres volver a detectar?")} close={close}>
       <p className="about">{shortTitle(song)}</p>
-      <p>
-        {song.corrected ? <><strong>{handMade(song.corrected)}</strong>{" "}</> : null}
-        {tr(song.corrected ? "La hoja nueva los reemplaza, junto con tus cambios de compases, de tonalidad y de la versión jazz."
-          : song.corrected === 0 ? "La hoja nueva reemplaza a la actual, junto con tus cambios de compases, de tonalidad y de la versión jazz."
-            : "Si corregiste acordes, la hoja nueva los reemplaza, junto con tus cambios de compases, de tonalidad y de la versión jazz.")}
-      </p>
-      <p>{tr("La hoja que tienes ahora se guarda completa. Para recuperarla, elige \"Versiones anteriores\" en este mismo menú.")}</p>
-      <p>{tr("Tarda más o menos lo mismo que añadir la canción. Vale la pena si la añadiste con una versión anterior de Lunody; si no, saldrán los mismos acordes que detectó la primera vez.")}</p>
+      <div className="wants">
+        {parts.map(({ kind, state }) => {
+          const [name, time, what] = about[kind];
+          const busy = state === "working";
+          return (
+            <label key={kind}>
+              <input type="checkbox" checked={chosen.includes(kind)} disabled={busy} onChange={(e) => setChosen(e.target.checked ? [...chosen, kind] : chosen.filter((one) => one !== kind))} />
+              <b>{tr(name)}</b><span>{tr(busy ? "En proceso" : time)}</span>
+              <small>{what}</small>
+            </label>
+          );
+        })}
+      </div>
+      {chosen.includes("lyrics") && <SongLanguage chosen={language} choose={setLanguage} />}
+      <p className="note">{joined(
+        tr("La hoja y la letra que tienes ahora se guardan. Para recuperarlas, elige \"Versiones anteriores\" en este mismo menú."),
+        tr("Vale la pena si añadiste la canción con una versión anterior de Lunody; si no, los acordes y la voz saldrán iguales."),
+      )}</p>
       <div className="confirm">
-        <button className="primary" onClick={start}>{tr("Guardar la actual y detectar")}</button>
+        <button className="primary" disabled={!chosen.length} onClick={() => start({ parts: chosen, language: language || null })}>{tr("Volver a detectar")}</button>
         <button data-safe onClick={close}>{tr("Cancelar")}</button>
       </div>
     </Dialog>
@@ -111,11 +146,11 @@ export function EarlierVersions({ song, close, done }: Changing) {
     <Dialog title={tr("Versiones anteriores")} close={leave}>
       <p className="about">{shortTitle(song)}</p>
       {crossed && <p>{tr("Esta canción se corrigió en dos computadoras antes de que la nube las pusiera al día. Quedó la que llegó al final, y la otra está aquí completa.")}</p>}
-      <p>{tr("Son las hojas que tenías cada vez que se reemplazaron los acordes. Al recuperar una, la actual pasa a esta lista.")}</p>
+      <p>{tr("Son las hojas y las letras que tenías cada vez que se reemplazaron. Al recuperar una, la actual pasa a esta lista.")}</p>
       <ul className="versions-kept">
-        {versions?.map(({ moment, corrected, crossed }) => (
+        {versions?.map(({ moment, corrected, crossed, words }) => (
           <li key={moment}>
-            <span><b>{tr(crossed ? "Corregida a la vez, el {date}" : "Hasta el {date}", { date: moments().format(moment) })}</b>{corrected === null ? "" : corrected ? withCorrected(corrected) : tr("Sin acordes corregidos")}</span>
+            <span><b>{tr(crossed ? "Corregida a la vez, el {date}" : "Hasta el {date}", { date: moments().format(moment) })}</b>{words ? tr("Solo la letra") : corrected === null ? "" : corrected ? withCorrected(corrected) : tr("Sin acordes corregidos")}</span>
             <button disabled={busy} onClick={() => void run(() => bringBack(song.id, moment), done)}>{tr("Recuperar")}</button>
           </li>
         ))}
