@@ -1,7 +1,10 @@
+import { useRef, type Ref } from "react";
+import { RANK, useTurn } from "./turn";
+
 /** The rabbit of the app, in a box of 64 by 64. pdf.py, tools/icon.py and the programs that open the app draw the same one. */
-export function Rabbit() {
+function Rabbit({ ref }: { ref: Ref<SVGSVGElement> }) {
   return (
-    <svg viewBox="0 0 64 64" aria-hidden="true">
+    <svg ref={ref} viewBox="0 0 64 64" aria-hidden="true">
       {[22, 42].map((x) => (
         <g key={x} transform={`rotate(${x < 32 ? -9 : 9} ${x} 40)`}>
           <rect className="fur" x={x < 32 ? 15.5 : 34.5} y="4" width="14" height="38" rx="7" />
@@ -18,7 +21,9 @@ export function Rabbit() {
   );
 }
 
-/** The name and its mark. */
+/** The name and its mark, while the rabbit is not busy in another place. */
 export function Brand() {
-  return <p><Rabbit />lunody</p>;
+  const drawing = useRef<SVGSVGElement>(null);
+  const home = useTurn(RANK.header, drawing, true);
+  return <p><span className="nest">{home && <Rabbit ref={drawing} />}</span>lunody</p>;
 }

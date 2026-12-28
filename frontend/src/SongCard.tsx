@@ -7,6 +7,7 @@ import { clock, shortTitle } from "./library";
 import { Menu } from "./Menu";
 import { keyName } from "./music";
 import { tr, type Text } from "./translate";
+import { RANK } from "./turn";
 import { singsWords, type Part } from "./work";
 
 export type Action = "details" | "redetect" | "earlier" | "delete";
@@ -70,7 +71,7 @@ export function SongCard({ song, parts, fresh, hops, ask, fail }: Props) {
       <div className="frame">
         <Cover song={song} />
         {song.listening && <div className="staff" aria-hidden="true"><i /><i /><i /><i /></div>}
-        {hops && <Bunny mood="hops" />}
+        {hops && <Bunny mood="hops" rank={RANK.card} />}
       </div>
       <h3 title={song.title}>{song.listening ? title : <a href={`#${song.id}`}>{title}</a>}</h3>
       {!song.listening && (

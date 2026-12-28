@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Badge } from "./Badge";
-import { Bunny } from "./Bunny";
+import { Bunny, moodFor } from "./Bunny";
 import { plural, tr } from "./translate";
 import type { Item } from "./work";
 
@@ -32,7 +32,7 @@ export function WorkList({ items, cancel: end, cancelFiles }: Props) {
       <ul>
         {shown.map((one) => (
           <li key={one.id} className={one.waits ? "waits" : ""}>
-            {one.waits ? <Badge kind={one.kind} state="none" /> : <Bunny mood={one.kind === "chords" ? "plays" : "listens"} />}
+            {one.waits ? <Badge kind={one.kind} state="none" /> : <Bunny hops mood={moodFor(one)} instead={<Badge kind={one.kind} state="working" />} />}
             <div>
               <b>{one.song ? <a href={`#${one.song}`}>{one.name}</a> : one.name}</b>
               <span>{one.says}</span>

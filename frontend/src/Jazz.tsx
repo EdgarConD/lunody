@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { Bunny } from "./Bunny";
 import { Dialog } from "./Dialog";
 import { chordName, chosen, jazzChords, keyAt, lastAtOrBefore, pulseName, secondsAt, type Answer, type Bar, type Chord, type KeyChange, type Level, type Option, type Choice, type JazzEdit, type Plan } from "./music";
 import { Sign, Star } from "./Sign";
@@ -78,7 +80,10 @@ interface Props {
   onGo: (beat: number) => void; onChoose: (kept: number[], picks: Choice[], edits: JazzEdit[]) => void;
 }
 
-/** The place that rules on a beat: what it can become, and what to expect from the chosen option. What the person wrote there themselves goes first. */
+/** Where the box has little room, what opens would stay below. */
+const intoView = (opened: HTMLElement | null) => opened?.scrollIntoView({ block: "nearest" });
+
+/** The place that rules on a beat: what it can become, and, behind the star, what to expect from the chosen option. What the person wrote there themselves goes first. */
 export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, edits, onGo, onChoose }: Props) {
   const key = keyAt(keys, beat);
   const placeAt = (b: number) => plan.changes.filter((c) => c.beat <= b && b < c.end).pop();
@@ -91,6 +96,9 @@ export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, e
   const end = place?.end ?? proposed.find((c) => c.beat > beat)?.beat ?? beats.length;
   const mine = edits.filter((e) => e.beat >= at && e.beat < end && placeAt(e.beat) === place);
   const use = place && !mine.length && !kept.includes(place.beat) ? chosen(place, picks) : null;
+  // The explanation is of what sounds here. Where the original was kept, or something of one's own, it is of the first proposal, by its name.
+  const about = use ?? place?.options[0];
+  const [explained, setExplained] = useState(false);
   // An idea comes on top of what the other places made of this chord, so the way back is to that.
   const rest = !place ? proposed : place.optional ? jazzChords(plan, [...kept, place.beat], picks) : plan.base;
   const without = rest[lastAtOrBefore(rest, at, (c) => c.beat)];
@@ -121,42 +129,45 @@ export function Proposal({ beat, plan, chords, keys, beats, bars, kept, picks, e
 
   return (
     <div className="proposal">
+      {place && <div className="idea" key={place.beat}><Bunny mood="peeks" /></div>}
       <p className="where">
         <b>{tr("Compás {bar}, {pulse}", { bar: spot(beat).number, pulse: spot(beat).pulse })}</b>
-        {joined(
-          tr(place?.optional ? "Aquí no hace falta cambiar nada; son ideas por si quieres probar." : place ? "Toca una propuesta para oírla y usarla, o pon tu propio acorde." : "En este nivel no hay propuestas aquí, pero puedes poner tu propio acorde."),
-          tr("Solo cambia la versión jazz."),
-          original.doubtful && tr("El original está por revisar: confírmalo en Original, porque la propuesta parte de él."),
+        {near.length > 0 && (
+          <span className="near">
+            {tr("En este acorde también:")}
+            {near.map((c) => <button key={c.beat} onClick={() => onGo(c.beat)}>{spot(c.beat).number !== spot(at).number ? tr("compás {bar}, {pulse}", { bar: spot(c.beat).number, pulse: spot(c.beat).pulse }) : spot(c.beat).pulse}</button>)}
+          </span>
         )}
+        {!place && <span>{tr("En este nivel no hay propuestas aquí, pero puedes poner tu propio acorde.")}</span>}
+        {place && original.doubtful && <span><Sign of="?" /> {tr("El original está por revisar: confírmalo en Original, porque la propuesta parte de él.")}</span>}
       </p>
       {(place || mine.length > 0) && (
-        <>
-          <div className="row" role="group" aria-label={tr("Propuestas para este lugar")}>
-            <span className="kind">{tr("Jazz")}</span>
-            {mine.length > 0 && <button aria-pressed="true" onClick={() => listen(at, end, chords.filter((c) => c.beat >= at && c.beat < end))}>{mine.map((e) => (e.chord ? chordName(e.chord, key) : tr("sin acorde"))).join(" – ")} <small>{tr("tuyo")}</small></button>}
-            <button aria-pressed={!use && !mine.length} onClick={() => choose(null)}>{chordName(without, key)} <small>{tr(!place ? "como estaba" : place.optional ? "sin cambiar" : "original")}</small></button>
-            {place?.options.map((option, i) => (
-              <button key={option.id} aria-pressed={option === use} className={option.clash ? "rubs" : ""} onClick={() => choose(option)}>
-                {names(option.chords)}{i === 0 && !place.optional && place.options.length > 1 && <small> {tr("recomendado")}{option.clash && tr(", ").trimEnd()}</small>}{option.clash && <small> <Sign of="!" /> {tr("puede chocar")}</small>}
-              </button>
-            ))}
-          </div>
-          {use ? (
-            <dl>
-              <div><dt>{tr("Por qué")}</dt><dd>{use.why}</dd></div>
-              {use.voice && <div><dt>{tr("Con la voz")}</dt><dd>{use.clash && <strong>{use.clash.text}{tr(" ")}</strong>}{use.voice}</dd></div>}
-              {use.link && <div><dt>{tr("Cómo enlaza")}</dt><dd>{use.link}</dd></div>}
-              <div><dt>{tr("Qué se oye")}</dt><dd>{use.effect}</dd></div>
-              {use.limits && <div><dt>{tr("Ten en cuenta")}</dt><dd>{use.limits}</dd></div>}
-            </dl>
-          ) : place && !place.optional && !mine.length && <p className="where">{tr("Aquí suena el acorde original de la canción.")}</p>}
-        </>
+        <div className="row" role="group" aria-label={tr("Propuestas para este lugar")}>
+          {mine.length > 0 && <button aria-pressed="true" onClick={() => listen(at, end, chords.filter((c) => c.beat >= at && c.beat < end))}>{mine.map((e) => (e.chord ? chordName(e.chord, key) : tr("sin acorde"))).join(" – ")} <small>{tr("tuyo")}</small></button>}
+          <button aria-pressed={!use && !mine.length} onClick={() => choose(null)}>{chordName(without, key)} <small>{tr(!place ? "como estaba" : place.optional ? "sin cambiar" : "original")}</small></button>
+          {place?.options.map((option, i) => (
+            <button key={option.id} aria-pressed={option === use} className={option.clash ? "rubs" : ""} onClick={() => choose(option)}>
+              {names(option.chords)}{i === 0 && !place.optional && place.options.length > 1 && <small> {tr("recomendado")}{option.clash && tr(", ").trimEnd()}</small>}{option.clash && <small> <Sign of="!" /> {tr("puede chocar")}</small>}
+            </button>
+          ))}
+          {place && <button className="reasons" aria-expanded={explained} title={tr("Por qué se propone")} onClick={() => setExplained(!explained)}><Star /> {tr("Análisis")}</button>}
+        </div>
       )}
-      {near.length > 0 && (
-        <p className="near">
-          {tr("En este acorde también:")}
-          {near.map((c) => <button key={c.beat} onClick={() => onGo(c.beat)}>{spot(c.beat).number !== spot(at).number ? tr("compás {bar}, {pulse}", { bar: spot(c.beat).number, pulse: spot(c.beat).pulse }) : spot(c.beat).pulse}</button>)}
-        </p>
+      {about && explained && (
+        <div className="logic" ref={intoView}>
+          <p>{joined(
+            tr(place?.optional ? "Aquí no hace falta cambiar nada; son ideas por si quieres probar." : "Toca una propuesta para oírla y usarla, o pon tu propio acorde."),
+            tr("Solo cambia la versión jazz."),
+          )}</p>
+          {!use && <h3>{names(about.chords)}</h3>}
+          <dl>
+            <div><dt>{tr("Por qué")}</dt><dd>{about.why}</dd></div>
+            {about.voice && <div><dt>{tr("Con la voz")}</dt><dd>{about.clash && <strong>{about.clash.text}{tr(" ")}</strong>}{about.voice}</dd></div>}
+            {about.link && <div><dt>{tr("Cómo enlaza")}</dt><dd>{about.link}</dd></div>}
+            <div><dt>{tr("Qué se oye")}</dt><dd>{about.effect}</dd></div>
+            {about.limits && <div><dt>{tr("Ten en cuenta")}</dt><dd>{about.limits}</dd></div>}
+          </dl>
+        </div>
       )}
     </div>
   );

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Conflict, getExport, getMelody, getMidi, getOptions, mediaUrl } from "./api";
-import { Bunny } from "./Bunny";
 import { Drawing } from "./Badge";
 import { Diagrams, INSTRUMENTS, savedInstrument, type Instrument } from "./Diagrams";
 import { Editor } from "./Editor";
@@ -400,7 +399,6 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
   }
 
   /** The place with proposals that is open. The rabbit looks out once in each. */
-  const idea = selected !== null && jazz && plan ? plan.changes.findLast((c) => c.beat <= selected && selected < c.end) : undefined;
   const preparing = jazz && !plan && !noPlan && (status === "saved" || status === "saving");
   const sheet = look === "chords";
   // With the drawings in the bars, there is no need for another one above.
@@ -595,7 +593,6 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
 
       {selected !== null && (
         <div className="desk">
-          {idea && <div className="idea" key={idea.beat}><Bunny mood="peeks" /></div>}
           {jazz && plan && (
             <Editor key={`jazz ${selected} ${transpose}`} songId={song.id} transpose={transpose} beats={beats.length} beat={selected} chords={shown} keys={chart.keys}
               onChange={writeJazz} onPut={(...added) => writeJazz(added.reduce(putChord, shown))} onSplit={() => select(selected + 0.5)} onClose={() => setSelected(null)}>

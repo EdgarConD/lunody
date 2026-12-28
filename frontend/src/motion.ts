@@ -32,13 +32,18 @@ function stillOf(page: HTMLElement) {
   return still;
 }
 
-/** From the library to a song, or back: one page fades into the other and nothing moves. A still copy of the page that goes is over the one that comes, which can be used at once. `top` is how far down the new page starts. */
-export function travel(update: () => void, top: number) {
+/** Milliseconds until the entrance to a song covers the whole page. */
+const COVERED = 320;
+
+/** From the library to a song, or back: one page fades into the other and nothing moves. A still copy of the page that goes is over the one that comes, which can be used at once.
+ * `top` is how far down the new page starts. With an `entrance`, which is drawn over all of it, the copy stays until it is covered, without the rabbit, which is in the entrance. */
+export function travel(update: () => void, top: number, entrance = false) {
   document.querySelector(".gone")?.remove();
   const old = calm() || document.hidden ? null : pageNow();
   const gone = document.createElement("div");
   const down = scrollY;
   if (old) gone.append(stillOf(old));
+  if (entrance) gone.querySelectorAll<SVGElement>(".nest svg, .bunny").forEach((one) => { one.style.visibility = "hidden"; });
   travelling = true;
   try { flushSync(update); } finally { travelling = false; }
   scrollTo(0, top);
@@ -49,7 +54,17 @@ export function travel(update: () => void, top: number) {
   gone.inert = true;
   document.body.append(gone);
   gone.scrollTop = down;
-  gone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: "ease-in-out", fill: "forwards" }).finished.then(() => gone.remove(), () => undefined);
+  gone.animate([{ opacity: 1 }, { opacity: 0 }], { duration: entrance ? 1 : 260, delay: entrance ? COVERED : 0, easing: "ease-in-out", fill: "forwards" }).finished.then(() => gone.remove(), () => undefined);
+}
+
+/** The rabbit goes in one hop from where it was to where it is now. */
+export function hopFrom(before: DOMRect, drawing: SVGSVGElement | null) {
+  if (!drawing || calm() || travelling) return;
+  const now = drawing.getBoundingClientRect();
+  if (![before, now].every((box) => box.width > 0 && box.bottom > 0 && box.top < innerHeight)) return;
+  const [x, y, size] = [before.left - now.left, before.top - now.top, before.width / now.width];
+  const at = (part: number, up = 0) => ({ transform: `translate(${x * part}px, ${y * part - up}px) scale(${1 + (size - 1) * part})`, transformOrigin: "0 0" });
+  drawing.animate([at(1), { ...at(0.45, 28), offset: 0.5 }, at(0)], { duration: 560, easing: "ease-in-out" });
 }
 
 interface Spot { left: number; top: number; width: number }
@@ -125,10 +140,31 @@ export function useFold(box: RefObject<HTMLElement | null>, away: boolean) {
   }, [box, away]);
 }
 
-/** The panel to correct a chord comes up from the edge, only when it was not there: from one chord to another it stays. */
+/** The panel to correct a chord comes up from the edge, only when it was not there: from one chord to another it stays. It goes back down the same way, already of no use. */
 export function useRise(page: RefObject<HTMLElement | null>, open: boolean) {
+  const last = useRef<HTMLElement | null>(null);
+  const going = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
-    if (open && !calm()) play(page.current?.querySelector(".desk"), { transform: "translateY(100%)" }, 0, 260);
+    const gone = last.current;
+    last.current = page.current!.querySelector<HTMLElement>(".desk:not(.leaving)");
+    if (calm()) return;
+    if (last.current) {
+      // Opened again while it goes down, it comes back from there.
+      const from = going.current ? getComputedStyle(going.current).transform : "translateY(100%)";
+      going.current?.remove();
+      play(last.current, { transform: from }, 0, 260);
+    } else if (gone) {
+      // React has just taken it out of the page. What is left of it is only to look at.
+      gone.classList.add("leaving");
+      gone.inert = true;
+      page.current!.append(gone);
+      going.current = gone;
+      const leave = () => {
+        gone.remove();
+        if (going.current === gone) going.current = null;
+      };
+      gone.animate([{}, { transform: "translateY(100%)" }], { duration: 240, easing: "cubic-bezier(0.4, 0, 0.9, 0.6)", fill: "forwards" }).finished.then(leave, leave);
+    }
   }, [page, open]);
 }
 

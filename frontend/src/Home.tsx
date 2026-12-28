@@ -4,7 +4,7 @@ import { choose, dropped, fromFile, fromLink, queue, savedWants, saveWants, type
 import { askForMelody, dropTask, getAddresses, getPlace, getWork, hearLyrics, listSongs, lookForCovers, redetect, stopLyrics, type Place, type SongSummary } from "./api";
 import { Appearance } from "./Appearance";
 import { Brand } from "./Brand";
-import { Bunny } from "./Bunny";
+import { Bunny, moodFor } from "./Bunny";
 import { Language } from "./Language";
 import { COLUMNS, matches, ordered, ORDERS, savedChoice, saveChoice, VIEWS, type Order, type View } from "./library";
 import { Models } from "./Models";
@@ -14,6 +14,7 @@ import { Failed, Report } from "./Report";
 import { ChooseRedetect, ConfirmDelete, EarlierVersions, EditDetails, type Again } from "./SongActions";
 import { SongCard, type Action } from "./SongCard";
 import { tr, type Text } from "./translate";
+import { RANK, useIdle } from "./turn";
 import { useWork } from "./useWork";
 import { WhatToGet } from "./WhatToGet";
 import { partsOf, queued, type Item } from "./work";
@@ -26,8 +27,22 @@ const ICONS: Record<View, string> = { cards: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H
 /** The songs as they were last seen, to show them at once on coming back from one. */
 let seen: SongSummary[] | null = null;
 
+/** What the library says of a song. */
+export const inLibrary = (id: string) => seen?.find((song) => song.id === id);
+
+/** Milliseconds without touching anything until the rabbit shows where to start. */
+const QUIET = 3500;
+/** What the rabbit takes to hop on a cover. */
+const HOPS = 1500;
+
 /** The address of the list of models and credits, which the program for Windows opens. */
 export const MODELS = "#models";
+
+/** The rabbit that receives whoever has no songs yet, with the name of the app. If nothing happens, it turns to the buttons. */
+function Host({ busy }: { busy: Item | undefined }) {
+  const idle = useIdle(QUIET);
+  return <div className="host"><Bunny mood={busy ? moodFor(busy) : "greets"} turned={idle && !busy && !calm()} rank={RANK.host} hops /><p>lunody</p></div>;
+}
 
 export function Home({ notice }: { notice: string }) {
   const [songs, setSongs] = useState(seen);
@@ -59,6 +74,11 @@ export function Home({ notice }: { notice: string }) {
   const refresh = useCallback(() => listSongs().then(setSongs, fail), [fail]);
 
   useEffect(() => { seen = songs; }, [songs]);
+  useEffect(() => {
+    if (!arrived.length) return;
+    const back = setTimeout(() => setArrived([]), HOPS);
+    return () => clearTimeout(back);
+  }, [arrived]);
   useShelf(list, songs && songs.filter((s) => !s.listening).map((s) => s.id), view, setArrived);
   useEffect(() => {
     getAddresses().then(setAddresses, () => undefined);
@@ -189,7 +209,6 @@ export function Home({ notice }: { notice: string }) {
   };
   const drop = (
     <div className={`drop${over ? " over" : ""}`}>
-      <div className="staff" aria-hidden="true"><i /><i /><i /><i /></div>
       <button className="primary" onClick={() => input.current?.click()}>{tr("Elegir archivos")}</button>
       <p className="other">
         {"webkitdirectory" in HTMLInputElement.prototype && <button onClick={() => folder.current?.click()}>{tr("Carpeta")}</button>}
@@ -242,10 +261,14 @@ export function Home({ notice }: { notice: string }) {
     return (
       <main className="home" {...dropping}>
         <section className="open">
-          <div className="brand"><Brand />{corner}</div>
-          <h1>{tr("Abre una canción y toca sus acordes")}</h1>
-          {(songs || error) && drop}
-          {songs && !items.length && <div className="hello"><Bunny mood="greets" /><p>{tr("Del oído a las manos.")}</p></div>}
+          {corner}
+          <div className="welcome">
+            <div className="pitch">
+              <h1>{tr("Abre una canción y toca sus acordes")}</h1>
+              <p>{tr("Del oído a las manos.")}</p>
+            </div>
+            {(songs || error) && <div className="hello"><Host busy={items.find((one) => !one.waits)} />{drop}</div>}
+          </div>
           {network}
           {answered}
           {problem}
@@ -300,7 +323,7 @@ export function Home({ notice }: { notice: string }) {
             </li>
           )}
           {shown.map((s) => (
-            <SongCard key={s.id} song={s} parts={partsOf(s, tasks)} fresh={fresh.includes(s.id)} hops={arrived.includes(s.id)} ask={(action) => { setError(""); setAsked({ id: s.id, action }); }} fail={setError} />
+            <SongCard key={s.id} song={s} parts={partsOf(s, tasks)} fresh={fresh.includes(s.id)} hops={songs.length > 1 && arrived.includes(s.id)} ask={(action) => { setError(""); setAsked({ id: s.id, action }); }} fail={setError} />
           ))}
         </ul>
         {shown.length === 0 && <p className="none">{tr("Ninguna canción coincide con \"{search}\".", { search: search.trim() })} <button onClick={() => setSearch("")}>{tr("Ver todas")}</button></p>}

@@ -35,6 +35,19 @@
   --on-amber: #161a00;
   --rec: #ff3b4e; /* the lamp of the microphone, lit */
   --hollow: #55554f; /* the ears of the rabbit, without color */
+  --moonlit: #fbf8ef; /* the rabbit before the moon, and what it wears */
+  --night-ink: #141414;
+  --night: #1d1d1c; /* what comes over the page on the way to a song, and the colors of what each artist brings */
+  --show-brown: #7a4a2a;
+  --show-red: #e8413c;
+  --show-orange: #f58a2c;
+  --show-yellow: #ffcb2e;
+  --show-green: #4fb557;
+  --show-blue: #3d8fe0;
+  --show-violet: #8b5bc9;
+  --show-pink: #f7a3b8;
+  --show-gray: #4a4945;
+  --show-glass: #2c3338;
   --shadow: #00000080;
 }
 /* The beat that sounds is a deep lime here, because long names run over it and out of it and must be read on both sides. */
@@ -94,24 +107,29 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 
 /* Home, before the first song */
 .open { min-height: 100vh; background: var(--petrol); color: var(--on-petrol); padding: 1.5rem max(1.5rem, calc(50vw - 34rem)) 3.5rem; }
-.brand { display: flex; align-items: center; justify-content: space-between; margin: 0 0 3rem; }
 .corner { display: flex; gap: 0.5rem; }
-.brand p, .shelf p { display: flex; align-items: center; gap: 0.55rem; margin: 0; font: 600 1.6rem/1 "Lunody", sans-serif; white-space: nowrap; }
-.brand svg, .shelf p svg { flex: none; width: 2.1rem; height: 2.1rem; }
+.open .corner { justify-content: flex-end; margin: 0 0 clamp(2rem, 13vh, 9rem); }
+.shelf p { display: flex; align-items: center; gap: 0.55rem; margin: 0; font: 600 1.6rem/1 "Lunody", sans-serif; white-space: nowrap; }
+.nest { flex: none; width: 2.1rem; height: 2.1rem; }
+.nest:empty { width: 0; margin-right: -0.55rem; } /* the rabbit is in another place */
+.nest svg { display: block; width: 2.1rem; height: 2.1rem; overflow: visible; }
 .fur { fill: var(--on-petrol); }
 .inner { fill: var(--amber); }
 .face { fill: var(--petrol); stroke: var(--petrol); }
-.open h1 { margin: 0 0 2rem; max-width: 14ch; font-size: clamp(2.6rem, 7vw, 5rem); line-height: 0.98; font-weight: 800; font-stretch: 75%; letter-spacing: -0.01em; }
-.drop { position: relative; display: grid; justify-items: start; align-content: center; gap: 0.6rem; min-height: 11rem; padding: 1.5rem; }
+.welcome { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2.5rem 3rem; }
+.pitch p { margin: 0; color: var(--petrol-light); font-size: 1.4rem; }
+.open h1 { margin: 0 0 1.4rem; max-width: 14ch; font-size: clamp(2.6rem, 7vw, 5rem); line-height: 0.98; font-weight: 800; font-stretch: 75%; letter-spacing: -0.01em; }
+.drop { display: grid; align-content: center; gap: 0.6rem; }
 .drop p { margin: 0; max-width: 24rem; }
 .drop b { overflow-wrap: anywhere; }
-.drop > :not(.staff) { position: relative; }
 .open .drop .primary { font-size: 1.15rem; padding: 0.7rem 1.3rem; }
-.drop .other { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.drop .other { display: grid; gap: 0.6rem; }
+.open .drop .or { color: var(--petrol-light); text-align: center; }
 .drop button:not(.primary) { background: var(--petrol); }
-.staff { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); border-right: 3px solid var(--petrol-light); }
-.staff i { border-left: 3px solid var(--petrol-light); }
-.over .staff { background: var(--petrol-dark); }
+.drop.over { outline: 2px dashed var(--amber); outline-offset: 0.6rem; border-radius: 4px; }
+.add .drop.over { outline-offset: -0.5rem; }
+.staff { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.staff i + i { border-left: 3px solid var(--petrol-light); }
 .listening .staff i { animation: count 2s steps(1) infinite; }
 .listening .staff i:nth-child(2) { animation-delay: 0.5s; }
 .listening .staff i:nth-child(3) { animation-delay: 1s; }
@@ -194,13 +212,9 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 }
 .add .drop button { white-space: normal; text-wrap: balance; line-height: 1.2; }
 .add .drop, .add .drop p { color: var(--on-petrol); }
-.add .other { display: grid; gap: 0.4rem; }
+.add .other { gap: 0.4rem; }
 .rows .add .other { grid-auto-flow: column; }
 .add .other button { padding-inline: 0.6rem; }
-.add .staff { border-right: 0; opacity: 0.45; }
-.add .staff i:first-child { border-left: 0; }
-.add .staff i { border-left-width: 2px; }
-.listening .staff { border-right: 0; }
 .views { display: flex; align-self: center; }
 .views button { display: grid; place-items: center; padding: 0.35rem 0.55rem; border-color: var(--soft); }
 .views button:first-child { border-radius: 4px 0 0 4px; border-right: 0; }
@@ -727,18 +741,23 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .doubt { margin: 0 0 0 0.6rem; }
 .close { margin-left: auto; }
 .hint { flex-basis: 100%; margin: 0; color: var(--berry); }
-.proposal { margin-bottom: 0.7rem; }
-.proposal .where { margin: 0.2rem 0 0; }
-.proposal .where b { font-size: 1.15rem; font-stretch: 80%; margin-right: 0.7rem; }
-.proposal .row { margin-top: 0.5rem; gap: 0.4rem; }
+/* The proposals, with the rabbit at their side. What explains them opens with the star. */
+.proposal { position: relative; margin-bottom: 0.7rem; padding-left: 3.7rem; }
+.where { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.9rem; min-height: 1.9rem; margin: 0; }
+.where b { font-size: 1.15rem; font-stretch: 80%; }
+.proposal .row { margin-top: 0.3rem; padding-left: 0; gap: 0.4rem; }
 .proposal .row button { padding: 0.35rem 0.7rem; font-size: 1.15rem; font-weight: 650; font-stretch: 85%; white-space: normal; }
 .proposal .row small { font-size: 0.8rem; font-weight: 450; font-stretch: 100%; }
 .proposal .rubs:not([aria-pressed="true"]) small:last-child, .proposal dd strong { color: var(--berry); }
-.proposal dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.5rem 1.6rem; margin: 0.7rem 0 0; }
-.proposal dt { font-weight: 650; }
-.proposal dd { margin: 0; }
-.proposal .near { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.7rem 0 0; }
-.proposal .near button { padding: 0.25rem 0.6rem; font-size: 0.95rem; }
+.proposal .row .reasons { display: inline-flex; align-items: center; gap: 0.45rem; border-color: transparent; font-size: 1rem; font-weight: 450; font-stretch: 100%; }
+.proposal .row .reasons[aria-expanded="true"] { border-color: var(--edge); }
+.logic { margin-top: 0.6rem; }
+.logic p, .logic h3 { margin: 0 0 0.4rem; }
+.logic dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.5rem 1.6rem; margin: 0; }
+.logic dt { font-weight: 650; }
+.logic dd { margin: 0; }
+.near { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.near button { padding: 0.15rem 0.6rem; font-size: 0.95rem; }
 .choices { display: grid; gap: 0.35rem; }
 .row { position: relative; display: flex; flex-wrap: wrap; gap: 0.3rem; padding-left: 3.7rem; }
 .kind { position: absolute; left: 0; padding: 0.3rem 0; }
@@ -779,18 +798,38 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
 .peeks .ear.right { transform: rotate(-9deg) scaleY(1.1); }
 .peeks .gaze { transform: translate(-1.5px, 2.2px); }
 .unheard:has(.bunny) { flex-wrap: nowrap; }
-.work .waits .badge { margin-inline: 0.8rem; } /* as wide as the rabbit of the others */
+.work li > .badge { margin-inline: 0.8rem; } /* as wide as the rabbit of the others */
 .voice .bunny, .unheard .bunny { width: 3.6rem; height: 3.6rem; margin-left: 0.6rem; }
 .missing .bunny { width: 8rem; height: 8rem; }
-.hello { display: grid; justify-items: center; gap: 0.8rem; margin-top: 2rem; }
-.hello .bunny { width: 10rem; height: 10rem; }
-.hello p { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
-@media (min-width: 900px) {
-  .open { position: relative; }
-  .hello { position: absolute; top: 5.5rem; right: max(1.5rem, calc(50vw - 34rem)); margin: 0; }
+.hello { display: flex; align-items: center; gap: 2rem; }
+.welcome + .network { margin-top: 2.4rem; }
+.host { display: grid; justify-items: center; gap: 0.5rem; }
+.host .bunny { width: 14rem; height: 14rem; }
+.host p { margin: 0; font: 600 2.4rem/1 "Lunody", sans-serif; }
+.front { transform-origin: 32px 45px; }
+/* It looks at the buttons, which are to its side. */
+.turned .body { transform: rotate(3deg); }
+.turned .front { transform: translate(7px, 1px) scaleX(0.92); }
+.turned .gaze { transform: translateX(1.2px); }
+.turned .ear.left { transform: rotate(9deg); }
+.turned .ear.right { transform: rotate(24deg); }
+@media (max-width: 960px) {
+  .welcome { grid-template-columns: minmax(0, 1fr); }
 }
-.idea { position: absolute; right: max(1rem, calc(50vw - 38rem)); bottom: 100%; padding: 0.3rem 0.3rem 0; overflow: hidden; pointer-events: none; }
-.idea .bunny { margin-bottom: -0.3rem; }
+/* A phone on its side. */
+@media (min-width: 640px) and (max-height: 520px) {
+  .open .corner { margin-bottom: 0.5rem; }
+  .welcome { grid-template-columns: minmax(0, 1fr) auto; }
+  .open h1 { font-size: 2.6rem; }
+  .host .bunny { width: 8.5rem; height: 8.5rem; }
+  .host p { font-size: 1.8rem; }
+}
+@media (max-width: 520px) {
+  .hello { gap: 1.2rem; justify-content: space-between; }
+  .host .bunny { width: 8.5rem; height: 8.5rem; }
+  .host p { font-size: 1.8rem; }
+}
+.idea { position: absolute; left: -0.3rem; top: 0.35rem; padding: 0.4rem 0.3rem 0; overflow: hidden; }
 .frame .hops { position: absolute; left: 20%; bottom: 0; width: 60%; height: auto; opacity: 0; pointer-events: none; }
 
 /* What moves, besides what motion.ts measures. Nothing here changes where things are, or when they can be used. */
@@ -806,7 +845,6 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .versions.preparing::before { animation: preparing 1.1s ease-in-out infinite; }
   .badge { transition: background-color 0.4s, color 0.4s; }
   .cover { transition: transform 0.3s ease-out; }
-  .staff { transition: background-color 0.15s; }
   /* A beat lights up on time and goes out little by little. */
   .bar, .beat { transition: background-color 0.35s ease-out, box-shadow 0.35s ease-out; }
   .bar.sounding, .beat.playing, .beat.selected { transition: none; }
@@ -814,6 +852,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .play svg { animation: pop 0.2s ease-out; }
   .current, .held strong { animation: strike 0.22s ease-out; transform-origin: 0 60%; }
   .panel { animation: unfold 0.16s ease-out; transform-origin: 100% 0; }
+  .logic { animation: unfold 0.16s ease-out; transform-origin: 0 0; }
   .ready-parts .panel { transform-origin: 0 0; }
   dialog[open] { animation: rise 0.22s ease-out; }
   dialog[open]::backdrop { animation: appear 0.22s ease-out; }
@@ -835,8 +874,10 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .bunny .pressed { animation: lit 1s infinite; }
   .bunny :is(.hand, .pressed).right { animation-delay: -0.5s; }
   .plays .ear { animation: sway 1s ease-in-out infinite; }
-  .greets .ear.right { animation: wave-ear 5s ease-in-out infinite; }
-  .greets .gaze { animation: look-around 5s ease-in-out infinite; }
+  .greets .body, .greets .front, .greets .gaze, .greets .ear { transition: transform 0.45s cubic-bezier(0.3, 1.3, 0.5, 1); }
+  .nest { transition: width 0.3s, margin 0.3s; }
+  .greets:not(.turned) .ear.right { animation: wave-ear 5s ease-in-out infinite; }
+  .greets:not(.turned) .gaze { animation: look-around 5s ease-in-out infinite; }
   .hops { animation: come-and-go 1.5s both; }
   .hops .body { animation: hop 0.9s cubic-bezier(0.3, 0.6, 0.4, 1) both; }
   .hops .ear { animation: follow-late 0.9s ease-out both; }
@@ -848,6 +889,91 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .droops .lit { animation: rest-first 1s 0.2s ease-in backwards; }
   .droops .ear { animation: rest-first 1s 0.9s cubic-bezier(0.5, 0, 0.4, 1.25) backwards; }
 }
+
+/* From the library to a song. There is none of this for whoever wants less motion. --long is what all of it takes, and the last 0.3 s are to go. */
+.entrance { position: fixed; inset: 0; z-index: 11; overflow: hidden; animation: cover 0.3s cubic-bezier(0.5, 0, 0.7, 1) both; }
+.night { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--night); animation: lift 0.3s calc(var(--long) - 0.3s) cubic-bezier(0.6, 0, 0.9, 0.7) forwards; }
+.night .performer { --fur: var(--moonlit); --face: var(--night-ink); width: min(78vh, 84vw); height: min(78vh, 84vw); }
+.performer .eyes { animation: none; }
+.performer .hollow { display: none; }
+.performer .fur, .edged { stroke: var(--face); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.moon, .performer .lime { fill: var(--amber); }
+.performer .dark { fill: var(--face); }
+.performer .pale { fill: var(--moonlit); }
+.performer .brown { fill: var(--show-brown); }
+.performer .yellow { fill: var(--show-yellow); }
+.performer .red { fill: var(--show-red); }
+.performer .orange { fill: var(--show-orange); }
+.performer .green { fill: var(--show-green); }
+.performer .blue { fill: var(--show-blue); }
+.performer .violet { fill: var(--show-violet); }
+.performer .pink { fill: var(--show-pink); }
+.performer .gray { fill: var(--show-gray); }
+.performer .shine, .performer .thread { fill: none; stroke: var(--moonlit); stroke-width: 1.7; stroke-linecap: round; }
+.performer .thread { stroke: var(--face); }
+.moon, .comes { animation: rise-up 0.42s 0.16s cubic-bezier(0.2, 1.25, 0.4, 1) backwards; }
+.comes { animation-delay: 0.22s; }
+.head { transform-origin: 32px 58px; }
+.falls { animation: fall 0.32s 0.5s cubic-bezier(0.4, 0, 0.9, 0.6) backwards; }
+.glasses .head { animation: nod 0.36s 0.78s ease-out; }
+.glasses .ear { animation: startle 0.4s 0.8s ease-out; }
+.glasses .ear.left { --away: -9deg; }
+.glasses .ear.right { --away: 9deg; }
+.sparkle { transform-box: fill-box !important; transform-origin: 50% 50%; animation: twinkle 0.5s 0.9s ease-in-out both; }
+.sparkle.second { animation-delay: 1.1s; }
+.sparkle.third { animation-delay: 1.3s; }
+/* Two stamps with the head, and up goes the microphone. */
+.queen .head { animation: stamp 0.27s 0.72s ease-in 2; }
+.queen .microphone { transform: rotate(16deg); transform-origin: 66px 60px; animation: raise 0.34s 1.24s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+/* The four go over the crossing in a line, and a submarine goes by behind them. */
+.crossing { animation: rise-up 0.35s 0.18s ease-out backwards; }
+.line-of-four { animation: walk 1.75s 0.1s linear both; }
+.walker { transform-origin: 32px 60px; animation: step 0.23s infinite alternate ease-in-out; }
+.walker.other { animation-delay: -0.23s; }
+.beatles .front { transform: translate(5px, 0.5px) scaleX(0.95); }
+.footprint { animation: appear 0.12s 0.3s backwards; }
+.footprint.other { animation-delay: 0.53s; }
+.submarine { animation: sail 1.75s 0.1s linear both; }
+/* It slides backwards over the floor, which lights up where it goes. */
+.jackson .head { transform: rotate(-7deg); }
+.jackson .front { transform: translate(-5px, 0.5px) scaleX(0.95); }
+.jackson .slides { animation: slide 0.85s 0.85s cubic-bezier(0.45, 0, 0.4, 1) both; }
+.jackson .glove { animation: to-hat 0.36s 0.6s cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+.tile { animation: light-up 0.5s var(--when) ease-out both; }
+/* The head goes from side to side, and the microphone leans with it. */
+.elvis .head { animation: shake 0.24s 0.66s 4 alternate ease-in-out; transform: rotate(-7deg); }
+.elvis .smile { display: none; }
+.elvis .microphone { transform: rotate(-20deg); transform-origin: 0 66px; animation: raise 0.36s 0.8s cubic-bezier(0.2, 1.5, 0.4, 1) backwards; }
+/* The light goes into the prism in one ray and comes out in colors. */
+.beam { stroke: var(--moonlit); stroke-width: 1.3; stroke-dasharray: 1; animation: shoot 0.25s 0.62s ease-in both; }
+.rainbow { transform-origin: 58px 34px; animation: spread 0.4s 0.88s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.prism { fill: var(--show-glass); stroke: var(--moonlit); stroke-width: 1.4; stroke-linejoin: round; }
+.floyd .gaze { animation: glance 0.25s 0.9s ease-out both; }
+.pig { animation: drift 1.7s 0.2s linear both; }
+.string { fill: none; stroke: var(--moonlit); stroke-width: 0.8; stroke-linecap: round; }
+.chimney { fill: var(--moonlit); opacity: 0.5; }
+.works { animation: rise-up 0.35s 0.2s ease-out backwards; }
+@keyframes cover { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(150vmax at var(--x) var(--y)); } }
+@keyframes lift { to { transform: translateY(-101%); } }
+@keyframes rise-up { from { transform: translateY(110px); } }
+@keyframes fall { from { transform: translateY(-80px) rotate(-14deg); } }
+@keyframes nod { 40% { transform: translateY(3px) scale(1.03, 0.95); } }
+@keyframes startle { 40% { transform: rotate(var(--away)); } }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(0.2); } 50% { opacity: 1; transform: none; } }
+@keyframes stamp { 0%, 100% { transform: none; } 45% { transform: translateY(-6px); } 85% { transform: scale(1.06, 0.92); } }
+@keyframes raise { from { transform: translateY(95px); } }
+@keyframes walk { from { transform: translateX(-70px); } to { transform: translateX(16px); } }
+@keyframes step { from { transform: rotate(-3deg); } to { transform: translateY(-4px) rotate(3deg); } }
+@keyframes sail { from { transform: translate(64px, 3px); } to { transform: translate(-14px, -3px); } }
+@keyframes slide { from { transform: translateX(-9px); } to { transform: translateX(13px); } }
+@keyframes to-hat { from { transform: translate(-50px, 40px) rotate(-60deg); } }
+@keyframes light-up { 0% { opacity: 0.18; } 35% { opacity: 1; } 100% { opacity: 0.55; } }
+@keyframes shake { from { transform: rotate(-9deg); } to { transform: translateX(2px) rotate(9deg); } }
+@keyframes shoot { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes spread { from { transform: scale(0, 0.2); } }
+@keyframes glance { to { transform: translate(2px, -0.6px); } }
+@keyframes drift { from { transform: translate(34px, 5px) rotate(-3deg); } to { transform: translate(5px, -3px) rotate(4deg); } }
+
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cards .card:not(.listening):hover .cover { transform: scale(1.04); }
 }
@@ -915,7 +1041,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .rows .duration { grid-column: 6; }
   .rows .ready-parts { grid-column: 7; }
   .rows .more { grid-column: 8; }
-  .proposal dl { grid-template-columns: 1fr 1fr; }
+  .logic dl { grid-template-columns: 1fr 1fr; }
 }
 /* Without room for a column beside the notes, the chord goes to the other end of the line of the voice. */
 @media (max-width: 900px) {
@@ -944,9 +1070,6 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .stage .key { position: static; }
   .key .panel { right: 1rem; }
   .sheet { grid-template-columns: repeat(2, 1fr); }
-  .open .staff { grid-template-columns: repeat(2, 1fr); }
-  .open .staff i:nth-child(n + 3) { display: none; }
-  .open .drop p { background: var(--petrol); }
   .shelf { flex-wrap: wrap; padding: 0.6rem 1rem; justify-content: space-between; }
   .shelf input { order: 1; flex-basis: 100%; }
   .library { padding: 1.2rem 1rem 3rem; }
@@ -1025,7 +1148,7 @@ dialog:has(.analysis) { width: min(60rem, calc(100vw - 2rem)); }
   .piano .diagrams svg, .bare .piano:has(.voice) .diagrams svg { width: 100%; }
   .piano .diagrams figure { flex: 1; }
   .piano .following { display: none; }
-  .analysis dl div, .proposal dl { grid-template-columns: 1fr; }
+  .analysis dl div, .logic dl { grid-template-columns: 1fr; }
 }
 @media (max-height: 520px) {
   .stage { position: static; }
