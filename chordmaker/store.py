@@ -113,6 +113,20 @@ def sweep(folder: Path) -> None:
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def deleted(folder: Path) -> bool:
+    """Whether somebody deleted this song: its chart is then inside the mark."""
+    try:
+        with (folder / HALF).open("rb") as file:
+            return file.read(1) == b"{"
+    except FileNotFoundError:
+        return False
+
+
+def strays(folder: Path, name: str) -> list[Path]:
+    """The copies of a file that a cloud service leaves beside it, as "song 2.json" or "song(1).json"."""
+    return list(folder.glob(f"{Path(name).stem}?*.json"))
+
+
 class Store:
     """`root` has the songs and can be a folder that other computers share. `home` is only of this one."""
 
@@ -125,7 +139,7 @@ class Store:
         self.seen: dict[tuple[str, str], tuple[tuple, int]] = {}  # the version of each file that was last read or written, and its number for the open pages
         for mark in root.glob(f"*/{HALF}"):  # the app was closed while it added a song, or another program had a file of a deleted one
             with suppress(OSError):
-                if not (mark.parent / SONG).exists() and time.time() - mark.stat().st_mtime > STALE and self._ours(mark):
+                if not (mark.parent / SONG).exists() and time.time() - mark.stat().st_mtime > STALE and self._ours(mark) and not self._was_whole(mark):
                     sweep(mark.parent)
 
     def _ours(self, mark: Path) -> bool:
@@ -133,6 +147,11 @@ class Store:
         with mark.open("rb") as file:
             said = file.read(100).decode("utf-8", "replace")
         return not said.startswith(ADDING) or said == ADDING + self.memory.hand
+
+    def _was_whole(self, mark: Path) -> bool:
+        """The cloud service can bring the mark back after the song was added, and take the chart away. Only if somebody deleted the song is there nothing to mend."""
+        folder = mark.parent
+        return not deleted(folder) and bool(self.memory.last(folder.name, SONG) or strays(folder, SONG))
 
     def folder(self, song_id: str) -> Path:
         if not is_name(song_id):
@@ -188,8 +207,11 @@ class Store:
             if last and last[0] == (found.get("hands"), found.get("saved")):
                 return {**found, "revision": last[1]}
             found = read()  # the first time it may have come from the network, and another request saved meanwhile
-            mark = (found.get("hands"), found.get("saved"))
             number, mine = found.get("revision", 0), self.memory.last(song_id, name)
+            if last and mine and last[0] == (mine["hands"], mine["saved"]) and found.get("hands") and knows(mine, found):
+                self._put(song_id, name, mine)  # the cloud service went back to an older one that this computer had already corrected
+                return {**mine, "revision": last[1]}
+            mark = (found.get("hands"), found.get("saved"))
             if last:
                 if last[0] != mark:
                     number = max(number, last[1]) + 1
@@ -209,7 +231,7 @@ class Store:
         if mine and not knows(found, mine):
             self.cross(song_id, name, found, mine)
             self.memory.let_go(song_id, name)
-        for stray in self.folder(song_id).glob(f"{Path(name).stem}?*.json"):
+        for stray in strays(self.folder(song_id), name):
             try:
                 other = json.loads(stray.read_text("utf-8"))
             except ValueError:
@@ -219,6 +241,42 @@ class Store:
             if not knows(found, other):
                 self.cross(song_id, name, found, other)
             stray.unlink()
+
+    def _put(self, song_id: str, name: str, document: dict) -> None:
+        path = self.folder(song_id) / name
+        draft = path.with_suffix(".tmp")
+        write(draft, document)
+        swap(draft, path)
+
+    def _mend(self, song_id: str, name: str) -> bool:
+        """Whether the file is there, once it was put back if it could be. When a file is saved often, iCloud for Windows can leave it only with other names, as "song 2.json", or with none.
+        The last version is in one of those or in what this computer remembers."""
+        folder = self.folder(song_id)
+        if (folder / name).is_file():
+            return True
+        with self.lock:
+            if (folder / name).is_file():
+                return True
+            if not folder.is_dir() or deleted(folder):
+                return False
+            mine = self.memory.last(song_id, name)
+            found = [mine] if mine else []
+            for stray in strays(folder, name):
+                with suppress(OSError, ValueError):
+                    other = json.loads(stray.read_text("utf-8"))
+                    if name != SONG or other.get("id") == song_id:
+                        found.append(other)
+            if not found:
+                return False
+            last = max(found, key=lambda one: one.get("saved") or 0)
+            if name == SONG and not (folder / last.get("media", "")).is_file():  # another computer is deleting it, or it has not come whole
+                return False
+            self._put(song_id, name, last)
+            try:
+                self._look_for_lost(song_id, name, last, mine)
+            except OSError as problem:
+                print(f"{song_id}: {problem!r}", file=sys.stderr)
+            return True
 
     def cross(self, song_id: str, name: str, found: dict, other: dict) -> None:
         """Keeps among the earlier versions one that somebody corrected without having seen the one that stays."""
@@ -248,15 +306,13 @@ class Store:
                 self._met(song_id, name, lambda: json.loads(path.read_text("utf-8")))
             (hands, _), _ = self.seen.get((song_id, name), ((None, None), 0))
             document = self.memory.signed(song_id, document, hands or {})
-            draft = path.with_suffix(".tmp")
-            write(draft, document)
-            swap(draft, path)
+            self._put(song_id, name, document)
             self.seen[song_id, name] = (document["hands"], document["saved"]), document.get("revision", 0)
             self.memory.keep(song_id, name, document)
 
     def load(self, song_id: str) -> dict:
         path = self.folder(song_id) / SONG
-        if not path.is_file():
+        if not self._mend(song_id, SONG):
             self.check()
             raise KeyError(song_id)
         try:
@@ -273,6 +329,7 @@ class Store:
         """Nothing if nobody asked for them yet."""
         path = self.folder(song_id) / LYRICS
         try:
+            self._mend(song_id, LYRICS)
             return self._met(song_id, LYRICS, lambda: json.loads(path.read_text("utf-8")))
         except (OSError, ValueError):
             return {}
@@ -288,10 +345,10 @@ class Store:
                 return self.load(folder.name)
             except KeyError:
                 return None  # deleted meanwhile, or not a whole song
-            except (ValueError, Away) as problem:  # one damaged song does not hide the others
+            except (OSError, ValueError, Away) as problem:  # one damaged song does not hide the others
                 print(f"{folder}: {problem!r}", file=sys.stderr)
         with ThreadPoolExecutor(8) as readers:  # some may have to come from the cloud
-            songs = [song for song in readers.map(one, songs_in(self.root)) if song]
+            songs = [song for song in readers.map(one, [path for path in self.root.iterdir() if is_name(path.name)]) if song]
         songs.sort(key=lambda s: s["created"], reverse=True)
         return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": moved(s)["keys"][0],
                  "artist": s.get("artist", ""), "cover": s.get("cover"), "file": s.get("file", s["title"]), "size": s.get("size"), "shape": shape(s), "corrected": corrected(s),

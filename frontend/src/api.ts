@@ -1,6 +1,7 @@
 import type { Lyrics, Step } from "./lyrics";
 import type { Chart, Key, Named, Plan, Song, SungNote } from "./music";
 import { tongue, tr } from "./translate";
+import { forgetUnsaved } from "./unsaved";
 
 export interface SongSummary {
   id: string; title: string; artist: string; duration: number; key: Key; tempo: number;
@@ -86,7 +87,7 @@ export const askForMelody = (id: string, again = false) => call(`/${id}/melody${
 export const getMidi = (id: string): Promise<Blob> => call(`/${id}/midi`).then((r) => r.blob());
 /** The likeliest chords between two beats, in the key of the recording. A song that kept only its chart is heard again the first time, which takes a while. */
 export const getOptions = (id: string, start: number, end: number): Promise<Named[]> => call(`/${id}/options?start=${start}&end=${end}`).then((r) => r.json());
-export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" });
+export const deleteSong = (id: string) => call(`/${id}`, { method: "DELETE" }).then(() => forgetUnsaved(id));
 export const getAddresses = (): Promise<string[]> => fetch("/api/network").then((r) => r.json()).then((body) => body.addresses);
 /** Where this same page is with https, if there is such an address. */
 export const getSecurePage = async (): Promise<string | null> => {

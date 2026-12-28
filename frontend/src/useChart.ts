@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Conflict, getSong, saveSong, Unreachable } from "./api";
 import { moveChords, moveEdits, moveKeys, type Chart, type Song } from "./music";
+import { forgetUnsaved, keepUnsaved, unsavedOf } from "./unsaved";
 
 const AGAIN = 4000; // milliseconds between attempts to save what could not be saved
 
@@ -30,11 +31,15 @@ export async function finish(songId: string, flush: () => Promise<void>) {
  * in the key the person chose, without having to know that they are different.
  */
 export function useChart(song: Song, reload: () => void) {
-  const [stored, setStored] = useState<Chart>(song);
+  // Closing the page or the program halfway leaves here what was not stored. If the song is still as it was then, it goes on from there. If not, the person decides.
+  const [before] = useState(() => unsavedOf(song));
+  const goesOn = before?.revision === song.revision ? before.chart : null;
+  const [offered, setOffered] = useState(goesOn ? null : before);
+  const [stored, setStored] = useState<Chart>(() => (goesOn ? { ...song, ...goesOn } : song));
   const [past, setPast] = useState<Chart[]>([]);
-  const [status, setStatus] = useState<"saved" | "saving" | "failed" | "conflict">("saved");
+  const [status, setStatus] = useState<"saved" | "saving" | "failed" | "conflict">(goesOn ? "saving" : "saved");
   const [problem, setProblem] = useState(""); // why it could not be stored, if the program said it
-  const pending = useRef<Chart | null>(null);
+  const pending = useRef<Chart | null>(goesOn);
   const revision = useRef(song.revision);
   const timer = useRef<number>(undefined);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -47,7 +52,11 @@ export function useChart(song: Song, reload: () => void) {
       pending.current = null;
       try {
         revision.current = await saveSong(song.id, next, revision.current);
-        if (!pending.current) setStatus("saved");
+        if (pending.current) keepUnsaved(song.id, pending.current, revision.current);
+        else {
+          forgetUnsaved(song.id);
+          setStatus("saved");
+        }
       } catch (error) {
         pending.current ??= next;
         setProblem(error instanceof Unreachable ? "" : (error as Error).message);
@@ -59,6 +68,10 @@ export function useChart(song: Song, reload: () => void) {
     return run;
   }, [song.id]);
 
+  useEffect(() => {
+    if (goesOn) void flush().catch(() => undefined);
+  }, []);
+
   // The program was closed, or the wifi failed: what is pending goes as soon as it answers again.
   useEffect(() => {
     if (status !== "failed") return;
@@ -69,10 +82,12 @@ export function useChart(song: Song, reload: () => void) {
   const store = useCallback((next: Chart) => {
     setStored(next);
     pending.current = next;
+    keepUnsaved(song.id, next, revision.current);
+    setOffered(null);
     setStatus("saving");
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void flush().catch(() => undefined), 500);
-  }, [flush]);
+  }, [flush, song.id]);
 
   const edit = useCallback((change: Partial<Chart>) => {
     setPast((p) => [...p.slice(-99), stored]);
@@ -90,6 +105,18 @@ export function useChart(song: Song, reload: () => void) {
     store(past[past.length - 1]);
     setPast(past.slice(0, -1));
   }, [past, store]);
+
+  /** Puts back what was not stored, over what the song has now. It can be undone. */
+  const recover = useCallback(() => {
+    if (!offered) return;
+    setPast((p) => [...p.slice(-99), stored]);
+    store({ ...stored, ...offered.chart });
+  }, [offered, stored, store]);
+
+  const discard = useCallback(() => {
+    forgetUnsaved(song.id);
+    setOffered(null);
+  }, [song.id]);
 
   // Coming back to this tab shows what was corrected meanwhile on another device.
   useEffect(() => {
@@ -116,5 +143,5 @@ export function useChart(song: Song, reload: () => void) {
     };
   }, [flush, song.id]);
 
-  return { chart, edit, undo, canUndo: past.length > 0, status, problem, flush };
+  return { chart, edit, undo, canUndo: past.length > 0, status, problem, flush, offered: offered !== null, recover, discard };
 }

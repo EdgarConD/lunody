@@ -2273,6 +2273,90 @@ def test_the_copies_a_cloud_service_leaves_beside_become_earlier_versions(tmp_pa
     assert roots(first) == roots(second) == (7, [5])
 
 
+def on_the_page(shelf):
+    """The same song in an open page, with a way to correct it."""
+    page, url = TestClient(create_app(shelf.root, home=shelf.home), base_url="http://localhost"), "/api/songs/" + "a" * 12
+    seen = page.get(url).json()
+
+    def put(chord, revision):
+        chords = [{**seen["chords"][0], "root": chord}]
+        return page.put(url, json={**{k: seen[k] for k in ("title", "keys")}, "chords": chords, "beatsPerBar": 4, "bars": [0], "revision": revision})
+    return page, url, put, seen["revision"]
+
+
+@pytest.mark.parametrize("names", [["song(1).json", "song 2.json", "song 3.json"], []])
+def test_a_song_that_the_cloud_takes_away_while_it_is_corrected_is_put_back(tmp_path, names):
+    """iCloud for Windows does this with a file that is saved often: it leaves it with other names, or with none."""
+    first, _, file = two_computers(tmp_path)
+    page, url, put, revision = on_the_page(first)
+    for step, chord in enumerate((3, 4, 5)):
+        assert put(chord, revision + step).status_code == 200
+        if names:
+            shutil.copyfile(file, file.with_name(names[step]))
+    file.unlink()
+    (file.parent / "half").write_text("adding " + first.memory.hand)  # it also brings back what was deleted
+    assert page.get(url + "/text").status_code == 200
+    assert put(6, revision + 3).json() == {"revision": revision + 4}, "the open page goes on as if nothing had happened"
+    assert roots(first) == (6, []) and not list(file.parent.glob("song?*.json"))
+    file.unlink()
+    assert [s["id"] for s in page.get("/api/songs").json()] == ["a" * 12], "it does not leave the list either"
+    assert roots(first)[0] == 6
+
+
+def test_opening_the_app_another_day_does_not_sweep_a_song_without_its_chart(tmp_path):
+    first, _, file = two_computers(tmp_path)
+    correct(first, 5)
+    file.rename(file.with_name("song 2.json"))
+    (file.parent / "half").write_text("adding " + first.memory.hand)
+    os.utime(file.with_name("half"), (0, 0))
+    again = store.Store(first.root, first.home)
+    assert roots(again) == (5, [])
+    file.unlink()
+    assert roots(store.Store(first.root, first.home)) == (5, []), "also with no copy beside"
+
+
+def test_the_newest_copy_stays_and_one_of_another_computer_is_kept(tmp_path):
+    first, second, file = two_computers(tmp_path)
+    before = file.read_text("utf-8")
+    correct(first, 5)
+    file.rename(file.with_name("song 2.json"))
+    file.write_text(before, "utf-8")
+    time.sleep(0.01)
+    correct(second, 7)
+    file.rename(file.with_name("song 3.json"))
+    assert roots(first) == (7, [5]) and not list(file.parent.glob("song?*.json"))
+
+
+def test_going_back_to_an_older_version_is_not_a_correction_of_somebody_else(tmp_path):
+    first, _, file = two_computers(tmp_path)
+    page, url, put, revision = on_the_page(first)
+    assert put(3, revision).status_code == 200
+    older = file.read_text("utf-8")
+    assert put(4, revision + 1).status_code == 200
+    file.write_text(older, "utf-8")
+    assert put(5, revision + 2).json() == {"revision": revision + 3}
+    assert roots(first) == (5, [])
+
+
+def test_a_song_that_another_computer_deletes_does_not_come_back(tmp_path):
+    first, second, file = two_computers(tmp_path)
+    correct(first, 5)
+    file.replace(file.with_name("half"))  # the news come in parts
+    assert first.list() == []
+    with pytest.raises(KeyError):
+        first.load("a" * 12)
+    file.with_name("half").unlink()
+    file.with_name("source.mp3").unlink()
+    assert first.list() == [] and not file.exists()
+
+
+def test_lyrics_that_the_cloud_takes_away_are_put_back(tmp_path):
+    first, _, file = two_computers(tmp_path)
+    first.save_lyrics("a" * 12, {"source": "written", "lines": [[[0, 1, "uno"]]]})
+    file.with_name("lyrics.json").rename(file.with_name("lyrics 2.json"))
+    assert first.lyrics("a" * 12)["lines"][0][0][2] == "uno" and not file.with_name("lyrics 2.json").exists()
+
+
 def test_a_correction_with_the_same_number_does_not_replace_another(tmp_path):
     """The number of the open page is the same on both computers, but it stands for other chords."""
     first, second, file = two_computers(tmp_path)

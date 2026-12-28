@@ -78,7 +78,7 @@ function remember(name: string, value: string) {
 }
 
 export function SongView({ song, reload }: { song: Song; reload: () => void }) {
-  const { chart, edit, undo, canUndo, status, problem: unsaved, flush } = useChart(song, reload);
+  const { chart, edit, undo, canUndo, status, problem: unsaved, flush, offered, recover, discard } = useChart(song, reload);
   const [player, setPlayer] = useState<Player | null>(null);
   const picture = useRef<HTMLVideoElement>(null);
   const [pictured, setPictured] = useState(song.video);
@@ -575,6 +575,13 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
           <p className="error" role="alert">
             {tr("Esta canción se corrigió en otro dispositivo. Tus últimos cambios aquí no se guardaron.")}{" "}
             <button onClick={reload}>{tr("Cargar la versión guardada")}</button>
+          </p>
+        )}
+        {offered && status !== "conflict" && (
+          <p className="error" role="alert">
+            {tr("La última vez quedaron cambios tuyos sin guardar, y la canción cambió después. Si los recuperas, reemplazan lo que ves ahora.")}{" "}
+            <button onClick={recover}>{tr("Recuperar mis cambios")}</button>{" "}
+            <button onClick={discard}>{tr("Descartarlos")}</button>
           </p>
         )}
       </header>
