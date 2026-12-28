@@ -2,6 +2,7 @@
 import secrets
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from contextvars import copy_context
 from pathlib import Path
 from threading import Event, Lock, Thread
@@ -14,7 +15,7 @@ from pydantic import BaseModel, StringConstraints
 from . import trouble
 from .analysis import analyse
 from .audio import artist_of, cover_of
-from .store import HEARD, Away, Store, corrected, swap
+from .store import HEARD, Away, Gone, Store, corrected, swap
 from .translate import joined, tr
 from .work import Dropped, Work
 
@@ -151,7 +152,7 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
                 swap(heard, folder / HEARD)
                 store.save({**song, **new_chart(result), "revision": song.get("revision", 0) + 1})
         except FileNotFoundError:
-            raise KeyError(song_id)  # deleted meanwhile
+            raise Gone(song_id)  # deleted meanwhile
         finally:
             heard.unlink(missing_ok=True)
 
@@ -159,7 +160,11 @@ def routes(store: Store, writing: Lock, work: Work, heard_so_far: Callable[[str]
     def earlier(song_id: str):
         store.load(song_id)
         crossed, reworded = store.crossed(song_id), store.reworded(song_id)
-        return [{"moment": moment, "corrected": corrected(store.load_earlier(song_id, moment)), "crossed": moment in crossed, "words": moment in reworded} for moment in store.earlier(song_id)]
+        out = []
+        for moment in store.earlier(song_id):
+            with suppress(OSError, LookupError, ValueError):  # a damaged one does not hide the others
+                out.append({"moment": moment, "corrected": corrected(store.load_earlier(song_id, moment)), "crossed": moment in crossed, "words": moment in reworded})
+        return out
 
     @router.delete("/{song_id}/crossed")
     def looked(song_id: str):

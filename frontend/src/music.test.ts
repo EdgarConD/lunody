@@ -264,3 +264,10 @@ test("at most one idea in each four bars carries a star, and using it takes the 
   expect(starred(song, bars, [{ beat: 6, option: "b" }], [])).toEqual([22]);
   expect(starred(song, bars, [], [{ beat: 23, chord: chord(23, 0) }])).toEqual([6]);
 });
+
+test("going back to the first chord in all the places leaves each one on its beat", () => {
+  const chords: Chord[] = [0, 4, 8].map((beat) => ({ beat, root: 7, quality: "7", bass: null, doubtful: false }));
+  const first = chords[1]; // the panel offers the chord it found, which knows its own beat
+  const changed = replaceAll(chords, first, { root: null, quality: "N", bass: null });
+  expect(replaceAll(changed, changed[1], first)).toEqual(chords);
+});

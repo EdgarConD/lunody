@@ -28,7 +28,7 @@ from .harmony import NO_CHORD, QUALITIES
 from .library import new_chart
 from .moving import Mover
 from .network import allowed_host, lan_addresses
-from .store import HALF, HEARD, Away, Store, swap
+from .store import HALF, HEARD, Away, Gone, Store, swap
 from .translate import closest, joined, language, tr
 from .work import Dropped, Work, breathe
 
@@ -131,7 +131,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
             response.headers["Cache-Control"] = "no-cache"  # so an update is seen on the next visit
         return response
 
-    @app.exception_handler(KeyError)
+    @app.exception_handler(Gone)
     async def missing(request, error):
         return JSONResponse({"detail": tr("Esa canción ya no está guardada.")}, 404)
 
@@ -245,7 +245,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
 
     def waits_for_voice(song: dict) -> bool:
         """When the song was added nobody wanted the notes of the voice, and nothing has needed them since."""
-        return song.get("voiceLater", False) and not (store.folder(song["id"]) / MELODY).is_file()
+        return song.get("voiceLater", False) and melody.load(store.folder(song["id"]) / MELODY) is None
 
     @app.get("/api/songs/{song_id}")
     def read(song_id: str):
@@ -271,7 +271,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
         """The melody, written for the chords the song has now. The first time a song needs it, it listens to the voice.
         While it is listened to again the one there was is good, unless what is wanted is the `latest`."""
         found = store.folder(song["id"]) / MELODY
-        if not found.is_file():
+        if melody.load(found) is None:
             listen_to(song, soon=True).result()
         elif latest and (going := voices.get(song["id"])):
             wait([going])
@@ -311,7 +311,7 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
                     work.hurry(song_id, "voice")
                 return voices[song_id]
             future = Future()
-            if found.is_file() and not again:
+            if not again and melody.load(found) is not None:
                 future.set_result(None)
                 return future
             voices[song_id] = future
@@ -331,8 +331,8 @@ def create_app(data: Path, port: int = 8765, lan: bool = False, secure: bool = F
 
     def heard_so_far(song_id: str) -> dict:
         """What there is of a song besides its chords."""
-        voice, words = store.folder(song_id) / MELODY, desk.saved(song_id)
-        return {"voice": "none" if not voice.is_file() else "ready" if melody.load(voice) else "silent",
+        voice, words = melody.load(store.folder(song_id) / MELODY), desk.saved(song_id)
+        return {"voice": "none" if voice is None else "ready" if voice else "silent",
                 "voiceProblem": unvoiced.get(song_id),
                 "lyrics": "failed" if desk.jobs.get(song_id, {}).get("status") == "failed" else words.get("source", "written") if words.get("lines")
                 else "silent" if words.get("source") == "heard" else "none"}

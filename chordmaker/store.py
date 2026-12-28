@@ -27,6 +27,10 @@ ADDING = "adding "  # inside that file while it is being added, before the name 
 STALE = 24 * 3600  # seconds after which nobody is working on it any more
 
 
+class Gone(KeyError):
+    """A song that is not here, or not any more. The page is told so, which any other KeyError would be a wrong reason for."""
+
+
 class Away(Exception):
     """A cloud service has not brought this file, or the folder of the songs is not there now. Its message is for the person."""
 
@@ -122,6 +126,15 @@ def deleted(folder: Path) -> bool:
         return False
 
 
+def usable(path: Path) -> bool:
+    """Whether a file is there and is whole. A power cut can leave one empty."""
+    try:
+        json.loads(path.read_text("utf-8"))
+        return True
+    except (FileNotFoundError, ValueError):
+        return False
+
+
 def strays(folder: Path, name: str) -> list[Path]:
     """The copies of a file that a cloud service leaves beside it, as "song 2.json" or "song(1).json"."""
     return list(folder.glob(f"{Path(name).stem}?*.json"))
@@ -155,7 +168,7 @@ class Store:
 
     def folder(self, song_id: str) -> Path:
         if not is_name(song_id):
-            raise KeyError(song_id)
+            raise Gone(song_id)
         return self.root / song_id
 
     def check(self) -> None:
@@ -208,9 +221,10 @@ class Store:
                 return {**found, "revision": last[1]}
             found = read()  # the first time it may have come from the network, and another request saved meanwhile
             number, mine = found.get("revision", 0), self.memory.last(song_id, name)
-            if last and mine and last[0] == (mine["hands"], mine["saved"]) and found.get("hands") and knows(mine, found):
+            newest = last[0] == (mine["hands"], mine["saved"]) if last and mine else self.root != self.home  # in the usual folder, an older one is a copy that the person went back to
+            if mine and newest and found.get("hands") and found["hands"] != mine["hands"] and knows(mine, found):
                 self._put(song_id, name, mine)  # the cloud service went back to an older one that this computer had already corrected
-                return {**mine, "revision": last[1]}
+                found, number = mine, mine.get("revision", 0)
             mark = (found.get("hands"), found.get("saved"))
             if last:
                 if last[0] != mark:
@@ -248,14 +262,26 @@ class Store:
         write(draft, document)
         swap(draft, path)
 
-    def _mend(self, song_id: str, name: str) -> bool:
+    def _open(self, song_id: str, name: str) -> dict:
+        path = self.folder(song_id) / name
+
+        def read() -> dict:
+            return json.loads(path.read_text("utf-8"))
+        try:
+            return self._met(song_id, name, read)
+        except (FileNotFoundError, ValueError):  # gone at that very moment, or damaged
+            if not self._mend(song_id, name, usable):
+                raise
+            return self._met(song_id, name, read)
+
+    def _mend(self, song_id: str, name: str, fine: Callable[[Path], bool] = Path.is_file) -> bool:
         """Whether the file is there, once it was put back if it could be. When a file is saved often, iCloud for Windows can leave it only with other names, as "song 2.json", or with none.
         The last version is in one of those or in what this computer remembers."""
         folder = self.folder(song_id)
-        if (folder / name).is_file():
+        if fine(folder / name):
             return True
         with self.lock:
-            if (folder / name).is_file():
+            if fine(folder / name):
                 return True
             if not folder.is_dir() or deleted(folder):
                 return False
@@ -303,7 +329,8 @@ class Store:
         with self.lock:
             path = self.folder(song_id) / name
             if (song_id, name) not in self.seen and path.is_file():
-                self._met(song_id, name, lambda: json.loads(path.read_text("utf-8")))
+                with suppress(ValueError):  # damaged, and with no other copy
+                    self._open(song_id, name)
             (hands, _), _ = self.seen.get((song_id, name), ((None, None), 0))
             document = self.memory.signed(song_id, document, hands or {})
             self._put(song_id, name, document)
@@ -311,14 +338,13 @@ class Store:
             self.memory.keep(song_id, name, document)
 
     def load(self, song_id: str) -> dict:
-        path = self.folder(song_id) / SONG
         if not self._mend(song_id, SONG):
             self.check()
-            raise KeyError(song_id)
+            raise Gone(song_id)
         try:
-            return upgrade(self._met(song_id, SONG, lambda: json.loads(path.read_text("utf-8"))))
+            return upgrade(self._open(song_id, SONG))
         except FileNotFoundError:
-            raise KeyError(song_id) from None  # deleted meanwhile
+            raise Gone(song_id) from None  # deleted meanwhile
         except OSError as problem:
             raise Away(tr("Esta canción está en la nube y no se pudo descargar. Comprueba tu conexión a internet.")) from problem
 
@@ -327,38 +353,45 @@ class Store:
 
     def lyrics(self, song_id: str) -> dict:
         """Nothing if nobody asked for them yet."""
-        path = self.folder(song_id) / LYRICS
         try:
             self._mend(song_id, LYRICS)
-            return self._met(song_id, LYRICS, lambda: json.loads(path.read_text("utf-8")))
+            return self._open(song_id, LYRICS)
         except (OSError, ValueError):
             return {}
 
     def save_lyrics(self, song_id: str, lyrics: dict) -> None:
         self._keep(song_id, LYRICS, lyrics)
 
+    def folders(self) -> list[Path]:
+        """The ones of the songs, once the charts that a cloud service took away are back."""
+        return [folder for folder in self.root.iterdir() if is_name(folder.name) and self._mend(folder.name, SONG)] if self.root.is_dir() else []
+
     def list(self) -> list[dict]:
         self.check()
 
         def one(folder: Path) -> dict | None:
             try:
-                return self.load(folder.name)
-            except KeyError:
+                return self._told(self.load(folder.name))
+            except Gone:
                 return None  # deleted meanwhile, or not a whole song
-            except (OSError, ValueError, Away) as problem:  # one damaged song does not hide the others
+            except (OSError, LookupError, TypeError, ValueError, Away) as problem:  # one damaged song does not hide the others
                 print(f"{folder}: {problem!r}", file=sys.stderr)
         with ThreadPoolExecutor(8) as readers:  # some may have to come from the cloud
             songs = [song for song in readers.map(one, [path for path in self.root.iterdir() if is_name(path.name)]) if song]
-        songs.sort(key=lambda s: s["created"], reverse=True)
-        return [{**{k: s[k] for k in ("id", "title", "duration", "tempo")}, "key": moved(s)["keys"][0],
+        songs.sort(key=lambda s: s.pop("created"), reverse=True)
+        return songs
+
+    def _told(self, s: dict) -> dict:
+        """What the list says of a song."""
+        return {**{k: s[k] for k in ("id", "title", "duration", "tempo", "created")}, "key": moved(s)["keys"][0],
                  "artist": s.get("artist", ""), "cover": s.get("cover"), "file": s.get("file", s["title"]), "size": s.get("size"), "shape": shape(s), "corrected": corrected(s),
-                 "earlier": len(self.earlier(s["id"])), "reworded": len(self.reworded(s["id"])), "crossed": len(self.crossed(s["id"])), "away": away(self.folder(s["id"]) / s.get("media", "")), "voiceLater": s.get("voiceLater", False), "lacks": s.get("lacks", 0)} for s in songs]
+                 "earlier": len(self.earlier(s["id"])), "reworded": len(self.reworded(s["id"])), "crossed": len(self.crossed(s["id"])), "away": away(self.folder(s["id"]) / s.get("media", "")), "voiceLater": s.get("voiceLater", False), "lacks": s.get("lacks", 0)}
 
     def delete(self, song_id: str) -> None:
         """In one step for everybody else. Windows does not delete a file that is open, as when another device plays the song, so some can stay until the app opens another day."""
         folder = self.folder(song_id)
-        if not (folder / SONG).is_file():
-            raise KeyError(song_id)
+        if not self._mend(song_id, SONG):
+            raise Gone(song_id)
         with self.lock:
             swap(folder / SONG, folder / HALF)
             self.memory.forget(song_id)
@@ -394,7 +427,7 @@ class Store:
     def load_earlier(self, song_id: str, moment: int) -> dict:
         path = self._aside(song_id) / str(moment) / SONG
         if not path.is_file():
-            raise KeyError(song_id)
+            raise Gone(song_id)
         return upgrade(json.loads(path.read_text("utf-8")))
 
     def set_aside(self, song: dict, *companions: str, mark: str | None = None) -> None:

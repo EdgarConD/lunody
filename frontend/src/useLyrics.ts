@@ -73,5 +73,5 @@ export function useLyrics(songId: string) {
     return () => clearInterval(timer);
   }, [songId, working]);
 
-  return { lyrics, error, hear, give, stop, retry, shown, setShown, always, setAlways, dialog, setDialog };
+  return { songId, lyrics, error, hear, give, stop, retry, shown, setShown, always, setAlways, dialog, setDialog };
 }

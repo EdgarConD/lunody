@@ -358,8 +358,8 @@ export function editsFor(edits: JazzEdit[], proposed: Chord[], now: Chord[], nex
 }
 
 /** Give every chord equal to `old` the new value. */
-export function replaceAll(chords: Chord[], old: Chord, next: Pick<Chord, "root" | "quality" | "bass">): Chord[] {
-  return chords.map((c) => (same(c, old) ? { ...c, ...next, doubtful: false } : c));
+export function replaceAll(chords: Chord[], old: Named, { root, quality, bass }: Named): Chord[] {
+  return chords.map((c) => (same(c, old) ? { ...c, root, quality, bass, doubtful: false } : c)); // each one stays on its beat, also if the new one comes from another
 }
 
 export function countEqual(chords: Chord[], chord: Chord): number {

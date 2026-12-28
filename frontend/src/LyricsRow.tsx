@@ -3,6 +3,7 @@ import { Dialog } from "./Dialog";
 import { Icon, Option } from "./Looks";
 import { chordsOver, counted, LANGUAGES, TRIED, lineAt, progress, room, sizeOf, textOf, voiceAfter, wave, widthOf, wordAt, type Change, type Line, type Lyrics } from "./lyrics";
 import { joined, tongue, tr, useTongue, type Text } from "./translate";
+import { forgetWords, keepWords, keptWords } from "./unsaved";
 import type { LyricsDesk } from "./useLyrics";
 
 /** How the lyrics are coming, while there is something to tell. Once they are there, each view writes them in its own way. */
@@ -162,7 +163,8 @@ const Takes = ({ disk, memory, time }: { disk: string; memory: string; time: str
 function WriteLyrics({ lyrics, desk }: DialogProps) {
   const { placer, writer } = lyrics.models;
   const text = textOf(lyrics.lines);
-  const [draft, setDraft] = useState(text);
+  const [draft, setDraft] = useState(() => keptWords(desk.songId, text) ?? text);
+  const write = (next: string) => { setDraft(next); keepWords(desk.songId, text, next); };
   const [chosen, setChosen] = useState(lyrics.language ?? "");
   const left = placer.missing + writer.missing;
   return (
@@ -173,10 +175,10 @@ function WriteLyrics({ lyrics, desk }: DialogProps) {
       )}</p>
       {/* The keys of the player must not work while someone writes. */}
       <div className="fields words" onKeyDown={(e) => { if (e.key !== "Escape") e.stopPropagation(); }}>
-        <textarea aria-label={tr("Letra")} rows={12} maxLength={20_000} value={draft} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
+        <textarea aria-label={tr("Letra")} rows={12} maxLength={20_000} value={draft} onChange={(e) => write(e.target.value)} spellCheck={false} />
         <div className="confirm">
           <button className="primary" disabled={draft.trim() === text.trim()} onClick={() => desk.give(draft)}>{tr("Guardar")}</button>
-          <button onClick={() => desk.setDialog(null)}>{tr("Cancelar")}</button>
+          <button onClick={() => { forgetWords(desk.songId); desk.setDialog(null); }}>{tr("Cancelar")}</button>
         </div>
         {text && (
           <div className="again">

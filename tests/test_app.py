@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, moving, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, trouble, underlay, updates, weights, window, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, moving, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, server, store, text, translate, transpose, trouble, underlay, updates, weights, window, work, writer
 from chordmaker.beats import BeatTracker, group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -2338,6 +2338,86 @@ def test_going_back_to_an_older_version_is_not_a_correction_of_somebody_else(tmp
     assert roots(first) == (5, [])
 
 
+@pytest.mark.parametrize("inside", ["", '{"id": "aaaa'])
+def test_a_damaged_song_is_put_back_from_what_this_computer_remembers(tmp_path, inside):
+    """A power cut can leave the file empty, and a cloud service can bring only part of it."""
+    first, _, file = two_computers(tmp_path)
+    correct(first, 5)
+    first.save_lyrics("a" * 12, {"lines": [[[0, 1, "la"]]]})
+    for name in ("song.json", "lyrics.json"):
+        file.with_name(name).write_text(inside)
+    again = store.Store(first.root, first.home)
+    assert [s["id"] for s in again.list()] == ["a" * 12] and roots(again) == (5, [])
+    assert again.lyrics("a" * 12)["lines"] == [[[0, 1, "la"]]]
+    file.write_text(inside)
+    assert correct(again, 6) and roots(again) == (6, []), "also in the middle of the corrections"
+
+
+@pytest.mark.parametrize("wrong", ["", "[[0, 1", None])
+def test_a_damaged_file_beside_a_song_does_not_hide_the_library(tmp_path, wrong):
+    first, _, file = two_computers(tmp_path)
+    (first.begin("b" * 12) / "source.mp3").write_bytes(b"sound")
+    first.save(shelf_song("b" * 12))
+    if wrong is None:
+        file.write_text('{"id": "' + "a" * 12 + '", "hands": {"another": 1}, "saved": 9}')  # it can be read and is not a song
+        first.memory.forget("a" * 12)
+    else:
+        file.with_name("voice-3.json").write_text(wrong)
+    page = TestClient(create_app(first.root, home=first.home), base_url="http://localhost")
+    found = {song["id"]: song["voice"] for song in page.get("/api/songs").json()}
+    assert found == {"b" * 12: "none"} | ({} if wrong is None else {"a" * 12: "none"})
+
+
+def test_what_was_heard_is_heard_again_if_its_file_is_damaged(tmp_path, monkeypatch):
+    first, _, file = two_computers(tmp_path)
+    for name in ("voice-3.json", "heard.npz"):
+        file.with_name(name).write_bytes(b"")
+    monkeypatch.setattr(melody, "listen", lambda media: [[0.0, 0.4, 60, 0.0]])
+    monkeypatch.setattr(server, "hear_again", lambda media, song, heard: analysis.keep(heard, np.zeros((2, 170)), np.zeros((2, 12))))
+    monkeypatch.setattr(server, "options", lambda heard, first, last: [])
+    page, url, _, _ = on_the_page(first)
+    assert [note["note"] for note in page.get(url + "/melody").json()] == [60]
+    assert page.get(url + "/options", params={"start": 0, "end": 1}).status_code == 200
+
+
+def test_a_damaged_earlier_version_does_not_hide_the_others(tmp_path):
+    first, _, file = two_computers(tmp_path)
+    for _ in range(2):
+        first.set_aside(first.load("a" * 12))
+    moments = first.earlier("a" * 12)
+    (file.parent / "earlier" / str(moments[0]) / "song.json").write_text("")
+    page, url, _, _ = on_the_page(first)
+    assert [one["moment"] for one in page.get(url + "/earlier").json()] == moments[1:]
+
+
+def test_the_last_correction_wins_when_the_cloud_went_back_while_the_app_was_closed(tmp_path):
+    first, _, file = two_computers(tmp_path)
+    correct(first, 3)
+    older = file.read_text("utf-8")
+    correct(first, 4)
+    file.write_text(older, "utf-8")
+    assert roots(store.Store(first.root, first.home)) == (4, [])
+
+
+def test_a_song_without_its_chart_can_be_deleted(tmp_path):
+    first, _, file = two_computers(tmp_path)
+    file.unlink()
+    first.delete("a" * 12)
+    assert first.list() == [] and not file.parent.exists()
+
+
+def test_a_failure_inside_is_not_told_as_a_song_that_is_no_more(tmp_path):
+    first, _, file = two_computers(tmp_path)
+    page, url, _, _ = on_the_page(first)
+    song = json.loads(file.read_text("utf-8"))
+    del song["title"]
+    file.write_text(json.dumps(song), "utf-8")
+    trouble._happened.clear()
+    answer = TestClient(page.app, base_url="http://localhost", raise_server_exceptions=False).get(url + "/text")
+    assert answer.status_code == 500 and "KeyError: " in page.get("/api/report").json()["text"]
+    trouble._happened.clear()
+
+
 def test_a_song_that_another_computer_deletes_does_not_come_back(tmp_path):
     first, second, file = two_computers(tmp_path)
     correct(first, 5)
@@ -2456,6 +2536,52 @@ def test_the_songs_are_taken_to_the_folder_of_a_cloud_and_a_copy_stays(tmp_path,
     assert mover.look(Path(place.__file__).parent)["problem"] == "inside" and mover.look(tmp_path / "nowhere")["problem"] == "closed"
     mover.clear()
     assert mover.state()["before"] == 0 and len(shelf.list()) == 2
+
+
+@pytest.mark.parametrize("remembered", [True, False])
+def test_a_song_whose_chart_the_cloud_takes_away_is_not_left_behind_nor_deleted(tmp_path, usual, monkeypatch, remembered):
+    shelf, mover, cloud = usual.state.store, usual.state.mover, tmp_path / "cloud"
+    cloud.mkdir()
+    correct(shelf, 3)
+    (shelf.root / ("b" * 12) / "song.json").unlink()  # one before it begins
+    assert mover.look(cloud)["songs"] == 2
+    whole = mover.bring
+
+    def bring(song, there, copied):
+        whole(song, there, copied)
+        if song.name == "a" * 12:  # and another once it was copied
+            (song / "song.json").unlink(missing_ok=True)
+            if not remembered:
+                shelf.memory.forget(song.name)
+    monkeypatch.setattr(mover, "bring", bring)
+    mover.take(cloud, lambda share: None)
+    assert shelf.root == cloud and len(shelf.list()) == 2 and roots(shelf) == (3, [])
+
+
+def test_a_song_deleted_while_the_others_are_copied_does_not_arrive(tmp_path, usual, monkeypatch):
+    shelf, mover, cloud = usual.state.store, usual.state.mover, tmp_path / "cloud"
+    cloud.mkdir()
+    whole = mover.bring
+
+    def bring(song, there, copied):
+        whole(song, there, copied)
+        for name in ("a" * 12, "b" * 12):
+            if (shelf.root / name).exists():
+                shelf.delete(name)
+    monkeypatch.setattr(mover, "bring", bring)
+    mover.take(cloud, lambda share: None)
+    assert shelf.root == cloud and shelf.list() == []
+
+
+def test_one_damaged_song_does_not_stop_the_others_from_being_taken(tmp_path, usual):
+    shelf, mover, cloud = usual.state.store, usual.state.mover, tmp_path / "cloud"
+    cloud.mkdir()
+    mover.take(cloud, lambda share: None)
+    correct(shelf, 4)
+    mover.take(shelf.home, lambda share: None)
+    (shelf.root / ("a" * 12) / "song.json").write_text("")
+    mover.take(cloud, lambda share: None)
+    assert len(shelf.list()) == 2 and roots(shelf) == (4, [])
 
 
 def test_the_songs_come_back_and_the_shared_folder_stays_as_it_was(tmp_path, usual):

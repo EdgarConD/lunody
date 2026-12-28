@@ -3,6 +3,7 @@ import re
 import unicodedata
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import suppress
 from contextvars import copy_context
 from pathlib import Path
 from threading import Lock
@@ -12,6 +13,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from . import melody, placer, trouble, weights
+from .analysis import DAMAGED
 from .languages import NAMES, guess
 from .placer import FRAME
 from .store import Away, Store, swap
@@ -233,16 +235,21 @@ class Desk:
 
     def letters(self, song_id: str, voice: np.ndarray | None = None, afresh: bool = False) -> dict[str, np.ndarray]:
         kept = self.store.folder(song_id) / LETTERS
-        if afresh or not kept.is_file():
-            voice = self.voice(song_id) if voice is None else voice
-            self.tell(song_id, "letters")
-            heard = placer.listen(self.weights / "placer", voice, lambda part: self.tell(song_id, "letters", part))
-            draft = kept.with_suffix(".tmp")
-            with draft.open("wb") as file:
-                np.savez_compressed(file, **heard)
-            swap(draft, kept)
-        with np.load(kept) as file:
-            return {name: file[name] for name in ("letters", "scores")}
+
+        def read() -> dict[str, np.ndarray]:
+            with np.load(kept) as file:
+                return {name: file[name] for name in ("letters", "scores")}
+        if not afresh and kept.is_file():
+            with suppress(*DAMAGED):
+                return read()
+        voice = self.voice(song_id) if voice is None else voice
+        self.tell(song_id, "letters")
+        heard = placer.listen(self.weights / "placer", voice, lambda part: self.tell(song_id, "letters", part))
+        draft = kept.with_suffix(".tmp")
+        with draft.open("wb") as file:
+            np.savez_compressed(file, **heard)
+        swap(draft, kept)
+        return read()
 
     def hear(self, song_id: str, language: str | None, afresh: bool = False) -> dict:
         """Writes the lyrics down from the voice."""

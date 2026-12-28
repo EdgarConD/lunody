@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Song } from "./music";
-import { forgetUnsaved, keepUnsaved, unsavedOf } from "./unsaved";
+import { forgetUnsaved, forgetWords, keepUnsaved, keepWords, keptWords, unsavedOf } from "./unsaved";
 
 const song = { id: "a", revision: 3, title: "Una", transpose: 0, keys: [{ beat: 0, tonic: 0, mode: "major" }], beatsPerBar: 4, bars: [0], chords: [{ beat: 0, root: 0, quality: "maj", bass: null, doubtful: false }],
   jazzKept: [], jazzPicks: [], jazzEdits: [], jazzLevel: 2, video: false, duration: 1, tempo: 100, beats: [0], voiceLater: false } as Song;
@@ -33,4 +33,23 @@ test("a browser that does not lend its memory does not stop the song", () => {
   vi.stubGlobal("localStorage", { getItem: () => { throw new Error(); }, setItem: () => { throw new Error(); }, removeItem: () => { throw new Error(); } });
   keepUnsaved("a", corrected, 3);
   expect(unsavedOf(song)).toBeNull();
+});
+
+test("lyrics left half written are there until they are saved or thrown away", () => {
+  keepWords("a", "la la", "la la\nlu");
+  expect(keptWords("a", "la la")).toBe("la la\nlu");
+  expect(keptWords("b", "la la")).toBeNull();
+  forgetWords("a");
+  expect(keptWords("a", "la la")).toBeNull();
+  keepWords("a", "la la", "la la\nlu");
+  expect(keptWords("a", "la la\nlu")).toBeNull(); // the program already has them
+  expect(keptWords("a", "la la")).toBeNull();
+});
+
+test("closing the page while one correction travels and another waits is not a correction of somebody else", () => {
+  const later = { ...corrected, title: "Otra" };
+  keepUnsaved("a", later, 3, corrected);
+  expect(unsavedOf({ ...corrected, revision: 4 })?.revision).toBe(4);
+  expect(unsavedOf({ ...song, revision: 4 })?.revision).toBe(3); // what the song has now is not what was sent
+  expect(unsavedOf({ ...corrected, revision: 5 })?.revision).toBe(3);
 });

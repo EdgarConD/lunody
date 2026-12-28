@@ -36,10 +36,11 @@ export function useChart(song: Song, reload: () => void) {
   const goesOn = before?.revision === song.revision ? before.chart : null;
   const [offered, setOffered] = useState(goesOn ? null : before);
   const [stored, setStored] = useState<Chart>(() => (goesOn ? { ...song, ...goesOn } : song));
-  const [past, setPast] = useState<Chart[]>([]);
+  const [past, setPast] = useState<Chart[]>(goesOn ? [song] : []); // if the program does not take what was left, there is a way back
   const [status, setStatus] = useState<"saved" | "saving" | "failed" | "conflict">(goesOn ? "saving" : "saved");
   const [problem, setProblem] = useState(""); // why it could not be stored, if the program said it
   const pending = useRef<Chart | null>(goesOn);
+  const sent = useRef<Chart | null>(null);
   const revision = useRef(song.revision);
   const timer = useRef<number>(undefined);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -50,6 +51,7 @@ export function useChart(song: Song, reload: () => void) {
       const next = pending.current;
       if (!next) return;
       pending.current = null;
+      sent.current = next;
       try {
         revision.current = await saveSong(song.id, next, revision.current);
         if (pending.current) keepUnsaved(song.id, pending.current, revision.current);
@@ -62,6 +64,8 @@ export function useChart(song: Song, reload: () => void) {
         setProblem(error instanceof Unreachable ? "" : (error as Error).message);
         setStatus(error instanceof Conflict ? "conflict" : "failed");
         throw error;
+      } finally {
+        sent.current = null;
       }
     });
     queue.current = run.catch(() => undefined);
@@ -82,7 +86,7 @@ export function useChart(song: Song, reload: () => void) {
   const store = useCallback((next: Chart) => {
     setStored(next);
     pending.current = next;
-    keepUnsaved(song.id, next, revision.current);
+    keepUnsaved(song.id, next, revision.current, sent.current);
     setOffered(null);
     setStatus("saving");
     clearTimeout(timer.current);

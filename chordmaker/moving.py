@@ -14,7 +14,7 @@ from threading import Lock
 
 from . import NAME, place
 from .memory import knows
-from .store import HALF, LYRICS, SONG, Store, songs_in, swap
+from .store import HALF, LYRICS, SONG, Gone, Store, deleted, songs_in, swap
 
 BEFORE = "before"  # in the folder of this computer, the songs as they were when they were taken elsewhere
 SPARE = 2 ** 28  # bytes that stay free on the disk
@@ -61,7 +61,11 @@ def same(one: Path, other: Path) -> bool:
 
 
 def read(path: Path) -> dict | None:
-    return json.loads(path.read_text("utf-8")) if path.is_file() else None
+    """Nothing also if it is damaged."""
+    try:
+        return json.loads(path.read_text("utf-8")) if path.is_file() else None
+    except ValueError:
+        return None
 
 
 class Mover:
@@ -91,7 +95,7 @@ class Mover:
             probe = parent / f"lunody-{secrets.token_hex(4)}.tmp"
             probe.touch()
             probe.unlink()
-            songs = songs_in(store.root)
+            songs = store.folders()
             size = sum(path.stat().st_size for song in songs for path in files_of(song))
             out.update(songs=len(songs), bytes=size, there=len(songs_in(chosen)))
             if shutil.disk_usage(parent).free < size + SPARE:
@@ -105,7 +109,7 @@ class Mover:
         with self.moving:
             store = self.store
             there = Store(folder, store.home)
-            songs = songs_in(store.root)
+            songs = store.folders()
             known = {song.name for song in songs_in(folder)}
             total = sum(path.stat().st_size for song in songs for path in files_of(song))
             done = 0
@@ -119,11 +123,12 @@ class Mover:
             while True:
                 with self.writing, store.lock:  # what was corrected or added meanwhile, while nobody can change anything else
                     if not self.busy():
-                        for song in songs_in(store.root):
+                        for song in store.folders():
                             self.bring(song, there, lambda size: None)
                         for song in songs:
-                            if not (song / SONG).is_file() and song.name not in known:
-                                there.delete(song.name)
+                            if song.name not in known and (not song.exists() or deleted(song)):  # a chart that is only missing may be in the copy alone
+                                with suppress(Gone):
+                                    there.delete(song.name)
                         before = store.root
                         place.choose(None if folder == store.home else folder)
                         store.root = folder
@@ -139,9 +144,9 @@ class Mover:
         skip = set()
         for name in (SONG, LYRICS):
             mine, theirs = read(song / name), read(target / name)
-            if mine is None or theirs is None or knows(mine, theirs):
+            if theirs is None or mine and knows(mine, theirs):
                 continue
-            if not knows(theirs, mine):
+            if mine and not knows(theirs, mine):
                 there.cross(song.name, name, theirs, mine)
             skip.add(name)
         if SONG not in skip and not (target / SONG).is_file():

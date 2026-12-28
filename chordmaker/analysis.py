@@ -1,7 +1,9 @@
 """From a media file to an editable chord chart."""
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Lock
+from zipfile import BadZipFile
 
 import numpy as np
 
@@ -14,6 +16,8 @@ from .harmony import detect_keys
 from .refine import Refiner, blend
 from .work import breathe, side_by_side
 
+# What reading a file of numbers that is empty or cut can raise.
+DAMAGED = (OSError, EOFError, ValueError, KeyError, BadZipFile, zlib.error)
 # On annotated recordings, chords under this confidence were right about 40% of the time.
 DOUBTFUL = 0.5
 # The bass mostly plays the root. When it seems not to, the low notes were misread.
@@ -106,8 +110,11 @@ def keep(heard: Path, scores: np.ndarray, low: np.ndarray | None) -> None:
 
 def fits(heard: Path, beats: list[float]) -> bool:
     """Whether it was heard with these beats. In a folder that a cloud service shares, the chart of one computer can end beside what another heard."""
-    with np.load(heard) as file:
-        return len(file["scores"]) == len(beats)
+    try:
+        with np.load(heard) as file:
+            return len(file["scores"]) == len(beats)
+    except DAMAGED:
+        return False
 
 
 def options(heard: Path, first: int, last: int, count: int = 12) -> list[dict]:

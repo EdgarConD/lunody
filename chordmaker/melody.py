@@ -459,5 +459,9 @@ def keep(path: Path, notes: list[list[float]]) -> None:
     swap(draft, path)  # another request may be reading the ones there were
 
 
-def load(path: Path) -> list[list[float]]:
-    return json.loads(path.read_text("utf-8"))
+def load(path: Path) -> list[list[float]] | None:
+    """Nothing if the voice was not listened to yet, or if a power cut or a cloud service left the file damaged: it can be listened to again."""
+    try:
+        return json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
