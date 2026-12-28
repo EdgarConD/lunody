@@ -40,7 +40,7 @@ export function Models({ close }: { close: () => void }) {
   return (
     <Dialog title={tr("Modelos y créditos")} close={close}>
       <div className="models">
-        <p>{tr("Son los programas entrenados que escuchan tus canciones. Todos trabajan en la computadora donde está Harmoscope, sin enviar tu música a internet.")}</p>
+        <p>{tr("Son los programas entrenados que escuchan tus canciones. Todos trabajan en la computadora donde está Lunody, sin enviar tu música a internet.")}</p>
         {error && <p className="error" role="alert">{error}</p>}
         {found && (
           <>
@@ -51,7 +51,7 @@ export function Models({ close }: { close: () => void }) {
             <section>
               <h3>{tr("Sonidos y tipografías")}</h3>
               <p>{tr("El piano de cola es Salamander Grand Piano, de Alexander Holm. Licencia CC BY 3.0. Los demás instrumentos salen del banco FluidR3, de Frank Wen. Licencia MIT.")}</p>
-              <p>{tr("Las letras de la app y del PDF son Archivo y Noto Sans, con licencia OFL, y DejaVu. El texto de todas las licencias viene en la carpeta \"licenses\" de Harmoscope.")}</p>
+              <p>{tr("Las letras de la app y del PDF son Archivo, Fredoka y Noto Sans, con licencia OFL, y DejaVu. El texto de todas las licencias viene en la carpeta \"licenses\" de Lunody.")}</p>
             </section>
           </>
         )}

@@ -2,11 +2,17 @@ import SwiftUI
 
 /// The colors of frontend/src/style.css, light or dark as the Mac is, and the pieces the window is made of.
 enum Look {
-    static let paper = pick(0xffffff, 0x171a30), ink = pick(0x151936, 0xe9ebf7), soft = pick(0x555a7b, 0xa5abcb), accent = pick(0x2b3373, 0xb3bcff)
-    static let line = pick(0xc6cae0, 0x323860), edge = pick(0xaab0d0, 0x565e8f), hover = pick(0xe0e3f2, 0x232848), berry = pick(0x8a5000, 0xffc56b)
-    static let header = pick(0x252c66, 0x1f2558), headerSoft = pick(0xaeb6e4, 0xa5aede), under = pick(0x5963b0, 0x5963b0)
-    static let rose = pick(0xff93a0, 0xff93a0), roseHover = pick(0xffa9b3, 0xffa9b3), onRose = pick(0x1b1130, 0x1b1130)
-    static let give = pick(0x252c66, 0x3d478f), giveHover = pick(0x353e85, 0x4c57a6)
+    static let paper = pick(0xffffff, 0x191918), ink = pick(0x161616, 0xfdfcfa), soft = pick(0x595856, 0xb0afad), accent = pick(0x161616, 0xd8f53a)
+    static let line = pick(0xc8c6c0, 0x434241), edge = pick(0xadaca6, 0x676765), hover = pick(0xe4e3db, 0x2d2d2c), berry = pick(0xb3223a, 0xff8d97)
+    static let header = pick(0x161616, 0x1d1d1c), headerSoft = pick(0xb3b1a8, 0xaeaca3)
+    static let lime = pick(0xd8f53a, 0xd8f53a), limeHover = pick(0xc6e026, 0xe6ff63), onLime = pick(0x161a00, 0x161a00)
+    static let give = pick(0x161616, 0x3a3a38), giveHover = pick(0x3a3a38, 0x4c4c49)
+
+    /// The letters of the name of the app. If they cannot be read, the Mac puts its own.
+    static let name: Font = {
+        CTFontManagerRegisterFontsForURL(Inside.resources.appending(path: "app/chordmaker/fonts/Fredoka-SemiBold.ttf") as CFURL, .process, nil)
+        return .custom("Fredoka-SemiBold", fixedSize: 25)
+    }()
 
     private static func pick(_ light: Int, _ dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? plain(dark) : plain(light) })
@@ -33,7 +39,7 @@ struct Words: View {
 /// A button of the app.
 struct Push: ButtonStyle {
     enum Kind {
-        /// The main action, in rose.
+        /// The main action, in lime.
         case main
         /// With an outline.
         case plain
@@ -55,7 +61,7 @@ struct Push: ButtonStyle {
             let shape = RoundedRectangle(cornerRadius: kind == .give ? 8 : 6)
             configuration.label
                 .font(.system(size: kind == .mini ? 12 : kind == .give ? 14 : 13, weight: kind == .main || kind == .give ? .bold : .regular))
-                .foregroundStyle(kind == .main ? Look.onRose : kind == .give ? .white : Look.ink)
+                .foregroundStyle(kind == .main ? Look.onLime : kind == .give ? .white : Look.ink)
                 .lineLimit(1)
                 .padding(.horizontal, kind == .mini ? 8 : 14)
                 .frame(height: kind == .give ? 46 : kind == .main ? 38 : kind == .plain ? 34 : 26)
@@ -68,7 +74,7 @@ struct Push: ButtonStyle {
 
         var fill: Color {
             switch kind {
-            case .main: return over ? Look.roseHover : Look.rose
+            case .main: return over ? Look.limeHover : Look.lime
             case .give: return over ? Look.giveHover : Look.give
             case .mini: return over ? Look.line : Look.hover
             case .plain: return over ? Look.hover : Look.paper
@@ -114,28 +120,41 @@ func picture(_ side: CGFloat, _ draw: @escaping () -> Void) -> Image {
     })
 }
 
-/// The mark of Brand.tsx: a lens over a chord progression, in a box of 64 by 64.
+/// The rabbit of Brand.tsx, in a box of 64 by 64.
 struct Mark: View {
     var body: some View {
         picture(36) {
             let scale = NSAffineTransform()
             scale.scale(by: 36 / 64)
             scale.concat()
-            let tops: [CGFloat] = [37, 29, 21, 33, 25]
-            NSGraphicsContext.saveGraphicsState()
-            NSBezierPath(ovalIn: NSRect(x: 10, y: 10, width: 44, height: 44)).addClip()
-            NSColor(Look.under).setFill()
-            for (i, top) in tops.enumerated() { NSRect(x: 12 + CGFloat(i) * 8, y: top, width: 8.2, height: 40).fill() }
-            NSGraphicsContext.restoreGraphicsState()
-            for (i, top) in tops.enumerated() {
-                (i == 2 ? NSColor(Look.rose) : .white).setFill()
-                NSRect(x: 12 + CGFloat(i) * 8, y: top, width: 8, height: 7).fill()
+            for side: CGFloat in [-1, 1] {
+                NSGraphicsContext.saveGraphicsState()
+                let lean = NSAffineTransform()
+                lean.translateX(by: 32 + 10 * side, yBy: 40)
+                lean.rotate(byDegrees: 9 * side)
+                lean.concat()
+                stroke(.white, 14) { $0.move(to: NSPoint(x: -side / 2, y: -29)); $0.line(to: NSPoint(x: -side / 2, y: -5)) }
+                stroke(NSColor(Look.lime), 5.8) { $0.move(to: NSPoint(x: -side / 2, y: -27.1)); $0.line(to: NSPoint(x: -side / 2, y: -8.9)) }
+                NSGraphicsContext.restoreGraphicsState()
             }
-            let ring = NSBezierPath(ovalIn: NSRect(x: 9, y: 9, width: 46, height: 46))
-            ring.lineWidth = 5
-            NSColor.white.setStroke()
-            ring.stroke()
+            NSColor.white.setFill()
+            NSBezierPath(ovalIn: NSRect(x: 14, y: 30, width: 36, height: 30)).fill()
+            NSColor(Look.header).setFill()
+            for left: CGFloat in [23, 36] { NSBezierPath(ovalIn: NSRect(x: left, y: 40.5, width: 5, height: 5)).fill() }
+            stroke(NSColor(Look.header), 2.2) {
+                $0.move(to: NSPoint(x: 29.5, y: 49.5))
+                $0.curve(to: NSPoint(x: 34.5, y: 49.5), controlPoint1: NSPoint(x: 31.17, y: 51.17), controlPoint2: NSPoint(x: 32.83, y: 51.17))
+            }
         }.accessibilityHidden(true)
+    }
+
+    private func stroke(_ color: NSColor, _ width: CGFloat, _ draw: (NSBezierPath) -> Void) {
+        let path = NSBezierPath()
+        path.lineWidth = width
+        path.lineCapStyle = .round
+        draw(path)
+        color.setStroke()
+        path.stroke()
     }
 }
 

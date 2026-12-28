@@ -7,11 +7,11 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyMetadata("Repository", "https://github.com/EdgarConD/harmoscope")]
+[assembly: AssemblyMetadata("Repository", "https://github.com/EdgarConD/lunody")]
 
-namespace Harmoscope;
+namespace Lunody;
 
-/// <summary>Opens Harmoscope on Windows: gets what it needs the first time, starts it and says where it is.</summary>
+/// <summary>Opens Lunody on Windows: gets what it needs the first time, starts it and says where it is.</summary>
 static class Program
 {
     /// <summary>The second time someone opens the program, this asks the first one to come forward. It carries a 1 to also ask it about uninstalling.</summary>
@@ -24,6 +24,7 @@ static class Program
         var program = Assembly.GetExecutingAssembly().Location;
         var (leaving, removing) = (asked.Length > 0 && asked[0] == "--uninstall", asked.Length == 5 && asked[0] == "--remove");
         if (removing) WaitFor(int.Parse(asked[2]));
+        // The name of the app until version 0.47: two copies, one of them older, must not use the same songs at once.
         using var only = new Mutex(true, "Harmoscope.Window", out var first);
         if (!first)
         {

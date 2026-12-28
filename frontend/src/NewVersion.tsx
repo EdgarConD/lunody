@@ -24,7 +24,7 @@ export function NewVersion() {
   }
   return (
     <div className="added update" role="status">
-      <p>{tr("Hay una versión nueva de Harmoscope, la {version}. Tus canciones y correcciones se conservan.", { version })}</p>
+      <p>{tr("Hay una versión nueva de Lunody, la {version}. Tus canciones y correcciones se conservan.", { version })}</p>
       <p className="confirm">
         <a className="button" href={found.page} target="_blank" rel="noreferrer">{tr("Ver y descargar")}</a>
         <button onClick={skip}>{tr("Omitir esta versión")}</button>

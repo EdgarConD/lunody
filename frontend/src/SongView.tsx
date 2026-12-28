@@ -66,7 +66,7 @@ function savedSound(): Sound {
   }
 }
 
-const NO_SOUND = "No se pudo cargar el sonido de los acordes, así que siguen con el de antes. Comprueba que Harmoscope siga abierto y vuelve a elegirlo en Opciones.";
+const NO_SOUND = "No se pudo cargar el sonido de los acordes, así que siguen con el de antes. Comprueba que Lunody siga abierto y vuelve a elegirlo en Opciones.";
 
 function savedVoice(): boolean {
   try {
@@ -158,7 +158,7 @@ export function SongView({ song, reload }: { song: Song; reload: () => void }) {
     const opened = new Player(song.id, duration, song.transpose);
     opened.onPlaying = setPlaying;
     opened.onWaiting = setWaiting;
-    opened.onError = (why) => setError(why || tr("No se pudo cargar el audio de esta canción. Comprueba que Harmoscope siga abierto y vuelve a pulsar Reproducir."));
+    opened.onError = (why) => setError(why || tr("No se pudo cargar el audio de esta canción. Comprueba que Lunody siga abierto y vuelve a pulsar Reproducir."));
     setPlayer(opened);
     return () => opened.close();
   }, [song.id, song.transpose, duration]);

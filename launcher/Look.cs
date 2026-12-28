@@ -2,21 +2,22 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-namespace Harmoscope;
+namespace Lunody;
 
 /// <summary>The colors of frontend/src/style.css, light or dark as Windows has its apps, and the pieces the window is made of.</summary>
 static class Look
 {
     public static readonly bool Dark = Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0;
     public static readonly Color
-        Paper = Pick(0xffffff, 0x171a30), Ink = Pick(0x151936, 0xe9ebf7), Soft = Pick(0x555a7b, 0xa5abcb), Accent = Pick(0x2b3373, 0xb3bcff),
-        Line = Pick(0xc6cae0, 0x323860), Edge = Pick(0xaab0d0, 0x565e8f), Hover = Pick(0xe0e3f2, 0x232848), Berry = Pick(0x8a5000, 0xffc56b),
-        Header = Pick(0x252c66, 0x1f2558), HeaderSoft = Pick(0xaeb6e4, 0xa5aede), Under = Color.FromArgb(0x59, 0x63, 0xb0),
-        Rose = Pick(0xff93a0, 0xff93a0), RoseHover = Pick(0xffa9b3, 0xffa9b3), Give = Pick(0x252c66, 0x3d478f), GiveHover = Pick(0x353e85, 0x4c57a6), OnRose = Pick(0x1b1130, 0x1b1130);
+        Paper = Pick(0xffffff, 0x191918), Ink = Pick(0x161616, 0xfdfcfa), Soft = Pick(0x595856, 0xb0afad), Accent = Pick(0x161616, 0xd8f53a),
+        Line = Pick(0xc8c6c0, 0x434241), Edge = Pick(0xadaca6, 0x676765), Hover = Pick(0xe4e3db, 0x2d2d2c), Berry = Pick(0xb3223a, 0xff8d97),
+        Header = Pick(0x161616, 0x1d1d1c), HeaderSoft = Pick(0xb3b1a8, 0xaeaca3),
+        Lime = Pick(0xd8f53a, 0xd8f53a), LimeHover = Pick(0xc6e026, 0xe6ff63), OnLime = Pick(0x161a00, 0x161a00), Give = Pick(0x161616, 0x3a3a38), GiveHover = Pick(0x3a3a38, 0x4c4c49);
 
     /// <summary>The fonts for the language of the window.</summary>
     public static Font Text => Written(9.75f);
@@ -66,26 +67,59 @@ static class Look
         return path;
     }
 
-    /// <summary>The mark of Brand.tsx: a lens over a chord progression, in a box of 64 by 64.</summary>
+    /// <summary>The rabbit of Brand.tsx, in a box of 64 by 64.</summary>
     public static void Mark(Graphics g, float x, float y, float size)
     {
         var before = g.Save();
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TranslateTransform(x, y);
         g.ScaleTransform(size / 64, size / 64);
-        float[] tops = [37, 29, 21, 33, 25];
-        using (var lens = new GraphicsPath())
-        using (var under = new SolidBrush(Under))
+        void Stroke(Color color, float width, params PointF[] points)
         {
-            lens.AddEllipse(10, 10, 44, 44);
-            g.SetClip(lens);
-            for (var i = 0; i < 5; i++) g.FillRectangle(under, 12 + i * 8, tops[i], 8.2f, 40);
-            g.ResetClip();
+            using var pen = new Pen(color, width) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            if (points.Length == 2) g.DrawLine(pen, points[0], points[1]);
+            else g.DrawBezier(pen, points[0], points[1], points[2], points[3]);
         }
-        using (var rose = new SolidBrush(Rose))
-            for (var i = 0; i < 5; i++) g.FillRectangle(i == 2 ? rose : Brushes.White, 12 + i * 8, tops[i], 8, 7);
-        using (var ring = new Pen(Color.White, 5)) g.DrawEllipse(ring, 9, 9, 46, 46);
+        foreach (var side in new[] { -1, 1 })
+        {
+            var upright = g.Save();
+            g.TranslateTransform(32 + 10 * side, 40);
+            g.RotateTransform(9 * side);
+            Stroke(Color.White, 14, new(-side / 2f, -29), new(-side / 2f, -5));
+            Stroke(Lime, 5.8f, new(-side / 2f, -27.1f), new(-side / 2f, -8.9f));
+            g.Restore(upright);
+        }
+        g.FillEllipse(Brushes.White, 14, 30, 36, 30);
+        using (var eye = new SolidBrush(Header))
+            foreach (var left in new[] { 23f, 36f }) g.FillEllipse(eye, left, 40.5f, 5, 5);
+        Stroke(Header, 2.2f, new(29.5f, 49.5f), new(31.17f, 51.17f), new(32.83f, 51.17f), new(34.5f, 49.5f));
         g.Restore(before);
+    }
+
+    static readonly PrivateFontCollection Own = GetOwn();
+
+    static PrivateFontCollection GetOwn()
+    {
+        using var file = typeof(Look).Assembly.GetManifestResourceStream("name.ttf");
+        var bytes = new byte[file.Length];
+        file.Read(bytes, 0, bytes.Length);
+        var kept = Marshal.AllocCoTaskMem(bytes.Length); // the font is read from there while the program is open
+        Marshal.Copy(bytes, 0, kept, bytes.Length);
+        var fonts = new PrivateFontCollection();
+        fonts.AddMemoryFont(kept, bytes.Length);
+        return fonts;
+    }
+
+    /// <summary>The name of the app in its own letters, with the middle at that height. Returns where it ends.</summary>
+    public static float Name(Graphics g, float x, float middle)
+    {
+        const string name = "lunody";
+        var family = Own.Families[0];
+        var style = family.IsStyleAvailable(FontStyle.Regular) ? FontStyle.Regular : FontStyle.Bold;
+        using var font = new Font(family, Px(25), style, GraphicsUnit.Pixel);
+        g.TextRenderingHint = TextRenderingHint.AntiAlias;
+        g.DrawString(name, font, Brushes.White, x, middle - font.GetHeight(g) / 2, StringFormat.GenericTypographic);
+        return x + g.MeasureString(name, font, int.MaxValue, StringFormat.GenericTypographic).Width;
     }
 
     public static void Heart(Graphics g, float x, float y, float size)
@@ -95,8 +129,8 @@ static class Look
         shape.AddBezier(x + at(0.5f), y + at(0.95f), x - at(0.35f), y + at(0.4f), x + at(0.12f), y - at(0.2f), x + at(0.5f), y + at(0.24f));
         shape.AddBezier(x + at(0.5f), y + at(0.24f), x + at(0.88f), y - at(0.2f), x + at(1.35f), y + at(0.4f), x + at(0.5f), y + at(0.95f));
         shape.CloseFigure();
-        using var rose = new SolidBrush(Rose);
-        g.FillPath(rose, shape);
+        using var lime = new SolidBrush(Lime);
+        g.FillPath(lime, shape);
     }
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr window, int attribute, ref int value, int size);
@@ -104,7 +138,7 @@ static class Look
 
 enum Kind
 {
-    /// <summary>The main action, in rose.</summary>
+    /// <summary>The main action, in lime.</summary>
     Main,
     /// <summary>With an outline.</summary>
     Plain,
@@ -144,16 +178,16 @@ sealed class Push : Button
         using var shape = Look.Rounded(new RectangleF(1.5f, 1.5f, Width - 4, Height - 4), Look.Px(kind == Kind.Give ? 8 : 5));
         using var fill = new SolidBrush(kind switch
         {
-            Kind.Main => over ? Look.RoseHover : Look.Rose,
+            Kind.Main => over ? Look.LimeHover : Look.Lime,
             Kind.Give => over ? Look.GiveHover : Look.Give,
             Kind.Mini => over ? Look.Line : Look.Hover,
             _ => over ? Look.Hover : Look.Paper,
         });
         g.FillPath(fill, shape);
         var marked = Focused && ShowFocusCues;
-        using var edge = new Pen(marked ? kind == Kind.Give ? Look.Rose : Look.Ink : kind == Kind.Plain ? Look.Edge : fill.Color, marked ? 2 : 1);
+        using var edge = new Pen(marked ? kind == Kind.Give ? Look.Lime : Look.Ink : kind == Kind.Plain ? Look.Edge : fill.Color, marked ? 2 : 1);
         g.DrawPath(edge, shape);
-        var ink = kind switch { Kind.Main => Look.OnRose, Kind.Give => Color.White, _ => Look.Ink };
+        var ink = kind switch { Kind.Main => Look.OnLime, Kind.Give => Color.White, _ => Look.Ink };
         var place = ClientRectangle;
         if (kind == Kind.Give)
         {
@@ -254,7 +288,7 @@ sealed class Tongue : Button
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using var shape = Look.Rounded(new RectangleF(1.5f, 1.5f, Width - 4, Height - 4), Look.Px(5));
         using var fill = new SolidBrush(over ? Look.GiveHover : Look.Header);
-        using var edge = new Pen(Focused && ShowFocusCues ? Look.Rose : Look.HeaderSoft, Focused && ShowFocusCues ? 2 : 1);
+        using var edge = new Pen(Focused && ShowFocusCues ? Look.Lime : Look.HeaderSoft, Focused && ShowFocusCues ? 2 : 1);
         g.FillPath(fill, shape);
         g.DrawPath(edge, shape);
         TextRenderer.DrawText(g, Text, Font, new Rectangle(Look.Px(9), 0, Width, Height), Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
@@ -272,10 +306,10 @@ sealed class Tongue : Button
         public override Color ImageMarginGradientBegin => Look.Paper;
         public override Color ImageMarginGradientMiddle => Look.Paper;
         public override Color ImageMarginGradientEnd => Look.Paper;
-        public override Color CheckBackground => Look.Rose;
-        public override Color CheckSelectedBackground => Look.Rose;
-        public override Color CheckPressedBackground => Look.Rose;
-        public override Color ButtonSelectedBorder => Look.Rose;
+        public override Color CheckBackground => Look.Lime;
+        public override Color CheckSelectedBackground => Look.Lime;
+        public override Color CheckPressedBackground => Look.Lime;
+        public override Color ButtonSelectedBorder => Look.Lime;
     }
 }
 
@@ -342,7 +376,7 @@ sealed class Progress : Control
         g.SmoothingMode = SmoothingMode.AntiAlias;
         using var track = Look.Rounded(new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f - 1);
         using var ground = new SolidBrush(Look.Hover);
-        using var fill = new SolidBrush(Look.Rose);
+        using var fill = new SolidBrush(Look.Accent);
         g.FillPath(ground, track);
         g.SetClip(track);
         if (share >= 0) g.FillRectangle(fill, 0, 0, (float)(Width * share), Height);

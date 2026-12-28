@@ -54,7 +54,7 @@ async function call(path: string, options?: RequestInit): Promise<Response> {
   try {
     response = await fetch(`/api/songs${path}`, inTongue(options));
   } catch {
-    throw new Unreachable(tr("Harmoscope no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo."));
+    throw new Unreachable(tr("Lunody no responde. Comprueba que su ventana siga abierta y vuelve a intentarlo."));
   }
   if (!response.ok) throw await refusal(response);
   return response;
@@ -164,4 +164,4 @@ export interface Installed { models: Model[]; folders: { app: string; fetched: s
 export const getModels = (): Promise<Installed> => fetch("/api/models", inTongue()).then((r) => {
   if (!r.ok) throw new Error();
   return r.json();
-}).catch(() => { throw new Error(tr("No se pudo leer la lista. Comprueba que la ventana de Harmoscope siga abierta y vuelve a intentarlo.")); });
+}).catch(() => { throw new Error(tr("No se pudo leer la lista. Comprueba que la ventana de Lunody siga abierta y vuelve a intentarlo.")); });

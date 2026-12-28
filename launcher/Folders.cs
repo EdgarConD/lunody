@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace Harmoscope;
+namespace Lunody;
 
 /// <summary>Asks for a folder with the same window as the rest of Windows, where the clouds of the person are at the side. The one that .NET Framework brings is a bare tree.</summary>
 static class Folders

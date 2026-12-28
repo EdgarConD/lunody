@@ -2,69 +2,70 @@
    Petrol and amber were the first colors of the header and the main action. The names stayed when the colors changed. */
 :root {
   color-scheme: light;
-  --mist: #eceef6; /* the page */
+  --mist: #f4f2ea; /* the page */
   --paper: #fff; /* the sheet and the editor */
   --raised: #fff; /* menus, over all the rest */
-  --ink: #151936;
-  --soft: #555a7b; /* secondary text on the page or the paper */
-  --accent: #2b3373; /* what is chosen or stands out, on the paper */
+  --ink: #161616;
+  --soft: #595856; /* secondary text on the page or the paper */
+  --accent: #161616; /* what is chosen or stands out, on the paper */
   --on-accent: #fff;
-  --berry: #8a5000; /* doubts, warnings and deleting */
-  --line: #c6cae0;
-  --barline: #151936;
-  --edge: #aab0d0; /* around small buttons */
-  --tick: #8d93b5;
-  --hover: #e0e3f2;
-  --sounding: #ffe9ec; /* the bar that sounds, and its beat */
-  --playing: #ff93a0;
+  --berry: #b3223a; /* doubts, warnings and deleting */
+  --line: #c8c6c0;
+  --barline: #161616;
+  --edge: #adaca6; /* around small buttons */
+  --tick: #908f8b;
+  --hover: #e4e3db;
+  --sounding: #f6fdd0; /* the bar that sounds, and its beat */
+  --playing: #d8f53a;
   --white-key: #fff; /* a piano on the paper */
-  --ink-key: #151936;
-  --resting: #a9afcb; /* the notes of a chord that does not sound yet */
-  --clash: #8a5000; /* behind a chord that may clash with the voice */
+  --ink-key: #161616;
+  --resting: #a09e99; /* the notes of a chord that does not sound yet */
+  --clash: #b3223a; /* behind a chord that may clash with the voice */
   --on-clash: #fff;
-  --petrol: #252c66; /* the header */
-  --petrol-dark: #191f4b;
-  --petrol-light: #aeb6e4; /* secondary text and lines on the header */
+  --petrol: #161616; /* the header */
+  --petrol-dark: #000000;
+  --petrol-light: #b3b1a8; /* secondary text and lines on the header */
   --on-petrol: #fff;
-  --cover-sea: #252c66; /* behind the covers the app draws */
-  --cover-plum: #5b2a55;
-  --cover-slate: #34508f;
-  --cover-moss: #4a3a78;
-  --cover-line: #c3c9ee;
-  --amber: #ff93a0; /* the main action, on any ground */
-  --on-amber: #1b1130;
+  --cover-sea: #161616; /* behind the covers the app draws */
+  --cover-plum: #4b4a45;
+  --cover-slate: #5a1f2c;
+  --cover-moss: #26324a;
+  --cover-line: #d9d7cd;
+  --amber: #d8f53a; /* the main action, on any ground */
+  --on-amber: #161a00;
   --rec: #ff3b4e; /* the lamp of the microphone, lit */
-  --shadow: #12163c80;
+  --shadow: #00000080;
 }
-/* The beat that sounds is a deep rose here, because long names run over it and out of it and must be read on both sides. */
+/* The beat that sounds is a deep lime here, because long names run over it and out of it and must be read on both sides. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --mist: #0d0f1f;
-  --paper: #171a30;
-  --raised: #262b4c;
-  --ink: #e9ebf7;
-  --soft: #a5abcb;
-  --accent: #b3bcff;
-  --on-accent: #11142a;
-  --berry: #ffc56b;
-  --line: #323860;
-  --barline: #939ac2;
-  --edge: #565e8f;
-  --tick: #737ba8;
-  --hover: #232848;
-  --sounding: #33202f;
-  --playing: #7d3047;
-  --white-key: #dfe2f3;
-  --ink-key: #11142a;
-  --resting: #8088b4;
-  --clash: #96590a;
+  --mist: #0b0b0a;
+  --paper: #191918;
+  --raised: #282827;
+  --ink: #fdfcfa;
+  --soft: #b0afad;
+  --accent: #d8f53a;
+  --on-accent: #0b0b0a;
+  --berry: #ff8d97;
+  --line: #434241;
+  --barline: #9c9c9a;
+  --edge: #676765;
+  --tick: #7a7a78;
+  --hover: #2d2d2c;
+  --sounding: #202408;
+  --playing: #4d5a05;
+  --white-key: #e5e4e2;
+  --ink-key: #0b0b0a;
+  --resting: #898887;
+  --clash: #b3223a;
   --on-clash: #fff;
-  --petrol: #1f2558;
-  --petrol-dark: #12163c;
-  --petrol-light: #a5aede;
-  --on-petrol: #eceefb;
+  --petrol: #1d1d1c;
+  --petrol-dark: #0e0e0d;
+  --petrol-light: #aeaca3;
+  --on-petrol: #fdfcfa;
   --shadow: #000000b3;
 }
+@font-face { font-family: "Lunody"; font-weight: 600; src: url("../../chordmaker/fonts/Fredoka-SemiBold.ttf"); } /* only the letters of the name */
 :root {
   font: 100%/1.45 "Archivo Variable", sans-serif;
   color: var(--ink);
@@ -94,12 +95,11 @@ label { display: inline-flex; align-items: center; gap: 0.45rem; }
 .open { min-height: 100vh; background: var(--petrol); color: var(--on-petrol); padding: 1.5rem max(1.5rem, calc(50vw - 34rem)) 3.5rem; }
 .brand { display: flex; align-items: center; justify-content: space-between; margin: 0 0 3rem; }
 .corner { display: flex; gap: 0.5rem; }
-.brand p, .shelf p { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1; white-space: nowrap; }
-.brand svg, .shelf p svg { flex: none; width: 1.9rem; height: 1.9rem; }
-.lens { fill: none; stroke: var(--on-petrol); stroke-width: 5; }
-.under { fill: color-mix(in srgb, var(--petrol-light) 40%, var(--petrol)); }
-.steps { fill: var(--on-petrol); }
-.steps .peak { fill: var(--amber); }
+.brand p, .shelf p { display: flex; align-items: center; gap: 0.55rem; margin: 0; font: 600 1.6rem/1 "Lunody", sans-serif; white-space: nowrap; }
+.brand svg, .shelf p svg { flex: none; width: 2.1rem; height: 2.1rem; }
+.fur { fill: var(--on-petrol); }
+.inner { fill: var(--amber); }
+.face { fill: var(--petrol); stroke: var(--petrol); }
 .open h1 { margin: 0 0 2rem; max-width: 14ch; font-size: clamp(2.6rem, 7vw, 5rem); line-height: 0.98; font-weight: 800; font-stretch: 75%; letter-spacing: -0.01em; }
 .drop { position: relative; display: grid; justify-items: start; align-content: center; gap: 0.6rem; min-height: 11rem; padding: 1.5rem; }
 .drop p { margin: 0; max-width: 24rem; }

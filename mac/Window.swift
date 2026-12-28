@@ -60,7 +60,7 @@ final class Session: ObservableObject {
         case .taken(let url):
             server = nil // it ends on its own
             DispatchQueue.global().async {
-                let known = Server.isHarmoscope(url)
+                let known = Server.isLunody(url)
                 DispatchQueue.main.async {
                     self.screen = known ? .already(url) : .trouble { T("Otro programa ya usa su dirección, {0}. Ciérralo y vuelve a intentarlo.", url) }
                 }
@@ -70,7 +70,7 @@ final class Session: ObservableObject {
         case .ended:
             server = nil
             let why = ending
-            screen = .trouble { why ?? T("Harmoscope se detuvo sin avisar.") }
+            screen = .trouble { why ?? T("Lunody se detuvo sin avisar.") }
         }
     }
 
@@ -99,7 +99,7 @@ func copy(_ text: String) {
 func report(_ why: String, _ details: String) {
     let ask = NSAlert()
     ask.messageText = T("Reportar un problema")
-    ask.informativeText = T("Se abre GitHub con la versión de Harmoscope, la de macOS y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar.")
+    ask.informativeText = T("Se abre GitHub con la versión de Lunody, la de macOS y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar.")
     ask.addButton(withTitle: T("Continuar"))
     ask.addButton(withTitle: T("Cancelar"))
     guard ask.runModal() == .alertFirstButtonReturn else { return }
@@ -109,7 +109,7 @@ func report(_ why: String, _ details: String) {
     var address = URLComponents(string: Inside.repository + "/issues/new")!
     address.queryItems = [
         URLQueryItem(name: "title", value: why),
-        URLQueryItem(name: "body", value: "```\nHarmoscope \(Inside.version)\nmacOS \(system)\n\(why)\n\n\(said.suffix(1500))\n```"),
+        URLQueryItem(name: "body", value: "```\nLunody \(Inside.version)\nmacOS \(system)\n\(why)\n\n\(said.suffix(1500))\n```"),
     ]
     address.percentEncodedQuery = address.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B") // or it would be read as a space
     if let url = address.url { NSWorkspace.shared.open(url) }
@@ -139,11 +139,11 @@ struct Content: View {
     @ViewBuilder var page: some View {
         switch state.screen {
         case .opening:
-            Title(T("Abriendo Harmoscope"))
-            ProgressView().progressViewStyle(.linear).tint(Look.rose)
+            Title(T("Abriendo Lunody"))
+            ProgressView().progressViewStyle(.linear).tint(Look.accent)
             Words(T("La primera vez puede tardar un minuto."), Look.soft).padding(.top, 8)
         case .running(let url):
-            Explained(T("Harmoscope está abierto"), [T("Al cerrar esta ventana, Harmoscope se apaga.")]) { Title(T("Harmoscope está abierto")).padding(.bottom, -10) }.padding(.bottom, 10)
+            Explained(T("Lunody está abierto"), [T("Al cerrar esta ventana, Lunody se apaga.")]) { Title(T("Lunody está abierto")).padding(.bottom, -10) }.padding(.bottom, 10)
             HStack(spacing: 12) {
                 Button(T("Abrir en el navegador")) { go(url) }.buttonStyle(Push(kind: .main)).keyboardShortcut(.defaultAction)
                 Address(url)
@@ -156,8 +156,8 @@ struct Content: View {
             OtherDevices(state: state)
             Foot(state: state, url: url)
         case .already(let url):
-            Title(T("Harmoscope ya estaba abierto"))
-            Words(T("Puedes usarlo así. Para manejarlo desde aquí, cierra la otra ventana de Harmoscope y pulsa \"Volver a intentarlo\"."))
+            Title(T("Lunody ya estaba abierto"))
+            Words(T("Puedes usarlo así. Para manejarlo desde aquí, cierra la otra ventana de Lunody y pulsa \"Volver a intentarlo\"."))
             HStack(spacing: 8) {
                 Button(T("Abrir en el navegador")) { go(url) }.buttonStyle(Push(kind: .main))
                 Button(T("Volver a intentarlo")) { state.open() }.buttonStyle(Push(kind: .plain))
@@ -166,7 +166,7 @@ struct Content: View {
         case .lost(let folder, let usual):
             Title(T("No se encuentra la carpeta de tus canciones"))
             Words(folder, Look.accent)
-            Words(T("Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Harmoscope no ha borrado nada.")).padding(.top, 6)
+            Words(T("Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Lunody no ha borrado nada.")).padding(.top, 6)
             HStack(spacing: 8) {
                 Button(T("Volver a intentarlo")) { state.open() }.buttonStyle(Push(kind: .main))
                 Button(T("Elegir otra carpeta")) { askForFolder { state.server?.useFolder($0) } }.buttonStyle(Push(kind: .plain))
@@ -174,7 +174,7 @@ struct Content: View {
             Button(T("Volver a la de siempre")) { state.server?.useFolder(usual) }.buttonStyle(LinkStyle()).padding(.top, 10)
             Foot(state: state)
         case .trouble(let why):
-            Title(T("No se pudo abrir Harmoscope"))
+            Title(T("No se pudo abrir Lunody"))
             Words(why(), Look.berry)
             HStack(spacing: 8) {
                 Button(T("Volver a intentarlo")) { state.open() }.buttonStyle(Push(kind: .main))
@@ -194,7 +194,7 @@ struct Header: View {
         HStack(spacing: 10) {
             Mark()
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(verbatim: "harmoscope").font(.system(size: 19, weight: .bold))
+                Text(verbatim: "lunody").font(Look.name)
                 Text(verbatim: Inside.version).font(.system(size: 12)).foregroundStyle(Look.headerSoft)
             }
             Spacer()
@@ -252,8 +252,8 @@ struct Songs: View {
         VStack(alignment: .leading, spacing: 6) {
             Explained(T("Tus canciones"), explanation) { Words(T("Tus canciones")).fontWeight(.bold) }
             if let share = state.copying {
-                Words(T("Se están copiando. Puedes seguir usando Harmoscope."))
-                ProgressView(value: share).tint(Look.rose)
+                Words(T("Se están copiando. Puedes seguir usando Lunody."))
+                ProgressView(value: share).tint(Look.accent)
             } else if state.notCopied {
                 Words(T("No se pudieron copiar. Siguen donde estaban, en:"), Look.berry)
                 path(shelf.folder)
@@ -266,7 +266,7 @@ struct Songs: View {
                 Words(T("Se guardarán en:"))
                 path(plan.look)
                 if plan.songs > 0 { Words(T("Se copian las que tienes ahora: {0}, con {1} MB.", plan.songs, size(plan.bytes))) }
-                if plan.there > 0 { Words(T("Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.", plan.there)) }
+                if plan.there > 0 { Words(T("Ahí ya hay canciones de Lunody: {0}. Se juntan con las tuyas.", plan.there)) }
                 HStack(spacing: 8) {
                     Button(T("Usar esta carpeta")) {
                         (state.plan, state.copying) = (nil, 0)
@@ -314,7 +314,7 @@ struct Songs: View {
     func problem(_ plan: Plan) -> String {
         switch plan.problem {
         case "same": return T("Tus canciones ya están en esa carpeta:")
-        case "inside": return T("Esa carpeta es de Harmoscope o está dentro de la de tus canciones:")
+        case "inside": return T("Esa carpeta es de Lunody o está dentro de la de tus canciones:")
         case "space": return T("No hay espacio ahí para copiar tus canciones, que ocupan {0} MB:", size(plan.bytes))
         default: return T("No se puede escribir en esa carpeta:")
         }
@@ -330,7 +330,7 @@ struct Songs: View {
     func forgetCopy() {
         let ask = NSAlert()
         ask.alertStyle = .warning
-        ask.messageText = "Harmoscope"
+        ask.messageText = "Lunody"
         ask.informativeText = T("Se borra la copia anterior para siempre. Tus canciones siguen en {0}. ¿Borrar la copia?", shelf.folder)
         ask.addButton(withTitle: T("Cancelar"))
         ask.addButton(withTitle: T("Borrar la copia anterior ({0} MB)", size(shelf.before)))
@@ -345,7 +345,7 @@ struct OtherDevices: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Explained(T("Permitir otros dispositivos de mi wifi"), [
-                T("Tu iPad o tu teléfono abren Harmoscope en su navegador, con las mismas canciones."),
+                T("Tu iPad o tu teléfono abren Lunody en su navegador, con las mismas canciones."),
                 T("Si el Mac pregunta si aceptas conexiones entrantes, permítelas."),
             ]) { Words(T("Permitir otros dispositivos de mi wifi")).fontWeight(.bold) } end: {
                 Toggle(isOn: $state.letDevicesIn) { Text(verbatim: T("Permitir otros dispositivos de mi wifi")) }
@@ -388,8 +388,8 @@ struct Foot: View {
         VStack(alignment: .leading, spacing: 12) {
             Button { go(Inside.donations) } label: {
                 HStack(spacing: 9) {
-                    Image(systemName: "heart.fill").foregroundStyle(Look.rose)
-                    Text(verbatim: T("Apoyar Harmoscope en Ko-fi"))
+                    Image(systemName: "heart.fill").foregroundStyle(Look.lime)
+                    Text(verbatim: T("Apoyar Lunody en Ko-fi"))
                 }.frame(maxWidth: .infinity)
             }.buttonStyle(Push(kind: .give))
             HStack(spacing: 4) {

@@ -15,10 +15,10 @@ enum Texts {
     static let said: [String: (en: String, zh: String)] = [
         "Cancelar":
             ("Cancel", "取消"),
-        "Abriendo Harmoscope":
-            ("Opening Harmoscope", "正在打开 Harmoscope"),
-        "Harmoscope está abierto":
-            ("Harmoscope is open", "Harmoscope 已打开"),
+        "Abriendo Lunody":
+            ("Opening Lunody", "正在打开 Lunody"),
+        "Lunody está abierto":
+            ("Lunody is open", "Lunody 已打开"),
         "Abrir en el navegador":
             ("Open in the browser", "在浏览器中打开"),
         "Copiar":
@@ -27,8 +27,8 @@ enum Texts {
             ("Copied", "已复制"),
         "Explicación":
             ("Explanation", "说明"),
-        "Tu iPad o tu teléfono abren Harmoscope en su navegador, con las mismas canciones.":
-            ("Your iPad or phone opens Harmoscope in its browser, with the same songs.", "iPad 或手机可以在浏览器中打开 Harmoscope，使用同样的歌曲。"),
+        "Tu iPad o tu teléfono abren Lunody en su navegador, con las mismas canciones.":
+            ("Your iPad or phone opens Lunody in its browser, with the same songs.", "iPad 或手机可以在浏览器中打开 Lunody，使用同样的歌曲。"),
         "Permitir otros dispositivos de mi wifi":
             ("Allow other devices on my Wi-Fi", "允许同一 Wi-Fi 中的其他设备"),
         "Mientras esté activado, cualquiera en tu wifi puede ver y cambiar tus canciones.":
@@ -43,24 +43,24 @@ enum Texts {
             ("It does not open?", "打不开？"),
         "Tu computadora está en más de una red. Prueba con:":
             ("Your computer is on more than one network. Try:", "你的电脑连接了多个网络，请试试："),
-        "Al cerrar esta ventana, Harmoscope se apaga.":
-            ("Closing this window turns Harmoscope off.", "关闭这个窗口后，Harmoscope 会停止运行。"),
+        "Al cerrar esta ventana, Lunody se apaga.":
+            ("Closing this window turns Lunody off.", "关闭这个窗口后，Lunody 会停止运行。"),
         "Idioma":
             ("Language", "语言"),
-        "Apoyar Harmoscope en Ko-fi":
-            ("Support Harmoscope on Ko-fi", "在 Ko-fi 上支持 Harmoscope"),
+        "Apoyar Lunody en Ko-fi":
+            ("Support Lunody on Ko-fi", "在 Ko-fi 上支持 Lunody"),
         "Tus canciones":
             ("Your songs", "你的歌曲"),
-        "Se están copiando. Puedes seguir usando Harmoscope.":
-            ("They are being copied. You can go on using Harmoscope.", "正在复制，你可以继续使用 Harmoscope。"),
+        "Se están copiando. Puedes seguir usando Lunody.":
+            ("They are being copied. You can go on using Lunody.", "正在复制，你可以继续使用 Lunody。"),
         "No se pudieron copiar. Siguen donde estaban, en:":
             ("They could not be copied. They are still where they were, in:", "无法复制。歌曲仍在原来的位置："),
         "Elegir otra carpeta":
             ("Choose another folder", "选择其他文件夹"),
         "Tus canciones ya están en esa carpeta:":
             ("Your songs are already in that folder:", "你的歌曲已经在这个文件夹里："),
-        "Esa carpeta es de Harmoscope o está dentro de la de tus canciones:":
-            ("That folder belongs to Harmoscope or is inside the one of your songs:", "这个文件夹属于 Harmoscope，或在歌曲文件夹里面："),
+        "Esa carpeta es de Lunody o está dentro de la de tus canciones:":
+            ("That folder belongs to Lunody or is inside the one of your songs:", "这个文件夹属于 Lunody，或在歌曲文件夹里面："),
         "No hay espacio ahí para copiar tus canciones, que ocupan {0} MB:":
             ("There is no room there to copy your songs, which take {0} MB:", "那里的空间不足，歌曲共 {0} MB："),
         "No se puede escribir en esa carpeta:":
@@ -71,8 +71,8 @@ enum Texts {
             ("The ones you have now are copied: {0}, with {1} MB.", "将复制现有的歌曲：{0} 首，共 {1} MB。"),
         "Tus canciones se quedan también donde están ahora.":
             ("Your songs also stay where they are now.", "现在的位置也会保留这些歌曲。"),
-        "Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.":
-            ("There are already Harmoscope songs there: {0}. They join yours.", "那里已有 Harmoscope 歌曲：{0} 首，会与你的歌曲合并。"),
+        "Ahí ya hay canciones de Lunody: {0}. Se juntan con las tuyas.":
+            ("There are already Lunody songs there: {0}. They join yours.", "那里已有 Lunody 歌曲：{0} 首，会与你的歌曲合并。"),
         "Si es una carpeta de tu nube, elige la misma en tu otra computadora cuando termine de sincronizar.":
             ("If it is a folder of your cloud, choose the same one on your other computer when it finishes syncing.", "如果这是云盘文件夹，请等同步完成后，在另一台电脑上选择同一个文件夹。"),
         "Usar esta carpeta":
@@ -93,8 +93,8 @@ enum Texts {
             ("The earlier copy is deleted for good. Your songs are still in {0}. Delete the copy?", "旧副本会被永久删除。你的歌曲仍在 {0}。要删除副本吗？"),
         "No se encuentra la carpeta de tus canciones":
             ("The folder of your songs cannot be found", "找不到你的歌曲文件夹"),
-        "Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Harmoscope no ha borrado nada.":
-            ("Check that the disk is connected or that the program of your cloud is open. Harmoscope has not deleted anything.", "请检查磁盘是否已连接，或云盘程序是否已打开。Harmoscope 没有删除任何内容。"),
+        "Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Lunody no ha borrado nada.":
+            ("Check that the disk is connected or that the program of your cloud is open. Lunody has not deleted anything.", "请检查磁盘是否已连接，或云盘程序是否已打开。Lunody 没有删除任何内容。"),
         "Modelos y créditos":
             ("Models and credits", "模型与致谢"),
         "Licencias":
@@ -103,16 +103,16 @@ enum Texts {
             ("Code", "源代码"),
         "Cerrar":
             ("Close", "关闭"),
-        "Harmoscope ya estaba abierto":
-            ("Harmoscope was already open", "Harmoscope 已经在运行"),
-        "Puedes usarlo así. Para manejarlo desde aquí, cierra la otra ventana de Harmoscope y pulsa \"Volver a intentarlo\".":
-            ("You can use it as it is. To handle it from here, close the other Harmoscope window and press \"Try again\".", "可以直接使用。如果想在这里管理，请关闭另一个 Harmoscope 窗口，再点“重试”。"),
-        "No se pudo abrir Harmoscope":
-            ("Harmoscope could not be opened", "无法打开 Harmoscope"),
+        "Lunody ya estaba abierto":
+            ("Lunody was already open", "Lunody 已经在运行"),
+        "Puedes usarlo así. Para manejarlo desde aquí, cierra la otra ventana de Lunody y pulsa \"Volver a intentarlo\".":
+            ("You can use it as it is. To handle it from here, close the other Lunody window and press \"Try again\".", "可以直接使用。如果想在这里管理，请关闭另一个 Lunody 窗口，再点“重试”。"),
+        "No se pudo abrir Lunody":
+            ("Lunody could not be opened", "无法打开 Lunody"),
         "Otro programa ya usa su dirección, {0}. Ciérralo y vuelve a intentarlo.":
             ("Another program already uses its address, {0}. Close it and try again.", "另一个程序占用了它的地址 {0}。请关闭该程序后重试。"),
-        "Harmoscope se detuvo sin avisar.":
-            ("Harmoscope stopped without warning.", "Harmoscope 意外停止。"),
+        "Lunody se detuvo sin avisar.":
+            ("Lunody stopped without warning.", "Lunody 意外停止。"),
         "Volver a intentarlo":
             ("Try again", "重试"),
         "Ver detalles":
@@ -121,27 +121,27 @@ enum Texts {
             ("Hide details", "隐藏详情"),
         "Reportar un problema":
             ("Report a problem", "反馈问题"),
-        "Se abre GitHub con la versión de Harmoscope, la de macOS y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar.":
-            ("GitHub opens with the version of Harmoscope, the one of macOS and the end of the details. Nobody sees it until you publish it there, with a free account. The complete details are copied, in case you want to paste them.",
-             "将打开 GitHub，并填入 Harmoscope 和 macOS 的版本以及详情的末尾部分。在你用免费账号发布之前，没有人能看到。完整的详情会被复制，方便你粘贴。"),
+        "Se abre GitHub con la versión de Lunody, la de macOS y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar.":
+            ("GitHub opens with the version of Lunody, the one of macOS and the end of the details. Nobody sees it until you publish it there, with a free account. The complete details are copied, in case you want to paste them.",
+             "将打开 GitHub，并填入 Lunody 和 macOS 的版本以及详情的末尾部分。在你用免费账号发布之前，没有人能看到。完整的详情会被复制，方便你粘贴。"),
         "Continuar":
             ("Continue", "继续"),
         "Copiar detalles":
             ("Copy details", "复制详情"),
-        "Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Harmoscope?":
-            ("A song is being processed. If you close, it stops. Close Harmoscope?", "有一首歌曲正在处理，关闭后会中断。要关闭 Harmoscope 吗？"),
-        "Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Harmoscope?":
-            ("{0} songs are being processed. If you close, they stop. Close Harmoscope?", "有 {0} 首歌曲正在处理，关闭后会中断。要关闭 Harmoscope 吗？"),
+        "Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Lunody?":
+            ("A song is being processed. If you close, it stops. Close Lunody?", "有一首歌曲正在处理，关闭后会中断。要关闭 Lunody 吗？"),
+        "Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Lunody?":
+            ("{0} songs are being processed. If you close, they stop. Close Lunody?", "有 {0} 首歌曲正在处理，关闭后会中断。要关闭 Lunody 吗？"),
         "La primera vez puede tardar un minuto.":
             ("The first time it can take a minute.", "第一次可能需要一分钟。"),
         "Si el Mac pregunta si aceptas conexiones entrantes, permítelas.":
             ("If the Mac asks whether to accept incoming connections, allow them.", "如果 Mac 询问是否接受传入连接，请允许。"),
-        "Acerca de Harmoscope":
-            ("About Harmoscope", "关于 Harmoscope"),
-        "Ocultar Harmoscope":
-            ("Hide Harmoscope", "隐藏 Harmoscope"),
-        "Salir de Harmoscope":
-            ("Quit Harmoscope", "退出 Harmoscope"),
+        "Acerca de Lunody":
+            ("About Lunody", "关于 Lunody"),
+        "Ocultar Lunody":
+            ("Hide Lunody", "隐藏 Lunody"),
+        "Salir de Lunody":
+            ("Quit Lunody", "退出 Lunody"),
         "Edición":
             ("Edit", "编辑"),
         "Ventana":

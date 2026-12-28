@@ -1,10 +1,10 @@
-"""Rebuild the fonts the PDF uses for the name of the app, and for titles and lyrics in Chinese, Japanese and Korean.
+"""Rebuild the font of the name of the app, and the ones the PDF uses for titles and lyrics in Chinese, Japanese and Korean.
 
     pip install fonttools
     python tools/export_fonts.py
 
-Downloads Archivo and Noto Sans from the Google Fonts repository, keeps one weight and only the characters
-each font is there for, and writes chordmaker/fonts/Archivo-ExtraBold.ttf and NotoSans*-Regular.ttf.
+Downloads Fredoka and Noto Sans from the Google Fonts repository, keeps one weight and only the characters
+each font is there for, and writes chordmaker/fonts/Fredoka-SemiBold.ttf and NotoSans*-Regular.ttf.
 """
 import io
 import urllib.request
@@ -57,7 +57,7 @@ def export(name: str, url: str, wanted, **axes: int) -> None:
     print(f"{path.name}: {len(font.getBestCmap())} characters, {path.stat().st_size / 1e6:.2f} MB")
 
 
-export("Archivo-ExtraBold", "archivo/Archivo%5Bwdth,wght%5D.ttf", lambda code: chr(code).isascii() and chr(code).isalpha(), wdth=100, wght=800)
+export("Fredoka-SemiBold", "fredoka/Fredoka%5Bwdth,wght%5D.ttf", lambda code: chr(code) in "lunody", wdth=100, wght=600)
 export("NotoSansKR-Regular", "notosanskr/NotoSansKR%5Bwght%5D.ttf", is_korean)
 export("NotoSansJP-Regular", "notosansjp/NotoSansJP%5Bwght%5D.ttf", is_japanese)
 export("NotoSansTC-Regular", "notosanstc/NotoSansTC%5Bwght%5D.ttf", is_traditional)

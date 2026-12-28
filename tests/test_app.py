@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, trouble, underlay, updates, weights, window, work, writer
+from chordmaker import NAME, REPOSITORY, analysis, audio, chords, door, explain, harmony, languages, lettering, library, links, lyrics, melody, midi, models, moving, nets, network, notes, opportunities, pdf, place, placer, refine, reharmony, rhythm, secure, store, text, translate, transpose, trouble, underlay, updates, weights, window, work, writer
 from chordmaker.beats import BeatTracker, group_bars, steady_beats
 from chordmaker.server import create_app
 
@@ -2083,7 +2083,7 @@ def test_the_window_opens_the_app_lets_devices_in_and_turns_it_off(tmp_path):
 
 
 def test_the_songs_move_to_the_folder_of_the_app_only_once_and_whole(tmp_path, monkeypatch):
-    old, new = tmp_path / "Chord Maker", tmp_path / "local" / "Harmoscope" / "library"
+    old, new = tmp_path / "Chord Maker", tmp_path / "local" / "Lunody" / "library"
     assert place.brought(old, new) == new and not new.exists()  # someone new
     (old / "abc").mkdir(parents=True)
     (old / "abc" / "song.json").write_text("mine")
@@ -2104,6 +2104,45 @@ def test_the_songs_move_to_the_folder_of_the_app_only_once_and_whole(tmp_path, m
     assert place.brought(own, empty) == empty and own.is_dir() and not empty.exists()
     monkeypatch.setenv("CHORD_MAKER_DATA", str(tmp_path / "chosen"))
     assert place.home() == place.library(place.home()) == tmp_path / "chosen"
+
+
+def test_the_folder_of_the_app_takes_its_new_name_with_all_that_it_has(tmp_path, monkeypatch):
+    monkeypatch.delenv("CHORD_MAKER_DATA", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "local"))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(sys, "platform", "win32")
+    old, new = tmp_path / "local" / "Harmoscope", tmp_path / "local" / "Lunody"
+
+    def again():  # as when the app opens
+        place.renamed.cache_clear()
+        return place.home()
+    assert again() == new / "library" and not new.exists()  # someone new
+    (old / "library" / "abc").mkdir(parents=True)
+    (old / "library" / "abc" / "song.json").write_text("mine")
+    (old / "library" / "models" / "writer").mkdir(parents=True)
+    (old / "library.txt").write_text(str(tmp_path / "cloud"))
+    with monkeypatch.context() as busy:
+        def refuse(*_):
+            raise PermissionError
+        busy.setattr(Path, "rename", refuse)
+        assert again() == old / "library" and place.library(place.home()) == tmp_path / "cloud"
+    assert place.home() == old / "library", "it does not change while the app is open"
+    assert again() == new / "library" and not old.exists()
+    assert place.library(place.home()) == tmp_path / "cloud" and (new / "library" / "models" / "writer").is_dir()
+    (old / "library" / "def").mkdir(parents=True)  # the older app was opened again, and a song was added there
+    (old / "library" / "def" / "song.json").write_text("later")
+    assert again() == new / "library" and sorted(p.parent.name for p in (new / "library").glob("*/song.json")) == ["abc", "def"]
+    place.renamed.cache_clear()
+
+
+def test_the_folder_that_another_computer_made_with_the_former_name_is_found(tmp_path):
+    (tmp_path / "Fotos").mkdir()
+    assert moving.destination(tmp_path) == tmp_path / "Lunody"
+    (tmp_path / "Harmoscope" / ("a" * 12)).mkdir(parents=True)
+    assert moving.destination(tmp_path) == tmp_path / "Lunody"
+    (tmp_path / "Harmoscope" / ("a" * 12) / "song.json").write_text("{}")
+    assert moving.destination(tmp_path) == tmp_path / "Harmoscope"
 
 
 def shelf_song(name, title="Una", chord=0, **more):
@@ -2260,12 +2299,12 @@ def test_the_songs_are_taken_to_the_folder_of_a_cloud_and_a_copy_stays(tmp_path,
     (cloud / "Fotos").mkdir(parents=True)
     correct(shelf, 3)
     plan = mover.look(cloud)
-    assert (plan["look"], plan["songs"], plan["there"], plan["problem"]) == (str(cloud / "Harmoscope"), 2, 0, "") and plan["bytes"] > 1000
-    assert not (cloud / "Harmoscope").exists(), "looking changes nothing"
+    assert (plan["look"], plan["songs"], plan["there"], plan["problem"]) == (str(cloud / "Lunody"), 2, 0, "") and plan["bytes"] > 1000
+    assert not (cloud / "Lunody").exists(), "looking changes nothing"
     told = []
-    mover.take(cloud / "Harmoscope", told.append)
-    assert told[-1] == 1 and shelf.root == place.library(place.home()) == cloud / "Harmoscope"
-    assert sorted(p.name for p in cloud.iterdir()) == ["Fotos", "Harmoscope"] and len(shelf.list()) == 2 and roots(shelf) == (3, [])
+    mover.take(cloud / "Lunody", told.append)
+    assert told[-1] == 1 and shelf.root == place.library(place.home()) == cloud / "Lunody"
+    assert sorted(p.name for p in cloud.iterdir()) == ["Fotos", "Lunody"] and len(shelf.list()) == 2 and roots(shelf) == (3, [])
     assert not list(shelf.root.rglob("half")) and not list(shelf.root.rglob("*.tmp")) and not (shelf.root / "models").exists()
     assert (shelf.home / "models" / "writer").is_dir() and store.songs_in(shelf.home) == []
     assert mover.state()["songs"] == 2 and mover.state()["before"] > 1000
@@ -2458,7 +2497,7 @@ def test_each_page_gets_its_language(client, song, tongue, title, key):
     assert (b"NotoSansSC" in get(url + "/pdf").content) == (tongue == "zh")
 
 
-@pytest.mark.skipif(sys.platform == "win32", reason="Harmoscope.exe does this on Windows")
+@pytest.mark.skipif(sys.platform == "win32", reason="Lunody.exe does this on Windows")
 @pytest.mark.parametrize("version, fits", [("3.9", False), ("3.10", True), ("3.13", True), ("3.15", False)])
 def test_the_script_only_starts_with_a_python_that_has_the_packages(tmp_path, version, fits):
     root = Path(__file__).parent.parent
@@ -2515,7 +2554,7 @@ def test_a_newer_version_is_told(releases, tmp_path, tag, version):
     app = TestClient(create_app(tmp_path), base_url="http://localhost")
     for _ in range(2):
         assert app.get("/api/update").json() == {"version": version, "page": f"https://{REPOSITORY}/releases/latest"}
-    assert [path for path, _ in asked] == ["/repos/EdgarConD/harmoscope/releases/latest"]  # one answer is good for the whole day
+    assert [path for path, _ in asked] == ["/repos/EdgarConD/lunody/releases/latest"]  # one answer is good for the whole day
 
 
 @pytest.mark.parametrize("bad", [(404, b'{"message": "Not Found"}'), (403, b"{}"), (200, b"<html>"), (200, b"[]"), (200, b"{}"), (200, b'{"tag_name": null}')])
@@ -2663,7 +2702,7 @@ def test_the_report_has_the_failure_and_nothing_of_the_person(shelf, tmp_path, m
 
 def test_a_path_of_windows_is_hidden_too():
     from pathlib import PureWindowsPath
-    person = PureWindowsPath(r"C:\Users\Ana Paz\AppData\Local\Harmoscope\library")
+    person = PureWindowsPath(r"C:\Users\Ana Paz\AppData\Local\Lunody\library")
     for said in (f"bad {person}\\x", f"bad {str(person)!r}", f"bad {person.as_posix()}", f"bad {str(person).lower()}"):
         assert "ana" not in trouble.clean(said, person, person).lower()
 

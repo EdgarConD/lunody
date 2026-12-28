@@ -74,7 +74,7 @@ def move(mover: Mover, folder: Path) -> None:
     found = mover.look(folder)
     if found["problem"] and found["problem"] != "same":
         sys.exit("\n  " + tr({
-            "inside": "Esa carpeta es de Harmoscope o está dentro de la de tus canciones. Elige otra: {folder}",
+            "inside": "Esa carpeta es de Lunody o está dentro de la de tus canciones. Elige otra: {folder}",
             "space": "No hay espacio para copiar tus canciones en {folder}",
         }.get(found["problem"], "No se puede escribir en esa carpeta: {folder}"), folder=found["look"]) + "\n")
     if not found["problem"]:

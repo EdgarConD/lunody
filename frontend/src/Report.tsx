@@ -44,7 +44,7 @@ export function Report({ about, close }: { about: string; close: () => void }) {
         <label>{tr("Lo que la app añade")}
           <textarea ref={whole} className="facts" rows={7} value={facts} spellCheck={false} onChange={(e) => { setFacts(e.target.value); setCopied(false); }} />
         </label>
-        <p>{tr("No lleva tus canciones, y puedes borrar lo que quieras. Harmoscope no envía nada por su cuenta: el reporte sale solo si lo publicas en GitHub, donde cualquiera puede leerlo y hace falta una cuenta gratuita.")}</p>
+        <p>{tr("No lleva tus canciones, y puedes borrar lo que quieras. Lunody no envía nada por su cuenta: el reporte sale solo si lo publicas en GitHub, donde cualquiera puede leerlo y hace falta una cuenta gratuita.")}</p>
         <div className="confirm">
           <a className="button primary" href={issue(told || about, text)} target="_blank" rel="noreferrer">{tr("Continuar en GitHub")}</a>
           <button onClick={() => void copy()}>{copied ? tr("Copiado") : tr("Copiar el reporte")}</button>

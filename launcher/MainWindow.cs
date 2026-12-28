@@ -8,9 +8,9 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
-using static Harmoscope.Texts;
+using static Lunody.Texts;
 
-namespace Harmoscope;
+namespace Lunody;
 
 /// <summary>The only window. It shows one thing at a time, one below another, and is as tall as that needs.</summary>
 sealed class MainWindow : Form
@@ -44,7 +44,7 @@ sealed class MainWindow : Form
     public MainWindow(App app, Icon? icon, Action<MainWindow> begin)
     {
         this.app = app;
-        Text = "Harmoscope";
+        Text = "Lunody";
         if (icon != null) Icon = icon;
         BackColor = Look.Paper;
         ForeColor = Look.Ink;
@@ -70,10 +70,8 @@ sealed class MainWindow : Form
     {
         var (width, height) = (((Control)sender).Width, ((Control)sender).Height);
         Look.Mark(e.Graphics, Side, Look.Px(14), Look.Px(36));
-        var (left, plain) = (Side + Look.Px(46), TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
-        TextRenderer.DrawText(e.Graphics, "harmoscope", Look.Title, new Rectangle(left, 0, width, height), Color.White, plain);
-        left += TextRenderer.MeasureText(e.Graphics, "harmoscope", Look.Title, new Size(width, height), plain).Width + Look.Px(10);
-        TextRenderer.DrawText(e.Graphics, app.Version, Look.Small, new Rectangle(left, Look.Px(3), width, height), Look.HeaderSoft, plain);
+        var left = (int)Look.Name(e.Graphics, Side + Look.Px(44), height / 2f) + Look.Px(9);
+        TextRenderer.DrawText(e.Graphics, app.Version, Look.Small, new Rectangle(left, Look.Px(3), width, height), Look.HeaderSoft, TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.NoPadding);
     }
 
     void FitHeight()
@@ -90,7 +88,7 @@ sealed class MainWindow : Form
     public void Begin()
     {
         again = Begin;
-        if (!app.Exists) Show(Title(T("Falta la carpeta de Harmoscope")), Words(T("Este programa abre los archivos que tiene al lado. Déjalo en la carpeta de Harmoscope. Para tenerlo en el escritorio, crea un acceso directo.")));
+        if (!app.Exists) Show(Title(T("Falta la carpeta de Lunody")), Words(T("Este programa abre los archivos que tiene al lado. Déjalo en la carpeta de Lunody. Para tenerlo en el escritorio, crea un acceso directo.")));
         else if (!app.Installed) Offer();
         else
         {
@@ -117,7 +115,7 @@ sealed class MainWindow : Form
             Log(problem.Message);
             if (IsDisposed) return;
             if (before) Open(); // without internet, what there was may well be enough
-            else Trouble("No se pudo preparar Harmoscope", () => problem.Message);
+            else Trouble("No se pudo preparar Lunody", () => problem.Message);
         }
         finally { installing = null; }
     }
@@ -146,12 +144,12 @@ sealed class MainWindow : Form
         {
             // It may be that the Python it was installed with is no longer in the computer. Installing puts another one, but once: if it was not that, the person has to know.
             if (mine.Url == null && why == null && !mended) { mended = true; Install(); }
-            else Trouble("No se pudo abrir Harmoscope", () => why ?? T("Harmoscope se detuvo sin avisar."));
+            else Trouble("No se pudo abrir Lunody", () => why ?? T("Lunody se detuvo sin avisar."));
         });
         lastDevices = null;
         (shelf, plan, copying, notCopied) = (null, null, null, false);
         try { mine.Start(Settings.Devices); }
-        catch (System.ComponentModel.Win32Exception problem) { Trouble("No se pudo abrir Harmoscope", () => problem.Message); }
+        catch (System.ComponentModel.Win32Exception problem) { Trouble("No se pudo abrir Lunody", () => problem.Message); }
     }
 
     static void Go(string address)
@@ -180,7 +178,7 @@ sealed class MainWindow : Form
     public async void Remove(bool songs)
     {
         again = null; // it takes a moment
-        Show(Title(T("Desinstalando Harmoscope")), Space(6), bar = new Progress(Inside));
+        Show(Title(T("Desinstalando Lunody")), Space(6), bar = new Progress(Inside));
         try
         {
             var kept = removal ??= new Uninstaller(app);
@@ -198,8 +196,8 @@ sealed class MainWindow : Form
 
     /// <summary>Asks before losing a song that is being listened to.</summary>
     bool MayStop() => server?.Busy() is not (> 0 and var songs)
-        || MessageBox.Show(this, songs == 1 ? T("Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Harmoscope?") : T("Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Harmoscope?", songs),
-            "Harmoscope", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        || MessageBox.Show(this, songs == 1 ? T("Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Lunody?") : T("Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Lunody?", songs),
+            "Lunody", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
@@ -243,7 +241,7 @@ sealed class MainWindow : Form
         again = Offer;
         Show(
             Explained(Title(T("Antes de empezar")), T("Todo queda dentro de esta carpeta, sin permisos de administrador. Se quita desde esta ventana o desde las aplicaciones de Windows.")),
-            Words(T("Harmoscope necesita descargar esto una sola vez, unos {0} MB:", Installer.TotalSize)),
+            Words(T("Lunody necesita descargar esto una sola vez, unos {0} MB:", Installer.TotalSize)),
             Words("•  " + T("Python {0}, de sus autores (nuget.org)", Installer.PythonVersion)),
             Words("•  " + T("Los paquetes que analizan el audio (pypi.org)")),
             Space(10),
@@ -255,7 +253,7 @@ sealed class MainWindow : Form
     {
         again = () => Working(before);
         Show(
-            Title(T(before ? "Actualizando lo que usa Harmoscope" : "Preparando Harmoscope")),
+            Title(T(before ? "Actualizando lo que usa Lunody" : "Preparando Lunody")),
             Words(T(before ? "Esta versión necesita revisar sus paquetes." : "Solo pasa la primera vez."), Look.Soft),
             Space(10), bar = new Progress(Inside), Space(4), step = Words(" "), Space(4),
             Row(new Push(T("Cancelar"), Kind.Plain, () => installing?.Cancel()), Details()));
@@ -264,7 +262,7 @@ sealed class MainWindow : Form
     void Opening()
     {
         again = Opening;
-        Show(Title(T("Abriendo Harmoscope")), Space(6), bar = new Progress(Inside));
+        Show(Title(T("Abriendo Lunody")), Space(6), bar = new Progress(Inside));
     }
 
     void Advance(string doing, double share)
@@ -281,7 +279,7 @@ sealed class MainWindow : Form
         devices = Stack();
         songs = Stack();
         Show(
-            Explained(Title(T("Harmoscope está abierto")), T("Al cerrar esta ventana, Harmoscope se apaga.")),
+            Explained(Title(T("Lunody está abierto")), T("Al cerrar esta ventana, Lunody se apaga.")),
             Row(new Push(T("Abrir en el navegador"), Kind.Main, () => Go(url)), Address(url, false)),
             Rule(), songs, Rule(), devices, Foot());
         ShowSongs();
@@ -307,7 +305,7 @@ sealed class MainWindow : Form
         copied = null;
         if (copying is { } share)
         {
-            tell(T("Se están copiando. Puedes seguir usando Harmoscope."));
+            tell(T("Se están copiando. Puedes seguir usando Lunody."));
             parts.AddRange([Space(4), copied = new Progress(Inside) { Share = share }]);
         }
         else if (notCopied)
@@ -321,7 +319,7 @@ sealed class MainWindow : Form
             tell(plan.Problem switch
             {
                 "same" => T("Tus canciones ya están en esa carpeta:"),
-                "inside" => T("Esa carpeta es de Harmoscope o está dentro de la de tus canciones:"),
+                "inside" => T("Esa carpeta es de Lunody o está dentro de la de tus canciones:"),
                 "space" => T("No hay espacio ahí para copiar tus canciones, que ocupan {0} MB:", size(plan.Bytes)),
                 _ => T("No se puede escribir en esa carpeta:"),
             }, Look.Berry);
@@ -333,7 +331,7 @@ sealed class MainWindow : Form
             tell(T("Se guardarán en:"));
             tell(found.Folder, Look.Accent);
             if (found.Songs > 0) tell(T("Se copian las que tienes ahora: {0}, con {1} MB.", found.Songs, size(found.Bytes)));
-            if (found.There > 0) tell(T("Ahí ya hay canciones de Harmoscope: {0}. Se juntan con las tuyas.", found.There));
+            if (found.There > 0) tell(T("Ahí ya hay canciones de Lunody: {0}. Se juntan con las tuyas.", found.There));
             parts.Add(Row(new Push(T("Usar esta carpeta"), Kind.Main, () => { (plan, copying) = (null, 0); ShowSongs(); server?.TakeSongs(found.Folder); }), new Push(T("Cancelar"), Kind.Plain, leave)));
         }
         else
@@ -363,7 +361,7 @@ sealed class MainWindow : Form
     void ForgetCopy()
     {
         if (MessageBox.Show(this, T("Se borra la copia anterior para siempre. Tus canciones siguen en {0}. ¿Borrar la copia?", shelf?.Folder ?? ""),
-            "Harmoscope", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes) server?.ForgetCopy();
+            "Lunody", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes) server?.ForgetCopy();
     }
 
     /// <summary>The disk is not connected, or the program of the cloud is closed. The app waits for an answer, and until then it has no address.</summary>
@@ -373,7 +371,7 @@ sealed class MainWindow : Form
         Show(
             Title(T("No se encuentra la carpeta de tus canciones")),
             Words(folder, Look.Accent),
-            Words(T("Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Harmoscope no ha borrado nada.")),
+            Words(T("Comprueba que el disco esté conectado o que el programa de tu nube esté abierto. Lunody no ha borrado nada.")),
             Space(10),
             Row(new Push(T("Volver a intentarlo"), Kind.Main, Open),
                 new Push(T("Elegir otra carpeta"), Kind.Plain, () => { if (Folders.Ask(Handle, T("Elige dónde guardar tus canciones")) is { } other) server?.UseFolder(other); }),
@@ -388,7 +386,7 @@ sealed class MainWindow : Form
         var parts = new List<Control>
         {
             Explained(new Switch(T("Permitir otros dispositivos de mi wifi"), Settings.Devices, Inside, yes => { Settings.Devices = yes; server?.LetDevicesIn(yes); }) { Font = Look.Bold },
-                T("Tu iPad o tu teléfono abren Harmoscope en su navegador, con las mismas canciones."), T("Si Windows pregunta por el firewall, permite las redes privadas.")),
+                T("Tu iPad o tu teléfono abren Lunody en su navegador, con las mismas canciones."), T("Si Windows pregunta por el firewall, permite las redes privadas.")),
         };
         if (Settings.Devices && now.Address == null) parts.Add(Words(T("No se encontró ninguna red. Conecta la computadora al wifi y vuelve a activarlo."), Look.Berry));
         else if (now.Address != null)
@@ -412,11 +410,11 @@ sealed class MainWindow : Form
 
     void AlreadyThere(string url)
     {
-        if (!Server.IsHarmoscope(url)) { Trouble("No se pudo abrir Harmoscope", () => T("Otro programa ya usa su dirección, {0}. Ciérralo y vuelve a intentarlo.", url)); return; }
+        if (!Server.IsLunody(url)) { Trouble("No se pudo abrir Lunody", () => T("Otro programa ya usa su dirección, {0}. Ciérralo y vuelve a intentarlo.", url)); return; }
         again = () => AlreadyThere(url);
         Show(
-            Title(T("Harmoscope ya estaba abierto")),
-            Words(T("Puedes usarlo así. Para manejarlo desde aquí, cierra la otra ventana de Harmoscope y pulsa \"Volver a intentarlo\".")),
+            Title(T("Lunody ya estaba abierto")),
+            Words(T("Puedes usarlo así. Para manejarlo desde aquí, cierra la otra ventana de Lunody y pulsa \"Volver a intentarlo\".")),
             Space(10), Row(new Push(T("Abrir en el navegador"), Kind.Main, () => Go(url)), new Push(T("Volver a intentarlo"), Kind.Plain, Begin)), Foot());
     }
 
@@ -441,12 +439,12 @@ sealed class MainWindow : Form
     /// <summary>Opens the page of GitHub to write a report, already filled in. The person publishes it there, or not.</summary>
     void Report(string why)
     {
-        if (MessageBox.Show(this, T("Se abre GitHub con la versión de Harmoscope, la de Windows y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar. ¿Continuar?"),
-            "Harmoscope", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
+        if (MessageBox.Show(this, T("Se abre GitHub con la versión de Lunody, la de Windows y el final de los detalles. Nadie lo ve hasta que lo publiques ahí, con una cuenta gratuita. Los detalles completos se copian, por si los quieres pegar. ¿Continuar?"),
+            "Lunody", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes) return;
         var said = Told().Trim();
         Copy(said);
         string address(int letters) => $"{app.Repository}/issues/new?title={Uri.EscapeDataString(why.Split('\n')[0])}&body=" + Uri.EscapeDataString(
-            $"```\nHarmoscope {app.Version}\n{Environment.OSVersion.VersionString}\n{why}\n\n{said.Substring(said.Length - letters)}\n```");
+            $"```\nLunody {app.Version}\n{Environment.OSVersion.VersionString}\n{why}\n\n{said.Substring(said.Length - letters)}\n```");
         // Windows does not open longer ones.
         var most = Math.Min(said.Length, 1500);
         while (most > 0 && (char.IsLowSurrogate(said[said.Length - most]) || address(most).Length > 2000)) most--;
@@ -460,7 +458,7 @@ sealed class MainWindow : Form
         again = () => Farewell(what, songs);
         var parts = new List<Control>
         {
-            Title(T("Desinstalar Harmoscope")),
+            Title(T("Desinstalar Lunody")),
             Words(T(what.Source ? "Se borra lo que el programa descargó en esta carpeta. El código se queda, porque es un repositorio de git:"
                 : "Se borra el programa, con Python y todo lo que descargó, de esta carpeta:")),
             Words(app.Folder, Look.Accent),
@@ -476,7 +474,7 @@ sealed class MainWindow : Form
             parts.Add(Rule());
             parts.Add(new Switch(T("Borrar también mis canciones ({0})", what.Songs), songs, Inside, yes => BeginInvoke(() => Farewell(what, yes))));
             parts.Add(songs ? Words(T("Se borran para siempre, con los acordes que corregiste. No se pueden recuperar."), Look.Berry)
-                : Words(T("Se conservan, con los acordes que corregiste, y vuelven a aparecer si instalas Harmoscope otra vez."), Look.Soft));
+                : Words(T("Se conservan, con los acordes que corregiste, y vuelven a aparecer si instalas Lunody otra vez."), Look.Soft));
         }
         if (App.Chosen is { } chosen) parts.AddRange([Rule(), Words(T("Lo que hay en la carpeta que elegiste para tus canciones no se toca:")), Words(chosen, Look.Accent)]);
         parts.Add(Space(12));
@@ -490,7 +488,7 @@ sealed class MainWindow : Form
     void Gone(string? songs)
     {
         again = () => Gone(songs);
-        var parts = new List<Control> { Title(T("Harmoscope se desinstaló")), Words(T("Gracias por usarlo.")) };
+        var parts = new List<Control> { Title(T("Lunody se desinstaló")), Words(T("Gracias por usarlo.")) };
         if (songs != null) parts.AddRange([Words(T("Tus canciones siguen en:")), Words(songs, Look.Accent)]);
         parts.Add(Space(10));
         parts.Add(Row(songs == null ? [new Push(T("Cerrar"), Kind.Main, Close)] : [new Push(T("Cerrar"), Kind.Main, Close), new Push(T("Canciones"), Kind.Plain, () => Go(songs))]));
@@ -654,6 +652,6 @@ sealed class MainWindow : Form
         add("Licencias", () => Go(app.At("licenses")));
         add("Código", () => Go(app.Repository));
         if (app.Installed) add("Desinstalar", AskToUninstall);
-        return Stack(Space(14), new Push(T("Apoyar Harmoscope en Ko-fi"), Kind.Give, () => Go(app.Donations), Inside), Space(12), Row([.. small]));
+        return Stack(Space(14), new Push(T("Apoyar Lunody en Ko-fi"), Kind.Give, () => Go(app.Donations), Inside), Space(12), Row([.. small]));
     }
 }

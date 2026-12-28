@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Harmoscope;
+namespace Lunody;
 
 /// <summary>Gets what the app needs. Everything goes in the folder of the app: nothing else in the computer changes, and deleting the folder takes it all out.</summary>
 sealed class Installer(App app, Action<string> log, Action<string, double> progress)
@@ -27,12 +27,12 @@ sealed class Installer(App app, Action<string> log, Action<string, double> progr
 
     public async Task Install(CancellationToken stop)
     {
-        if (!app.Installed && Free() is { } free && free < Room) throw new IOException(Texts.T("No hay espacio en el disco para preparar Harmoscope: hacen falta {0} GB libres y quedan {1}.", Room, Math.Round(free, 1)));
+        if (!app.Installed && Free() is { } free && free < Room) throw new IOException(Texts.T("No hay espacio en el disco para preparar Lunody: hacen falta {0} GB libres y quedan {1}.", Room, Math.Round(free, 1)));
         // What a person installed with the older launchers keeps its own Python.
         if (!File.Exists(app.Python) || await Run(app.Python, "-c \"import pip\"", stop) != 0)
         {
             await GetPython(stop);
-            progress(Texts.T("Preparando el espacio de Harmoscope"), -1);
+            progress(Texts.T("Preparando el espacio de Lunody"), -1);
             await Must(app.At(".python", "tools", "python.exe"), "-m venv --clear .venv", stop);
         }
         progress(Texts.T("Buscando los paquetes"), -1);

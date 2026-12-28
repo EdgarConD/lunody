@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-/// Opens Harmoscope on a Mac: starts it and says where it is. Everything it needs is inside Harmoscope.app, so nothing is installed.
+/// Opens Lunody on a Mac: starts it and says where it is. Everything it needs is inside Lunody.app, so nothing is installed.
+UserDefaults.standard.addSuite(named: "io.github.edgarcond.harmoscope") // what the person chose when the app had that name, until version 0.47
 let program = Program()
 NSApplication.shared.delegate = program
 NSApplication.shared.run()
@@ -12,7 +13,7 @@ final class Program: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var placed = false
 
     func applicationDidFinishLaunching(_: Notification) {
-        window.title = "Harmoscope"
+        window.title = "Lunody"
         window.styleMask = [.titled, .closable, .miniaturizable]
         window.delegate = self
         window.isReleasedWhenClosed = false
@@ -61,9 +62,9 @@ final class Program: NSObject, NSApplicationDelegate, NSWindowDelegate {
         guard let songs = state.server?.busy(), songs > 0 else { return true }
         let ask = NSAlert()
         ask.alertStyle = .warning
-        ask.messageText = "Harmoscope"
-        ask.informativeText = songs == 1 ? T("Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Harmoscope?")
-            : T("Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Harmoscope?", songs)
+        ask.messageText = "Lunody"
+        ask.informativeText = songs == 1 ? T("Hay una canción en proceso. Si cierras, se detiene. ¿Cerrar Lunody?")
+            : T("Hay {0} canciones en proceso. Si cierras, se detienen. ¿Cerrar Lunody?", songs)
         ask.addButton(withTitle: T("Cancelar"))
         ask.addButton(withTitle: T("Cerrar"))
         return ask.runModal() == .alertSecondButtonReturn
@@ -78,12 +79,12 @@ func menu() -> NSMenu {
         one.submenu = inside
         bar.addItem(one)
     }
-    add("Harmoscope", [
-        NSMenuItem(title: T("Acerca de Harmoscope"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""),
+    add("Lunody", [
+        NSMenuItem(title: T("Acerca de Lunody"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""),
         .separator(),
-        NSMenuItem(title: T("Ocultar Harmoscope"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
+        NSMenuItem(title: T("Ocultar Lunody"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"),
         .separator(),
-        NSMenuItem(title: T("Salir de Harmoscope"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
+        NSMenuItem(title: T("Salir de Lunody"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
     ])
     add(T("Edición"), [NSMenuItem(title: T("Copiar"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")])
     add(T("Ventana"), [

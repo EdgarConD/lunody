@@ -12,7 +12,7 @@ from contextlib import suppress
 from pathlib import Path
 from threading import Lock
 
-from . import NAME, place
+from . import BEFORE as FORMER, NAME, place
 from .memory import knows
 from .store import HALF, LYRICS, SONG, Store, songs_in, swap
 
@@ -26,7 +26,8 @@ def destination(chosen: Path) -> Path:
     """The person can choose the whole folder of their cloud, so the songs go to one of their own inside it. On another computer, the same choice finds them."""
     if songs_in(chosen) or not {path.name for path in chosen.iterdir()} - UNSEEN:
         return chosen
-    return chosen / NAME
+    former = chosen / FORMER  # another computer may have put them there when the app had that name
+    return former if songs_in(former) else chosen / NAME
 
 
 def files_of(song: Path) -> list[Path]:
@@ -88,7 +89,7 @@ class Mover:
             if whole != home and any(place in (whole, *whole.parents) for place in (home, root, PROGRAM)):
                 return {**out, "problem": "inside"}
             parent = chosen if chosen.is_dir() else chosen.parent
-            probe = parent / f"harmoscope-{secrets.token_hex(4)}.tmp"
+            probe = parent / f"lunody-{secrets.token_hex(4)}.tmp"
             probe.touch()
             probe.unlink()
             songs = songs_in(store.root)

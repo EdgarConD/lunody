@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Harmoscope;
+namespace Lunody;
 
 /// <summary>The folder of the app: where its things are and what it says about itself.</summary>
 sealed class App

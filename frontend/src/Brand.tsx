@@ -1,15 +1,24 @@
-/** The name and its mark: a lens over a chord progression. pdf.py draws the same one. */
-export function Brand() {
+/** The rabbit of the app, in a box of 64 by 64. pdf.py, tools/icon.py and the programs that open the app draw the same one. */
+export function Rabbit() {
   return (
-    <p>
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <path className="under" d="M12 41.2V37H20V29H28V21H36V33H44V25H52V41.2A22 22 0 0 1 12 41.2Z" />
-        <g className="steps">
-          {[37, 29, 21, 33, 25].map((y, i) => <rect key={i} className={i === 2 ? "peak" : undefined} x={12 + i * 8} y={y} width="8" height="7" />)}
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      {[22, 42].map((x) => (
+        <g key={x} transform={`rotate(${x < 32 ? -9 : 9} ${x} 40)`}>
+          <rect className="fur" x={x < 32 ? 15.5 : 34.5} y="4" width="14" height="38" rx="7" />
+          <rect className="inner" x={x < 32 ? 19.6 : 38.6} y="10" width="5.8" height="24" rx="2.9" />
         </g>
-        <circle className="lens" cx="32" cy="32" r="23" />
-      </svg>
-      harmoscope
-    </p>
+      ))}
+      <ellipse className="fur" cx="32" cy="45" rx="18" ry="15" />
+      <g className="face">
+        <circle cx="25.5" cy="43" r="2.5" stroke="none" />
+        <circle cx="38.5" cy="43" r="2.5" stroke="none" />
+        <path d="M29.5 49.5Q32 52 34.5 49.5" fill="none" strokeWidth="2.2" strokeLinecap="round" />
+      </g>
+    </svg>
   );
+}
+
+/** The name and its mark. */
+export function Brand() {
+  return <p><Rabbit />lunody</p>;
 }

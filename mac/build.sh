@@ -1,5 +1,5 @@
 #!/bin/bash
-# Makes build/Harmoscope.dmg: one Harmoscope.app for Macs with Apple and Intel processors, with everything it needs inside.
+# Makes build/Lunody.dmg: one Lunody.app for Macs with Apple and Intel processors, with everything it needs inside.
 # It runs on a Mac with the command line tools of Xcode, and with internet.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,7 +12,7 @@ FFMPEG_SUM=ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da
 APPLE=14.0 INTEL=13.0
 
 work=$PWD/build/mac made=$(mktemp -d) # `work` keeps what is slow to get, for the next time
-app=$made/disk/Harmoscope.app
+app=$made/disk/Lunody.app
 inside=$app/Contents/Resources
 version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' chordmaker/__init__.py)
 mkdir -p "$work" "$app/Contents/MacOS" "$inside"
@@ -20,7 +20,7 @@ mkdir -p "$work" "$app/Contents/MacOS" "$inside"
 echo "== The window"
 swiftc -O -swift-version 5 -target "arm64-apple-macos$APPLE" mac/*.swift -o "$made/window-arm64"
 swiftc -O -swift-version 5 -target "x86_64-apple-macos$INTEL" mac/*.swift -o "$made/window-x86_64"
-lipo -create "$made"/window-{arm64,x86_64} -output "$app/Contents/MacOS/Harmoscope"
+lipo -create "$made"/window-{arm64,x86_64} -output "$app/Contents/MacOS/Lunody"
 
 echo "== ffmpeg"
 # The one that imageio-ffmpeg brings is under the GPL. This has only what the app uses, and is under the LGPL.
@@ -72,7 +72,7 @@ packages() { # processor, macOS
   "$python" -m pip install --disable-pip-version-check -q --no-compile --only-binary=:all: --implementation cp --python-version "$PYTHON" \
     --platform "macosx_${2/./_}_$1" --target "$made/packages-$1" -r "$made/needs.txt"
   rsync -a --exclude=/bin --exclude='/imageio_ffmpeg/binaries/ffmpeg*' --exclude=tests/ "$made/packages-$1/" "$place/site-packages/"
-  echo ../../../../app > "$place/site-packages/harmoscope.pth"
+  echo ../../../../app > "$place/site-packages/lunody.pth"
 }
 packages arm64 "$APPLE"
 packages x86_64 "$INTEL"
@@ -90,17 +90,17 @@ reason() { # language, why
   mkdir "$inside/$1.lproj"
   for what in "${ask_for[@]}"; do echo "NS${what}UsageDescription = \"$2\";"; done > "$inside/$1.lproj/InfoPlist.strings"
 }
-why="Harmoscope guarda tus canciones en la carpeta que elegiste."
+why="Lunody guarda tus canciones en la carpeta que elegiste."
 reason es "$why"
-reason en "Harmoscope keeps your songs in the folder you chose."
-reason zh-Hans "Harmoscope 会把歌曲保存在你选择的文件夹中。"
+reason en "Lunody keeps your songs in the folder you chose."
+reason zh-Hans "Lunody 会把歌曲保存在你选择的文件夹中。"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Harmoscope</string>
-  <key>CFBundleIdentifier</key><string>io.github.edgarcond.harmoscope</string>
-  <key>CFBundleExecutable</key><string>Harmoscope</string>
+  <key>CFBundleName</key><string>Lunody</string>
+  <key>CFBundleIdentifier</key><string>io.github.edgarcond.lunody</string>
+  <key>CFBundleExecutable</key><string>Lunody</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
@@ -122,5 +122,5 @@ codesign --force --sign - "$inside/ffmpeg"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 ln -s /Applications "$made/disk/Applications"
-hdiutil create -quiet -volname Harmoscope -srcfolder "$made/disk" -fs HFS+ -format ULMO -ov build/Harmoscope.dmg
-du -sh "$app" build/Harmoscope.dmg
+hdiutil create -quiet -volname Lunody -srcfolder "$made/disk" -fs HFS+ -format ULMO -ov build/Lunody.dmg
+du -sh "$app" build/Lunody.dmg

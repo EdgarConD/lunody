@@ -5,10 +5,10 @@
     <TargetFramework>net472</TargetFramework>
     <LangVersion>12</LangVersion>
     <Nullable>enable</Nullable>
-    <AssemblyName>Harmoscope</AssemblyName>
-    <RootNamespace>Harmoscope</RootNamespace>
-    <Product>Harmoscope</Product>
-    <AssemblyTitle>Harmoscope</AssemblyTitle>
+    <AssemblyName>Lunody</AssemblyName>
+    <RootNamespace>Lunody</RootNamespace>
+    <Product>Lunody</Product>
+    <AssemblyTitle>Lunody</AssemblyTitle>
     <Company>EdgarConD</Company>
     <Copyright>MIT License</Copyright>
     <Version>1.0.0</Version>
@@ -24,6 +24,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../chordmaker/fonts/Fredoka-SemiBold.ttf" LogicalName="name.ttf" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
@@ -33,6 +34,6 @@
   </ItemGroup>
   <!-- The program goes next to the folders it opens. -->
   <Target Name="Deliver" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
-    <Copy SourceFiles="$(OutputPath)Harmoscope.exe" DestinationFolder="$(MSBuildProjectDirectory)/.." />
+    <Copy SourceFiles="$(OutputPath)Lunody.exe" DestinationFolder="$(MSBuildProjectDirectory)/.." />
   </Target>
 </Project>

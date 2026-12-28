@@ -8,15 +8,16 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace Harmoscope;
+namespace Lunody;
 
-/// <summary>Takes Harmoscope out of the computer. It only deletes what it knows is its own, in case the person keeps other things in the same folders.</summary>
+/// <summary>Takes Lunody out of the computer. It only deletes what it knows is its own, in case the person keeps other things in the same folders.</summary>
 sealed class Uninstaller
 {
-    const string Entry = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Harmoscope"; // in the list of apps of Windows
+    const string Entries = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\", Entry = Entries + "Lunody"; // in the list of apps of Windows
+    const string Former = "Harmoscope"; // its name until version 0.47
     static readonly string[] Fetched = [".venv", ".python", "chord_maker.egg-info"];
     // The last three are how the program knows its folder, so they go last: if something was open, this can be asked for again.
-    static readonly string[] Shipped = ["frontend", "launcher", "licenses", "tests", "tools", "mac", ".github", ".gitattributes", ".gitignore", "LICENSE", "README.md", "README.es.md", "README.en.md", "README.zh-CN.md", "docs", "iniciar.sh", "chordmaker", "pyproject.toml", "Harmoscope.exe"];
+    static readonly string[] Shipped = ["frontend", "launcher", "licenses", "tests", "tools", "mac", ".github", ".gitattributes", ".gitignore", "LICENSE", "README.md", "README.es.md", "README.en.md", "README.zh-CN.md", "docs", "iniciar.sh", "chordmaker", "pyproject.toml", "Harmoscope.exe", "Lunody.exe"];
     // Next to the songs. One by one, because until version 0.41 that folder could be one that the person already had.
     static readonly string[] Beside = [@"models\placer", @"models\writer", @"secure\certificate.pem", @"secure\key.pem", "other-devices", "written", "bands", "computer"];
 
@@ -98,23 +99,26 @@ sealed class Uninstaller
     /// <summary>A program cannot delete itself, so a copy of this one does the work from the temporary folder.</summary>
     public static void Leave(App app, bool songs)
     {
-        var place = Path.Combine(Path.GetTempPath(), "Harmoscope-" + Guid.NewGuid().ToString("N").Substring(0, 8));
+        var place = Path.Combine(Path.GetTempPath(), "Lunody-" + Guid.NewGuid().ToString("N").Substring(0, 8));
         Directory.CreateDirectory(place);
-        var copy = Path.Combine(place, "Harmoscope.exe");
+        var copy = Path.Combine(place, "Lunody.exe");
         File.Copy(Assembly.GetExecutingAssembly().Location, copy);
         var how = $"--remove \"{app.Folder.TrimEnd('\\')}\" {Process.GetCurrentProcess().Id} {(songs ? "songs" : "keep")} {Texts.Language}";
         Process.Start(new ProcessStartInfo(copy, how) { UseShellExecute = false, WorkingDirectory = place })?.Dispose();
     }
 
-    /// <summary>Puts Harmoscope in the list of apps of Windows, which is where people look to take a program out.</summary>
+    /// <summary>Puts Lunody in the list of apps of Windows, which is where people look to take a program out.</summary>
     public static void Register(App app)
     {
         try
         {
+            string? where;
+            using (var former = Registry.CurrentUser.OpenSubKey(Entries + Former)) where = former?.GetValue("InstallLocation") as string;
+            if (where == app.Folder) Registry.CurrentUser.DeleteSubKeyTree(Entries + Former, false);
             using var entry = Registry.CurrentUser.CreateSubKey(Entry);
             if (entry.GetValue("InstallLocation") as string == app.Folder && entry.GetValue("DisplayVersion") as string == app.Version) return;
             var program = Assembly.GetExecutingAssembly().Location;
-            entry.SetValue("DisplayName", "Harmoscope");
+            entry.SetValue("DisplayName", "Lunody");
             entry.SetValue("Publisher", "EdgarConD");
             entry.SetValue("URLInfoAbout", app.Repository);
             entry.SetValue("DisplayIcon", program);

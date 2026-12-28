@@ -58,11 +58,11 @@ def no_memory(problem: BaseException) -> bool:
 def reason(problem: BaseException) -> str | None:
     """What the person can do about it, or nothing if only whoever wrote the app could."""
     if no_space(problem):
-        return tr("El disco está lleno. Libera espacio en la computadora donde está Harmoscope y vuelve a intentarlo.")
+        return tr("El disco está lleno. Libera espacio en la computadora donde está Lunody y vuelve a intentarlo.")
     if no_memory(problem):
         return tr("No hay memoria suficiente. Cierra otros programas y vuelve a intentarlo.")
     if any(isinstance(one, OSError) and one.errno in SHUT and one.filename for one in chain(problem)):
-        return tr("La computadora no dejó usar un archivo de Harmoscope. Quizá otro programa lo tiene abierto o el antivirus lo protege. Vuelve a intentarlo.")
+        return tr("La computadora no dejó usar un archivo de Lunody. Quizá otro programa lo tiene abierto o el antivirus lo protege. Vuelve a intentarlo.")
     return None
 
 

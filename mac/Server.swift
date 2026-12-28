@@ -15,7 +15,7 @@ struct Plan: Decodable {
     let look: String, songs: Int, bytes: Int, there: Int, problem: String
 }
 
-/// What is inside Harmoscope.app, and what the app says about itself.
+/// What is inside Lunody.app, and what the app says about itself.
 enum Inside {
     static let resources = Bundle.main.resourceURL!
     #if arch(arm64)
@@ -69,7 +69,7 @@ final class Server {
         process.arguments = ["-I", "-B", "-u", "-X", "utf8", "-m", "chordmaker", "--window", "--no-browser"] + (devices ? ["--lan"] : [])
         var environment = ProcessInfo.processInfo.environment
         environment["IMAGEIO_FFMPEG_EXE"] = Inside.ffmpeg.path
-        environment["NUMBA_CACHE_DIR"] = URL.cachesDirectory.appending(path: "Harmoscope").path
+        environment["NUMBA_CACHE_DIR"] = URL.cachesDirectory.appending(path: "Lunody").path
         environment["LC_ALL"] = Texts.language // the Finder does not say it
         process.environment = environment
         process.qualityOfService = .userInitiated
@@ -128,7 +128,7 @@ final class Server {
         return (try? JSONSerialization.jsonObject(with: tasks) as? [Any])?.count ?? 0
     }
 
-    static func isHarmoscope(_ url: String) -> Bool { ask(url + "/api/version")?.starts(with: Data("{\"version\":".utf8)) == true }
+    static func isLunody(_ url: String) -> Bool { ask(url + "/api/version")?.starts(with: Data("{\"version\":".utf8)) == true }
 
     private static func ask(_ address: String) -> Data? {
         guard let url = URL(string: address) else { return nil }

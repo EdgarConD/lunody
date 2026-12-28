@@ -15,7 +15,7 @@ from .translate import tr
 
 FONTS = Path(__file__).parent / "fonts"
 pdfmetrics.registerFont(TTFont("Chord", str(FONTS / "Archivo-Condensed.ttf")))
-pdfmetrics.registerFont(TTFont("Brand", str(FONTS / "Archivo-ExtraBold.ttf")))  # only the letters from A to Z
+pdfmetrics.registerFont(TTFont("Brand", str(FONTS / "Fredoka-SemiBold.ttf")))  # only the letters of the name
 TEXT, BOLD = lettering.LIGHT, lettering.HEAVY
 for font in (TEXT, BOLD):
     lettering.load(font)
@@ -28,43 +28,45 @@ STAFF = 30
 LYRICS = 14  # what the lyrics add to a line
 ASTRAY = 1  # beats: the furthest a word may be from its place before the bars of its line get wider
 
-INDIGO, ROSE, PALE = "#252c66", "#f0566c", "#aeb6e4"
+BLACK, LIME = "#161616", "#d8f53a"
 
 
 def mark(page: Canvas, x: float, y: float, size: float) -> None:
-    """A lens over a chord progression, from its lower left corner. Brand.tsx draws the same one."""
+    """The rabbit of the app, from its lower left corner. Brand.tsx draws the same one."""
     page.saveState()
     page.translate(x, y + size)
     page.scale(size / 64, -size / 64)
-    heights = [37, 29, 21, 33, 25]
-    lens = page.beginPath()
-    lens.circle(32, 32, 22)
-    page.saveState()
-    page.clipPath(lens, stroke=0, fill=0)
-    page.setFillColor(PALE)
-    for i, top in enumerate(heights):
-        page.rect(12 + i * 8, top, 8, 41.2 - top, stroke=0, fill=1)
-    page.rect(12, 41, 40, 14, stroke=0, fill=1)
-    for i, top in enumerate(heights):
-        page.setFillColor(ROSE if i == 2 else INDIGO)
-        page.rect(12 + i * 8, top, 8, 7, stroke=0, fill=1)
-    page.restoreState()
-    page.setStrokeColor(INDIGO)
-    page.setLineWidth(5)
-    page.circle(32, 32, 23)
+    page.setLineCap(1)
+    for side in (-1, 1):
+        page.saveState()
+        page.translate(32 + 10 * side, 40)
+        page.rotate(9 * side)
+        for color, width, top, bottom in ((BLACK, 14, -29, -5), (LIME, 5.8, -27.1, -8.9)):
+            page.setStrokeColor(color)
+            page.setLineWidth(width)
+            page.line(-side / 2, top, -side / 2, bottom)
+        page.restoreState()
+    page.setFillColor(BLACK)
+    page.ellipse(14, 30, 50, 60, stroke=0, fill=1)
+    page.setFillColor("#ffffff")
+    for eye in (25.5, 38.5):
+        page.circle(eye, 43, 2.5, stroke=0, fill=1)
+    page.setStrokeColor("#ffffff")
+    page.setLineWidth(2.2)
+    page.bezier(29.5, 49.5, 31.17, 51.17, 32.83, 51.17, 34.5, 49.5)
     page.restoreState()
 
 
 def signature(page: Canvas) -> None:
     """The name of the app at the top right corner of the first page."""
-    name, size, tight = NAME.lower(), 15.5, -0.3
+    name, size, tight = NAME.lower(), 18, -0.1
     x = WIDTH - MARGIN - pdfmetrics.stringWidth(name, "Brand", size) - tight * (len(name) - 1)
     page.saveState()
-    page.setFillColor(INDIGO)
+    page.setFillColor(BLACK)
     page.setFont("Brand", size)
     page.drawString(x, HEIGHT - 35, name, charSpace=tight)
     page.restoreState()
-    mark(page, x - 24, HEIGHT - 39, 19)
+    mark(page, x - 25, HEIGHT - 39, 21)
 
 
 def fit(width: float, size: float, room: float, smallest: float = 5) -> float:

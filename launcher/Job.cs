@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
-namespace Harmoscope;
+namespace Lunody;
 
 /// <summary>Programs that end when this one does, whatever the reason, with all the ones they started.</summary>
 sealed class Job : IDisposable

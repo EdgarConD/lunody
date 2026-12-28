@@ -88,7 +88,7 @@ export function ConfirmRedetect({ song, close, start }: Props & { start: () => v
             : "Si corregiste acordes, la hoja nueva los reemplaza, junto con tus cambios de compases, de tonalidad y de la versión jazz.")}
       </p>
       <p>{tr("La hoja que tienes ahora se guarda completa. Para recuperarla, elige \"Versiones anteriores\" en este mismo menú.")}</p>
-      <p>{tr("Tarda más o menos lo mismo que añadir la canción. Vale la pena si la añadiste con una versión anterior de Harmoscope; si no, saldrán los mismos acordes que detectó la primera vez.")}</p>
+      <p>{tr("Tarda más o menos lo mismo que añadir la canción. Vale la pena si la añadiste con una versión anterior de Lunody; si no, saldrán los mismos acordes que detectó la primera vez.")}</p>
       <div className="confirm">
         <button className="primary" onClick={start}>{tr("Guardar la actual y detectar")}</button>
         <button data-safe onClick={close}>{tr("Cancelar")}</button>
@@ -132,7 +132,7 @@ export function ConfirmDelete({ song, close, done, shared }: Changing & { shared
     <Dialog title={tr("Borrar la canción")} close={close}>
       <p className="about">{shortTitle(song)}</p>
       <p>{joined(
-        tr(song.earlier ? "Se borran sus acordes, sus versiones anteriores y la copia de la grabación que guarda Harmoscope." : "Se borran sus acordes y la copia de la grabación que guarda Harmoscope."),
+        tr(song.earlier ? "Se borran sus acordes, sus versiones anteriores y la copia de la grabación que guarda Lunody." : "Se borran sus acordes y la copia de la grabación que guarda Lunody."),
         song.corrected ? handMade(song.corrected) : null,
         shared && tr("Desaparece también en las otras computadoras que usan la misma carpeta."),
         tr("No se puede deshacer."),

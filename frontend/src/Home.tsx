@@ -199,7 +199,7 @@ export function Home({ notice }: { notice: string }) {
   // Only on the computer itself, which is where that folder can be opened and a new version installed.
   const here = ["127.0.0.1", "localhost"].includes(location.hostname);
   const kept = place && here && (
-    <p className="network">{tr("Tus canciones están en {folder}. Puedes cambiarlo en la ventana de Harmoscope.", { folder: place.folder })}</p>
+    <p className="network">{tr("Tus canciones están en {folder}. Puedes cambiarlo en la ventana de Lunody.", { folder: place.folder })}</p>
   );
   const problem = (
     <>

@@ -1,6 +1,6 @@
 import { tr, type Text } from "./translate";
 
-const ISSUES = "https://github.com/EdgarConD/harmoscope/issues/new";
+const ISSUES = "https://github.com/EdgarConD/lunody/issues/new";
 const LONGEST = 7000; // letters of an address that GitHub still opens
 const KEPT = 3;
 

@@ -48,7 +48,7 @@ function App() {
     return () => window.removeEventListener("hashchange", follow);
   }, [follow]);
 
-  useEffect(() => { document.title = song ? `${song.title} | Harmoscope` : "Harmoscope"; }, [song]);
+  useEffect(() => { document.title = song ? `${song.title} | Lunody` : "Lunody"; }, [song]);
 
   return song ? <SongView key={`${song.id} ${song.revision}`} song={song} reload={follow} /> : <Home notice={error} />;
 }

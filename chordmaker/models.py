@@ -16,7 +16,7 @@ MODELS = [
      "note": "La licencia es la del proyecto que incluye el modelo; sus autores no dicen nada aparte sobre él. Aprendió de grabaciones comerciales, que no vienen en la app."},
     {"use": "Tipo de acorde", "name": "Red propia", "files": ["refiner.npz"],
      "what": "Afina lo que oye la anterior: distingue mejor maj7, m7b5, dim y aug.",
-     "by": "Harmoscope", "licence": "MIT",
+     "by": "Lunody", "licence": "MIT",
      "note": "Aprendió de canciones generadas y de las grabaciones de guitarra de GuitarSet (CC BY 4.0)."},
     {"use": "Pulso y compases", "name": "Beat This!", "files": ["beat_this_small.onnx", "beat_this_pieces.onnx", "mel_spectrogram.onnx"],
      "what": "Encuentra cada pulso y dónde empieza cada compás.",
@@ -40,7 +40,7 @@ MODELS = [
     {"use": "Sincronizar la letra", "name": "Omnilingual ASR CTC 300M", "files": ["placer_ears.onnx", "placer.onnx"], "folder": "placer",
      "what": "Encuentra el momento en que se canta cada palabra.",
      "by": "Meta. Convertido por OpenVoiceOS", "licence": "Apache 2.0", "link": "https://github.com/facebookresearch/omnilingual-asr",
-     "note": "Harmoscope hace sus cuentas en otro orden para tardar menos. Lo que aprendió no cambia."},
+     "note": "Lunody hace sus cuentas en otro orden para tardar menos. Lo que aprendió no cambia."},
 ]
 
 

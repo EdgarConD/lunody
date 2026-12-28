@@ -2,9 +2,10 @@
 import os
 import sys
 from contextlib import suppress
+from functools import cache
 from pathlib import Path
 
-from . import NAME
+from . import BEFORE, NAME
 from .weights import FOLDERS
 
 
@@ -20,7 +21,9 @@ def home() -> Path:
     """What belongs to this computer, as the models and what it last wrote of each song. The songs are here too, until the person chooses another folder."""
     if fixed():
         return Path(os.environ["CHORD_MAKER_DATA"])
-    return brought(Path.home() / "Chord Maker", own_folder() / "library")
+    now = own_folder() / "library"
+    now = brought(now.parent.with_name(named(BEFORE)) / "library", now)  # if an older copy of the app was opened after its folder changed its name
+    return brought(Path.home() / "Chord Maker", now)
 
 
 def library(home: Path) -> Path:
@@ -57,10 +60,28 @@ def reachable(folder: Path) -> bool:
 def own_folder() -> Path:
     """The one each system gives to a program, for what should not follow the person to other computers: the songs take too much room."""
     if sys.platform == "win32":
-        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / NAME
-    if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / NAME
-    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / NAME.lower()
+        shared = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    elif sys.platform == "darwin":
+        shared = Path.home() / "Library" / "Application Support"
+    else:
+        shared = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return renamed(shared / named(BEFORE), shared / named(NAME))
+
+
+def named(app: str) -> str:
+    return app if sys.platform in ("win32", "darwin") else app.lower()
+
+
+@cache  # so that all the app uses the same one while it is open, even if later the other could be used
+def renamed(old: Path, new: Path) -> Path:
+    """The app had another name, and its folder too. It changes whole, or the old one is used until the next time. launcher/Settings.cs does the same."""
+    if new.exists() or not old.is_dir():
+        return new
+    try:
+        old.rename(new)
+    except OSError:
+        return old
+    return new
 
 
 def brought(old: Path, new: Path) -> Path:

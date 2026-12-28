@@ -1,4 +1,4 @@
-# Developing Harmoscope
+# Developing Lunody
 
 [Español](desarrollo.md) · **English** · [简体中文](development.zh-CN.md) · [Back to the start](../README.md)
 
@@ -8,8 +8,8 @@ pytest
 python -m chordmaker --no-browser     # server
 cd frontend && npm install && npm run dev   # interface that reloads by itself
 npm test && npm run build                   # builds it into chordmaker/web
-dotnet build launcher -c Release      # Harmoscope.exe, also from Mac or Linux
-bash mac/build.sh                     # build/Harmoscope.dmg, only from a Mac
+dotnet build launcher -c Release      # Lunody.exe, also from Mac or Linux
+bash mac/build.sh                     # build/Lunody.dmg, only from a Mac
 ```
 
 Python analyses the audio and serves the API (`chordmaker/`). The interface is TypeScript with React (`frontend/`). The program that opens it on Windows is C# (`launcher/`), on the .NET Framework that Windows already has; it talks to Python through its input and output (`chordmaker/window.py`). On the Mac it is one in Swift (`mac/`), which has Python, the packages and ffmpeg inside, for both processors. GitHub builds it and tries it on a Mac of each kind when you press "Run workflow" in Actions, Mac (`mac/try.sh`).

@@ -2,10 +2,10 @@ import { expect, test } from "vitest";
 import { composed, issue, keepFailure, mayReport, pageFailures } from "./reporting";
 
 test("the report opens in GitHub with what the person wrote and what the app adds", () => {
-  const url = new URL(issue("No suena\nnada más", composed(" No suena\nnada más ", "Harmoscope 1\n```")));
-  expect(url.origin + url.pathname).toBe("https://github.com/EdgarConD/harmoscope/issues/new");
+  const url = new URL(issue("No suena\nnada más", composed(" No suena\nnada más ", "Lunody 1\n```")));
+  expect(url.origin + url.pathname).toBe("https://github.com/EdgarConD/lunody/issues/new");
   expect(url.searchParams.get("title")).toBe("No suena");
-  expect(url.searchParams.get("body")).toBe("No suena\nnada más\n\n```\nHarmoscope 1\n'''\n```");
+  expect(url.searchParams.get("body")).toBe("No suena\nnada más\n\n```\nLunody 1\n'''\n```");
 });
 
 test("a long one is cut where GitHub still opens it, without breaking a letter", () => {

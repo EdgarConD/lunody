@@ -1,4 +1,4 @@
-"""Tries the Harmoscope that is open on this computer as a person would: adds a song whose chords are known, listens to it and exports it."""
+"""Tries the Lunody that is open on this computer as a person would: adds a song whose chords are known, listens to it and exports it."""
 import io
 import json
 import sys

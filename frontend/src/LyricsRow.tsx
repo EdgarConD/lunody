@@ -139,7 +139,7 @@ function ChooseLyrics({ lyrics, desk }: DialogProps) {
       </div>
       <p className="note">{joined(
         tr("Las dos usan un modelo que marca cada palabra ({placer}). Escribirla necesita además otro que entiende la voz ({writer}).", { placer: sizeOf(placer.size), writer: sizeOf(writer.size) }),
-        tr("Se guardan en la computadora donde está Harmoscope y después funcionan sin internet. La memoria solo se usa mientras trabaja."),
+        tr("Se guardan en la computadora donde está Lunody y después funcionan sin internet. La memoria solo se usa mientras trabaja."),
       )}</p>
     </Dialog>
   );

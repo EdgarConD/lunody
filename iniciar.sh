@@ -1,5 +1,5 @@
 #!/bin/sh
-# Harmoscope en Mac o Linux
+# Lunody en Mac o Linux
 set -e
 cd "$(dirname "$0")"
 
@@ -24,8 +24,8 @@ if [ ! -f .venv/listo ]; then
     echo "Python 3.13 is missing. Install it from https://www.python.org/downloads/ , open a new terminal and try again."
     exit 1
   fi
-  echo "Preparando Harmoscope. Solo pasa la primera vez y necesita internet..."
-  echo "Getting Harmoscope ready. This only happens the first time and needs internet..."
+  echo "Preparando Lunody. Solo pasa la primera vez y necesita internet..."
+  echo "Getting Lunody ready. This only happens the first time and needs internet..."
   "$python" -m venv --clear .venv  # lo que dejó un intento a medias no sirve
   .venv/bin/python -m pip install --disable-pip-version-check -e .
   echo "$needs" > .venv/listo

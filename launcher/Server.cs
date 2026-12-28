@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-namespace Harmoscope;
+namespace Lunody;
 
 /// <summary>Where another device opens the app. Without an address, there is no network.</summary>
 sealed record Devices(bool On, string? Address, string[] Others, string[] Code, string Problem);
@@ -113,7 +113,7 @@ sealed class Server(App app, Action<string> log) : IDisposable
     /// <summary>How many things it is listening to for the person, which would be lost.</summary>
     public int Busy() => Url != null && Ask(Url + "/api/work") is { } tasks ? Json<object[]>(tasks).Length : 0;
 
-    public static bool IsHarmoscope(string url) => Ask(url + "/api/version")?.StartsWith("{\"version\":") == true;
+    public static bool IsLunody(string url) => Ask(url + "/api/version")?.StartsWith("{\"version\":") == true;
 
     static T Json<T>(string text) => new JavaScriptSerializer().Deserialize<T>(text);
 
