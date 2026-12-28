@@ -2804,3 +2804,10 @@ def test_the_uninstaller_knows_all_that_comes_with_the_app():
 def test_reports_go_to_the_repository():
     page = (Path(__file__).parent.parent / "frontend/src/reporting.ts").read_text("utf-8")
     assert f'"https://{REPOSITORY}/issues/new"' in page
+
+
+def test_onnxruntime_tells_nobody_that_it_is_used(tmp_path):
+    """When it may tell, it first leaves a number for this computer in the folders of the person."""
+    clean = {name: value for name, value in os.environ.items() if name not in ("ORT_DISABLE_TELEMETRY", "XDG_CACHE_HOME", "XDG_DATA_HOME")}
+    subprocess.run([sys.executable, "-c", "from chordmaker import nets; nets.load('beat_this_pieces')"], env=clean | {"HOME": str(tmp_path), "LOCALAPPDATA": str(tmp_path)}, check=True)
+    assert not list(tmp_path.iterdir())
